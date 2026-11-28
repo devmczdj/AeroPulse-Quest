@@ -63,6 +63,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
         PlayerPrefs.SetInt(ModeKey, (int)mode);
         PlayerPrefs.Save();
         if (mode == AeroGlassOpacityMode.Auto) SampleEnvironment();
+        else EffectiveTransparency = ManualTransparency;
         Apply();
     }
 
@@ -202,7 +203,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
             else { face = CubemapFace.NegativeZ; u = -direction.x / az; v = -direction.y / az; }
         }
         int x = Mathf.Clamp(Mathf.RoundToInt((u * .5f + .5f) * (panorama.width - 1)), 0, panorama.width - 1);
-        int y = Mathf.Clamp(Mathf.RoundToInt((v * .5f + .5f) * (panorama.height - 1)), 0, panorama.height - 1);
+        int y = Mathf.Clamp(Mathf.RoundToInt((.5f - v * .5f) * (panorama.height - 1)), 0, panorama.height - 1);
         return panorama.GetPixel(face, x, y);
     }
 

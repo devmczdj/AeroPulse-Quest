@@ -27,7 +27,14 @@ public sealed class AeroValueSlider : MonoBehaviour
         slider.thumb=(RectTransform)AeroHudView.AddPanelImage(track.transform,"Thumb",AeroUiSprites.Dot,Vector2.zero,new Vector2(24,24),AeroUiTokens.Ink).transform;
         slider.SetValueWithoutNotify(initial);return slider;
     }
-    public void SetValueWithoutNotify(float value){if(Interacting)return;Value=Quantize(value);Paint();}
+    public void SetValueWithoutNotify(float value, bool showUnclampedValue = false)
+    {
+        if (Interacting) return;
+        float displayed = showUnclampedValue ? value : Quantize(value);
+        if (displayed == Value && valueLabel.text.Length != 0) return;
+        Value = displayed;
+        Paint();
+    }
     public void SetInteractable(bool enabled){Button.interactable=enabled;if(!enabled)CancelInteraction();valueLabel.color=enabled?AeroUiTokens.Ink:AeroUiTokens.Tertiary;thumb.GetComponent<Image>().color=enabled?AeroUiTokens.Ink:AeroUiTokens.Tertiary;}
     float Quantize(float value)=>Mathf.Clamp(Mathf.Round((value-minimum)/step)*step+minimum,minimum,maximum);
     void Paint(){float t=Mathf.InverseLerp(minimum,maximum,Value);thumb.anchoredPosition=new Vector2((t-.5f)*width,0);fill.sizeDelta=new Vector2(Mathf.Max(1,t*width),4);fill.anchoredPosition=new Vector2((t-1)*width*.5f,0);valueLabel.text=formatter(Value);}

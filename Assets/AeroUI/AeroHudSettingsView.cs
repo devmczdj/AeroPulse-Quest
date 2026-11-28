@@ -223,7 +223,7 @@ public class AeroHudSettingsView : MonoBehaviour
             if(owner.GlassOpacity!=null)
             {
                 Select(GlassModeOptions,(int)owner.GlassOpacity.Mode);
-                GlassTransparencySlider.SetValueWithoutNotify(owner.GlassOpacity.EffectiveTransparency);
+                RefreshGlassTransparency();
             }
             bool attached=owner.Layout.MainAnchor==AeroWindowAnchor.Hand||owner.Layout.MainAnchor==AeroWindowAnchor.View;
             Select(ModeOptions,attached?-1:(int)owner.Follow.Mode);
@@ -239,7 +239,13 @@ public class AeroHudSettingsView : MonoBehaviour
     void Update()
     {
         if(owner==null||owner.GlassOpacity==null||GlassTransparencySlider==null||CurrentTab!=SettingsTab.Display)return;
-        GlassTransparencySlider.SetValueWithoutNotify(owner.GlassOpacity.EffectiveTransparency);
+        RefreshGlassTransparency();
+    }
+
+    void RefreshGlassTransparency()
+    {
+        var glass = owner.GlassOpacity;
+        GlassTransparencySlider.SetValueWithoutNotify(glass.EffectiveTransparency, glass.Mode == AeroGlassOpacityMode.Auto);
     }
     public void SetHover(UnityEngine.UI.Button left,UnityEngine.UI.Button right)
     {

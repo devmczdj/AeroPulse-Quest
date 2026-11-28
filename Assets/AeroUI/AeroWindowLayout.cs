@@ -43,6 +43,7 @@ public class AeroWindowLayout : MonoBehaviour
         public Pose Local;public bool Pinned,Tracked=true;public HudSoftFollow.FollowMode Speed=HudSoftFollow.FollowMode.Soft;
         public Pose[] Saved=new Pose[4];public bool[] HasSaved=new bool[4];
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
+        public CanvasGroup MetricOpacity;
         public Snapshot Undo;public bool HasUndo;
     }
     sealed class Snapshot
@@ -76,6 +77,7 @@ public class AeroWindowLayout : MonoBehaviour
         {
             var follow=item.Root.gameObject.AddComponent<HudSoftFollow>();follow.Initialize(eye.transform);follow.ConfigureScale(.00075f/.85f,.85f);
             var panel=MakePanel(item.Root,follow,AeroWindowAnchor.Follow,false);panel.Key=item.Id;panel.Title=item.Title;
+            panel.MetricOpacity = item.Root.gameObject.AddComponent<CanvasGroup>();
             panel.Close=AeroHudView.ActionButton(item.Root,"CloseWidget_"+item.Id,"关闭",new Vector2(116,46),new Vector2(40,40),new Vector3(48,48,8));AeroUiIcons.Apply(panel.Close,"close",28);
             string key=item.Id;panel.Close.onClick.AddListener(()=>CloseWidget(key));all.Add(panel);
         }
@@ -455,7 +457,23 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
         Physics.SyncTransforms();
     }
-    public void CancelDrag(string reason){if(!Dragging)return;if(catalogMoving){if(resizing)owner.Widgets.CatalogRoot.localScale=catalogMoveScale;catalogMoving=false;resizing=false;depthMoving=false;dragOwner=null;owner.Widgets.SetOpen(true,false);return;}if(!SurfacesAvailable){AbandonForTeardown();return;}dragOwner=null;nearDragging=false;Restore(selected,creating?catalogBefore:before);if(creating&&!wasVisible)owner.Widgets.SetItemVisible(creatingPanel.Key,false);creating=false;toolsRequested=toolsBeforeDrag;RefreshTools();sizeLabel.gameObject.SetActive(false);SetEditUI(Editing);}
+    public void CancelDrag(string reason)
+    {
+        if (!Dragging) return;
+        if (!SurfacesAvailable) { AbandonForTeardown(); return; }
+        if (catalogMoving)
+        {
+            var root = owner.Widgets.CatalogRoot;
+            root.SetPositionAndRotation(catalogMoveBefore.position, catalogMoveBefore.rotation);
+            root.localScale = catalogMoveScale;
+            catalogMoving = resizing = depthMoving = false;
+            dragOwner = null;
+            RefreshTools();
+            owner.ClearPresses();
+            return;
+        }
+        dragOwner=null;nearDragging=false;Restore(selected,creating?catalogBefore:before);if(creating&&!wasVisible)owner.Widgets.SetItemVisible(creatingPanel.Key,false);creating=false;toolsRequested=toolsBeforeDrag;RefreshTools();sizeLabel.gameObject.SetActive(false);SetEditUI(Editing);
+    }
     public void Undo(){if(!Editing)return;if(Dragging)CancelDrag("");if(!selected.HasUndo)return;Restore(selected,selected.Undo);selected.HasUndo=false;owner.ClearPresses();RefreshEditor();owner.RefreshSettings();Physics.SyncTransforms();Changed();}
     public void ResetSelected(){if(!Editing)return;if(Dragging)CancelDrag("");SaveUndo(selected);ResetPanel(selected);SetEditUI(Editing);owner.ClearPresses();owner.RefreshSettings();Changed();}
     void ResetPanel(Panel p){p.Pinned=false;p.Speed=HudSoftFollow.FollowMode.Soft;p.HasSaved=new bool[4];p.Follow.SetUserScale(1);if(p==main){p.Anchor=AeroWindowAnchor.Follow;p.Follow.ResetOptions();}else if(p==small){p.Anchor=AeroWindowAnchor.View;p.Follow.ConfigureScale(.0009f/1.05f,1.05f);p.Follow.SetUserScale(1);p.Local=new Pose(new Vector3(owner.Compact.Side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(p);}else{p.Anchor=AeroWindowAnchor.Follow;p.Follow.ConfigureScale(.00075f/.85f,.85f);p.Follow.SetUserScale(1);p.Follow.SetMode(HudSoftFollow.FollowMode.Soft);p.Follow.SnapToView();}SetRendering(p,true);}
@@ -534,6 +552,41 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         Vector3 projected=ray.GetPoint(distance);var body=(RectTransform)catalog.CatalogRoot;
         return body.rect.Contains((Vector2)body.InverseTransformPoint(projected))||
             catalog.LayerControls.gameObject.activeInHierarchy&&((RectTransform)catalog.LayerControls).rect.Contains((Vector2)catalog.LayerControls.InverseTransformPoint(projected));
+    }
+
+    readonly Vector3[] projectionCorners = new Vector3[4];
+
+    public void UpdateWidgetOcclusion()
+    {
+        if (owner == null || panels == null || owner.Widgets == null) return;
+        var catalog = owner.Widgets;
+        Rect catalogBounds = default;
+        bool show = catalog.IsOpen && TryViewportBounds((RectTransform)catalog.CatalogRoot, out catalogBounds);
+        foreach (var panel in panels)
+        {
+            if (panel.MetricOpacity == null) continue;
+            bool overlaps = show && panel.Canvas.isActiveAndEnabled &&
+                TryViewportBounds((RectTransform)panel.Root, out var widgetBounds) &&
+                catalogBounds.Overlaps(widgetBounds);
+            float alpha = overlaps ? .12f : 1f;
+            if (panel.MetricOpacity.alpha != alpha) panel.MetricOpacity.alpha = alpha;
+        }
+    }
+
+    bool TryViewportBounds(RectTransform target, out Rect bounds)
+    {
+        target.GetWorldCorners(projectionCorners);
+        var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+        var max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+        foreach (Vector3 corner in projectionCorners)
+        {
+            Vector3 projected = eye.WorldToViewportPoint(corner);
+            if (projected.z < eye.nearClipPlane) { bounds = default; return false; }
+            min = Vector2.Min(min, projected);
+            max = Vector2.Max(max, projected);
+        }
+        bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        return true;
     }
     public void ReleaseToFollow(){main.Anchor=AeroWindowAnchor.Follow;main.Pinned=false;main.Follow.SetMode(main.Speed);main.Follow.CaptureOffset();main.HasUndo=false;SetRendering(main,true);}
     public void SetAnchorFromFollowMode(){main.Anchor=main.Follow.Mode==HudSoftFollow.FollowMode.Fixed?AeroWindowAnchor.World:AeroWindowAnchor.Follow;main.Pinned=main.Anchor==AeroWindowAnchor.World;if(!main.Pinned)main.Speed=main.Follow.Mode;main.Follow.CaptureOffset();main.HasUndo=false;SetRendering(main,true);}

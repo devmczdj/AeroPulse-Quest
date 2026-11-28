@@ -87,7 +87,26 @@ public static class AeroEditMode024Checks
             s.EditCardButton.onClick.Invoke();
             Require(l.Editing&&!w.IsOpen,"Explicit settings edit should keep catalog hidden");
             Require(h.Feedback.Visible&&h.Feedback.Message.Contains("左手手背"),"Edit entry did not teach the hand-back quick setting");
-            l.OpenTools();Require(w.IsOpen,"Right-hand tool entry could not reveal components");
+            tools.Sample(false, Vector3.zero, Quaternion.identity, false, Vector3.zero, .02f);
+            Off();
+            c.transform.parent.position += new Vector3(.2f, 0f, 0f);
+            void AimController(Transform target, bool pressed)
+            {
+                var pose = (c.transform.parent.InverseTransformPoint(target.position - target.forward * .15f),
+                    Quaternion.Inverse(c.transform.parent.rotation) * target.rotation, pressed);
+                h.ControllerPoseForChecks = left => left ? null : pose;
+                h.ProcessInput();
+            }
+            AimController(h.Compact.OpenButton.transform, false);
+            Require(h.Compact.ToolsFallbackVisible, "Controller lost the entry to open editing tools");
+            AimController(h.Compact.OpenButton.transform, true);
+            Require(w.IsOpen && !h.Compact.ToolsFallbackVisible, "Controller trigger could not open tools");
+            AimController(w.DoneButton.transform, false);
+            AimController(w.DoneButton.transform, true);
+            Require(!l.Editing && !w.IsOpen, "Controller trigger could not finish editing");
+            h.ControllerPoseForChecks = null;
+            c.transform.parent.position -= new Vector3(.2f, 0f, 0f);
+            l.BeginEdit(false);l.OpenTools();
             w.CloseButton.onClick.Invoke();Require(!w.IsOpen&&l.Editing,"Catalog close did not hide tools");l.OpenTools();
             Require(l.WidgetClose("heart").gameObject.activeInHierarchy,"Editor close control is missing");l.CloseWidget("heart");Require(!l.WidgetRoot("heart").gameObject.activeSelf,"Editor close failed");l.AddWidget("heart");
             l.OpenTools();w.DoneButton.onClick.Invoke();Require(!w.IsOpen&&!l.Editing,"Done did not end editing");NormalSafe("Done");
@@ -112,6 +131,7 @@ public static class AeroEditMode024Checks
         }
         finally
         {
+            h.ControllerPoseForChecks = null;
             Off();if(l.Dragging)l.CancelDrag("");if(l.Editing)l.EndEdit();c.transform.parent.SetPositionAndRotation(parentPose.position,parentPose.rotation);c.transform.SetLocalPositionAndRotation(eyePose.position,eyePose.rotation);l.ApplyLayout(original);h.RestoreMainVisibility(mainOpen);
             h.SetHandEntryMode(entryMode);h.SetCompactPlacement(compactSide);
             foreach(var p in original.panels){var t=l.WidgetRoot(p.id);var saved=poses[p.id];t.SetPositionAndRotation(saved.position,saved.rotation);t.GetComponent<HudSoftFollow>().SyncView();}

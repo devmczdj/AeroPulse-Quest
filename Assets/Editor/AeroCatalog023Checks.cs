@@ -196,6 +196,14 @@ public static class AeroCatalog023Checks
                 Require(owner.Layout.Dragging, "Catalog move handle did not capture");
                 var sideways = new Ray(ray.origin + owner.Widgets.CatalogRoot.right * .12f, ray.direction);
                 owner.Layout.StepDrag(true, true, sideways, null, .02f);
+                Require(Vector3.Distance(owner.Widgets.CatalogRoot.position, beforeMove) > .02f,
+                    "Catalog orbit preview did not move");
+                owner.Layout.StepDrag(false, true, sideways, null, .02f);
+                Require(!owner.Layout.Dragging && owner.Widgets.IsOpen &&
+                    Vector3.Distance(owner.Widgets.CatalogRoot.position, beforeMove) < .001f,
+                    "Tracking loss did not restore the tool panel to its previous position");
+                owner.Layout.StartDrag("right", handle, ray, .15f);
+                owner.Layout.StepDrag(true, true, sideways, null, .02f);
                 owner.Layout.StepDrag(true, false, ray, null, .02f);
                 Require(owner.Widgets.PlacementFixed, "Catalog release did not retain its placement");
                 float afterRadius = Vector3.Distance(owner.Widgets.CatalogRoot.position, Camera.main.transform.position);
@@ -232,6 +240,16 @@ public static class AeroCatalog023Checks
                 heartAction.RecallButton.onClick.Invoke();
                 Require(heartAction.Root.gameObject.activeSelf&&owner.Layout.SelectedId=="heart",
                     "Inline widget recall did not restore and select the component");
+                var palette = owner.Widgets.CatalogRoot;
+                var heartPose = new Pose(heartAction.Root.position, heartAction.Root.rotation);
+                var readout = heartAction.Root.GetComponent<CanvasGroup>();
+                heartAction.Root.SetPositionAndRotation(palette.position + palette.forward * .2f, palette.rotation);
+                owner.Layout.UpdateWidgetOcclusion();
+                Require(readout.alpha < .2f, "Overlapping metric text was not dimmed");
+                heartAction.Root.position += palette.right * 1f;
+                owner.Layout.UpdateWidgetOcclusion();
+                Require(Mathf.Approximately(readout.alpha, 1f), "An uncovered metric did not recover its opacity");
+                heartAction.Root.SetPositionAndRotation(heartPose.position, heartPose.rotation);
                 owner.Layout.EndEdit();
             }
             Debug.Log("[AeroPulse Catalog023] PASS closed default, separated header/page/footer geometry, inline component close/recall, layer/preview callbacks, modal isolation and widget independence. Quest readability remains pending.");

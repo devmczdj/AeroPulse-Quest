@@ -108,25 +108,36 @@ public class PinchHudExperiment : MonoBehaviour
     }
 
     readonly UnityEngine.XR.InputDevice[] controllers = new UnityEngine.XR.InputDevice[2];
+    readonly List<UnityEngine.XR.InputDevice> controllerCandidates = new List<UnityEngine.XR.InputDevice>();
+#if UNITY_EDITOR
+    public System.Func<bool, (Vector3 position, Quaternion rotation, bool pressed)?> ControllerPoseForChecks;
+#endif
     bool ControllerRay(bool left, out Vector3 position, out Quaternion rotation, out bool trigger)
     {
         position=default;rotation=Quaternion.identity;trigger=false;
+#if UNITY_EDITOR
+        if (ControllerPoseForChecks != null)
+        {
+            var sample = ControllerPoseForChecks(left);
+            if (!sample.HasValue) return false;
+            (position, rotation, trigger) = sample.Value;
+            return true;
+        }
+#endif
         int index=left?0:1;
         var device=controllers[index];
         if(!device.isValid)
         {
-            var node=left?UnityEngine.XR.XRNode.LeftHand:UnityEngine.XR.XRNode.RightHand;
-            var all=new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
-            UnityEngine.XR.InputDevices.GetDevicesAtXRNode(node,all);
-            if(all.Count==0)return false;
-            device=all[0];controllers[index]=device;
+            var side = left ? UnityEngine.XR.InputDeviceCharacteristics.Left : UnityEngine.XR.InputDeviceCharacteristics.Right;
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                side | UnityEngine.XR.InputDeviceCharacteristics.Controller, controllerCandidates);
+            if(controllerCandidates.Count==0)return false;
+            device=controllerCandidates[0];controllers[index]=device;
         }
         if(!device.isValid||!device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked)||!tracked||
            !device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition,out position)||
            !device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation,out rotation))return false;
         device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton,out trigger);
-        var space=view.transform.parent;
-        if(space!=null){position=space.TransformPoint(position);rotation=space.rotation*rotation;}
         return true;
     }
 
@@ -146,11 +157,15 @@ public class PinchHudExperiment : MonoBehaviour
         Layout.PrepareFrame();
         TryRestoreProfile();
         SampleDirectHands();
+        bool needsControllerEntry = Layout.Editing ? !Widgets.IsOpen && !ToolsEntry.Visible : !IsCardOpen && !HandEntry.AnchorTracked;
+        bool hasControllerEntry = focused && !Profiles.ModalOpen && !Layout.Dragging && needsControllerEntry &&
+            (ControllerRay(true, out _, out _, out _) || ControllerRay(false, out _, out _, out _));
+        bool recoverTools = Layout.Editing && hasControllerEntry;
+        bool recoverHud=!Layout.Editing&&!legacyEntry&&focused&&
+            ((!IsCardOpen&&(!HandEntry.EnabledForEntry||hasControllerEntry))||Layout.NeedsRecall);
+        Compact.SetFallbackVisible(recoverTools||recoverHud,!recoverTools&&Layout.NeedsRecall,recoverTools);
         // Batch all hand/layout transforms before the two ray queries.
         Physics.SyncTransforms();
-        bool recoverTools=false;
-        bool recoverHud=!Layout.Editing&&!legacyEntry&&focused&&((!HandEntry.EnabledForEntry&&!IsCardOpen)||Layout.NeedsRecall);
-        Compact.SetFallbackVisible(recoverTools||recoverHud,!recoverTools&&Layout.NeedsRecall,recoverTools);
         ClearHover(leftPointer);
         ClearHover(rightPointer);
         bool leftSelect = UpdatePointer(leftPointer, MetaAimHand.left, out bool leftValid);
@@ -207,7 +222,7 @@ public class PinchHudExperiment : MonoBehaviour
 
     void LateUpdate()
     {
-        if(Layout!=null)Layout.PrepareFrame();
+        if(Layout!=null){Layout.PrepareFrame();Layout.UpdateWidgetOcclusion();}
         if(Sky!=null)Sky.Tick(Time.unscaledDeltaTime);
         if (focused && Layout!=null) Layout.Tick(Time.unscaledDeltaTime, FollowPaused);
     }
@@ -455,7 +470,7 @@ public class PinchHudExperiment : MonoBehaviour
             Debug.Log("[AeroPulse Hands] INPUT " + pointer.line.name +
                       " strength=" + (controller?"controller":hand.pinchStrengthIndex.ReadValue().ToString("F2")) +
                       " joints=" + jointStrength.ToString("F2") +
-                      " native=" + hand.indexPressed.isPressed + " pressed=" + pressed +
+                      " native=" + (!controller && hand.indexPressed.isPressed) + " pressed=" + pressed +
                       " target=" + (pointer.target != null ? pointer.target.label : "none"));
         }
         pointer.line.SetPosition(0, position);
