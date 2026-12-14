@@ -1,16 +1,8 @@
 # AeroPulse Quest 协作约定
 
-1. 先读README、Docs/02_分步计划.md、Docs/08_迭代记录.md和CHANGELOG。按用户最新反馈确定本轮范围。
-2. Unity工作项目即本仓库。保留Assets的.meta、Packages锁文件与ProjectSettings；不提交Library/Temp/Builds、APK、凭据或大量旧ZIP。
-3. 每项修复使用短期分支、明确提交。更新CHANGELOG与Docs/08_；新增文档使用两位编号，并更新README相关入口。
-4. 新版本保留源码提交/tag与APK SHA-256对应。Editor注入检查不等于Quest验收；记录用户原话、条件、未验证范围。
-5. 保留当前自由射线、新捏合门控、手背触碰释放后武装；不擅自重新引入射线吸附或恢复后自动点击。
-6. 不把固定模拟数据/示意路线说成真实体征、GPS或地物配准。硬件重量和光学等仍是设计目标。课程演示沿用HUD截图/GIF，不追加实拍宣传视频。
-7. 构建用Unity6000.6.9f1与Android支持，AeroUiBuild.Build输出Builds。外部归档由调用者设置AEROPULSE_ARCHIVE_DIR；Gradle代理按本机真实配置显式传入，不硬编码其他人的路径或端口。
-8. 可用已有Editor检查验证；只跑与改动相关的必要检查。保留旧tag，不强推、不重写已发布历史或擅自改可见性。
-
-9. 2026-11-14用户授权按Docs/10_自动迭代计划.md自主完成全部开发，中间不请求逐版Quest验收；每版使用0.大版本.小版本tag/公开预发布Release并下载核验。最终集中交付验收，不编造真人反馈。旧ZIP需云端逐个回读SHA一致后才清理。遇到不明SDK/构建/渲染问题优先用Aside/Agent Reach查官方和现成方法，失败后可用官方API等后备。
-
-10. 2026-11-14用户最新范围：后续专注Unity功能、交互、画质/性能、APK构建与Quest 2测试；不主动制作路演PPT、众筹/商业展示材料。旧展示文件仅作历史归档，除非用户再次明确要求，不继续扩展。
-
-11. 2026-11-14用户修正天空要求：它是独立的无按钮环境地图层，像PS进天空；HUD的开关/数据/地图/召回不联动它。随观察者平移、普通转头有环境方向感，不能继续恢复旧互斥窗口/天空停靠方案。响应卡顿以设备证据区分输入/性能，Editor同帧测试不等于Quest延迟实测。
+1. **开工入口**：先读 [README.md](README.md) 与 [CHANGELOG.md](CHANGELOG.md) 最新一条；历史档案在 `Docs/archive/`，非追溯历史勿批量读取。
+2. **机械校验**：改动后运行 `python3 Tools/05_repo_lint.py`、`python3 Tools/06_repo_lint_checks.py` 与 `python3 Tools/04_release_manifest_checks.py`（检查 `.meta` 配对、禁止提交产物/凭据、路径卫生、关键构建与检查入口、文档链接与体积上限）。涉及 Unity 运行时改动时，在 Play Mode 运行对应 `Assets/Editor/*Checks.cs`（见 [Docs/01_运行与验证.md](Docs/01_运行与验证.md)）。
+3. **当前范围**：专注 Unity 功能、XR 交互、画质/性能、APK 构建与 Quest 2 实测；不主动制作或扩展路演 PPT、众筹或商业展示材料。
+4. **证据与口径红线**：Editor 注入检查不等于 Quest 2 实机验收；记录用户原话、测试条件与未验证边界。模拟体征与示意路线不冒充真实传感器、GPS、地物配准或实时 Passthrough 模糊；硬件重量与光学指标仍为设计目标。
+5. **交互不可回退意图**：天空层保持独立被动环境地理层（无面板按钮或停靠，HUD 开关/召回不联动它）；手势保持自由射线、释放后新捏合确认与丢失恢复后重武装（不擅自引入吸附或自动点击）。
+6. **Git 与发布**：在短期分支提交并更新 `CHANGELOG.md`；通过 [Tools/01_publish_release.py](Tools/01_publish_release.py) 发布版本并保持源码 tag 与 APK SHA-256 对应；禁止强推、改写已发布历史或擅自修改仓库可见性。

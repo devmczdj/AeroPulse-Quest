@@ -1,3 +1,10 @@
+## 2026-12-14 — 文档精简、历史归档与机械化仓库校验
+
+- 将 `Docs/` 下 40 项历史单版文档、评审草案、重复迭代日志（`Docs/08_迭代记录.md`）与旧展示材料（`Docs/13_Demo/`）归档至 `Docs/archive/`，并备份原 `DESIGN.md` 至 `Docs/archive/DESIGN_v0.7-v0.17_history.md`，避免过时文本占满 Agent 上下文。
+- 精简 `AGENTS.md`、`DESIGN.md`、`README.md`、`Docs/01_运行与验证.md` 与 `Assets/AeroUI/README.md`，删除与 C# 源码/Editor 测试重复的描述与过期流程，将数值真源收口到 `Assets/AeroUI/`。
+- 新增 `Tools/05_repo_lint.py` 与单元测试 `Tools/06_repo_lint_checks.py`，将 `.meta` 配对、禁用产物/凭据、路径/端口卫生、关键构建与检查入口、文档链接完整性及 `AGENTS.md`/`DESIGN.md` 体积上限转为自动化检查。
+- 仅整理文档与自动化校验工具，未改动运行时 C# 代码或重新构建 APK。
+
 ## v0.24.14 — 2026-11-28（Android code 53，透明度和编辑修复）
 
 - 修正自动透明度的全景纵向采样。切回手动时立即恢复保存的值，自动读数可显示 4%。
