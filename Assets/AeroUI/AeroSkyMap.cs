@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 
@@ -13,6 +14,9 @@ public class AeroSkyMap : MonoBehaviour
     public UnityEngine.UI.Button DetailButton, AdvanceButton, RecallButton, HideButton;
     public RectTransform CurrentMarker, NextMarker;
     public TextMeshProUGUI LocationLabel;
+    public TextMeshProUGUI HeadingLabel { get; private set; }
+    static readonly string[] Directions = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+    int shownDegrees = -1, shownStop = -1;
     public AeroSkyGeometry Geometry { get; private set; }
     public float Heading => heading;
     public bool Paused => paused;
@@ -43,6 +47,7 @@ public class AeroSkyMap : MonoBehaviour
     {
         if(eye==null)return;
         heading=ViewHeading();outsideTime=0;recentering=false;
+        RefreshHeading(heading);
         ApplyPose();
     }
     float ViewHeading()
@@ -59,7 +64,7 @@ public class AeroSkyMap : MonoBehaviour
     {
         if(paused||!Visible||eye==null)return;
         dt=Mathf.Clamp(dt,0,0.05f);
-        float target=ViewHeading();float error=Mathf.Abs(Mathf.DeltaAngle(heading,target));
+        float target=ViewHeading();RefreshHeading(target);float error=Mathf.Abs(Mathf.DeltaAngle(heading,target));
         outsideTime=error>70f?outsideTime+dt:0;
         if(outsideTime>=0.7f)recentering=true;
         if(recentering)
@@ -121,6 +126,8 @@ public class AeroSkyMap : MonoBehaviour
         AeroHudView.AddPanelImage(CurrentMarker,"CurrentCore",AeroUiSprites.Dot,Vector2.zero,new Vector2(11,11),new Color(0.03f,0.14f,0.13f,1));
         NextMarker=(RectTransform)AeroHudView.AddPanelImage(transform,"SkyNext",AeroUiSprites.White,Vector2.zero,new Vector2(13,13),new Color(0.84f,0.79f,0.60f,0.95f)).transform;
         LocationLabel=Label("SkyDisclosure","SCHEMATIC / SIMULATED",new Vector2(-375,232),new Vector2(300,32),16,new Color(0.75f,0.85f,0.81f,0.7f));
+        HeadingLabel=Label("SkyHeading","",new Vector2(0,270),new Vector2(520,36),23,AeroUiTokens.Ink);
+        HeadingLabel.font=AeroUiFonts.Interface;
         Label("North","N",new Vector2(435,222),new Vector2(60,32),16,new Color(0.77f,0.86f,0.82f,0.8f));
     }
     static float RiverX(float y) => -45+0.45f*y+30*Mathf.Sin(y*0.015f)+11*Mathf.Sin(y*0.042f);
@@ -132,6 +139,7 @@ public class AeroSkyMap : MonoBehaviour
     }
     void Refresh()
     {
+        RefreshHeading(ViewHeading());
         Place(CurrentMarker,MapPoint(Route.Current.Position));
         NextMarker.gameObject.SetActive(Route.NextIndex>=0);
         if(Route.NextIndex>=0)
@@ -140,11 +148,23 @@ public class AeroSkyMap : MonoBehaviour
             NextMarker.localRotation*=Quaternion.Euler(0,0,45);
         }
     }
+    void RefreshHeading(float degrees)
+    {
+        int rounded = Mathf.RoundToInt(Mathf.Repeat(degrees, 360f)) % 360;
+        if (rounded == shownDegrees && Route.CurrentIndex == shownStop) return;
+        shownDegrees = rounded;
+        shownStop = Route.CurrentIndex;
+        string leg = Route.NextIndex >= 0
+            ? string.Format(CultureInfo.InvariantCulture, "距 CP{0} {1:0.0} km", Route.NextIndex + 1, Route.Current.NextLegKm)
+            : "已到终点";
+        HeadingLabel.text = $"航向 {rounded:000}° {Directions[((rounded + 22) / 45) % 8]} · {leg}";
+    }
+
     // There is deliberately no hover UI on an environmental sky layer.
     public void SetHover(UnityEngine.UI.Button left,UnityEngine.UI.Button right) { }
     TextMeshProUGUI Label(string name,string value,Vector2 point,Vector2 size,float fontSize,Color tint)
     {
         var text=AeroHudView.Text(transform,name,value,Vector2.zero,size,fontSize,AeroUiFonts.SemiBold,tint,TextAlignmentOptions.Center,0,0,true);
-        Place((RectTransform)text.transform,point);return text;
+        text.raycastTarget=false;Place((RectTransform)text.transform,point);return text;
     }
 }

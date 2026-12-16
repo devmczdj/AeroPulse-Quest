@@ -33,7 +33,7 @@ public sealed class AeroLayoutProfile
 [Serializable]
 public sealed class AeroLayoutProfileCollection
 {
-    public int schemaVersion = 1;
+    public int schemaVersion = AeroLayoutProfileStore.CurrentSchema;
     public string activeId = "";
     public AeroLayoutProfile[] profiles = Array.Empty<AeroLayoutProfile>();
 }
@@ -43,7 +43,9 @@ public sealed class AeroLayoutProfileStore
     public const int MaxProfiles = 12;
     public const int MaxNameLength = 24;
     const int MaxFileBytes = 256 * 1024;
-    static readonly HashSet<string> PanelIds = new HashSet<string> { "main", "heart", "pace", "distance", "next", "timer" };
+    public const int CurrentSchema = 2;
+    const int LegacyPanelCount = 6;
+    static readonly string[] PanelIds = { "main", "heart", "pace", "distance", "next", "timer", "zoom", "elevation", "fusion", "temple" };
     readonly string path;
     public AeroLayoutProfileCollection Data { get; private set; } = new AeroLayoutProfileCollection();
     public string LastError { get; private set; } = "";
@@ -79,7 +81,7 @@ public sealed class AeroLayoutProfileStore
         { LastError = error; return false; }
         if (Data.profiles.Length >= MaxProfiles) { LastError = "The layout profile limit has been reached."; return false; }
         var next = Clone(Data);
-        var added = new AeroLayoutProfile { id = Guid.NewGuid().ToString("N"), name = name, layout = Clone(state) };
+        var added = new AeroLayoutProfile { id = Guid.NewGuid().ToString("N"), name = name, layout = ExpandLegacy(Clone(state)) };
         var list = new List<AeroLayoutProfile>(next.profiles) { added }; next.profiles = list.ToArray();
         next.activeId = added.id;
         if (!Commit(next)) return false;
@@ -91,7 +93,7 @@ public sealed class AeroLayoutProfileStore
         if (!ValidateState(state, out string error)) { LastError = error; return false; }
         var next = Clone(Data); var profile = Find(next, id);
         if (profile == null) { LastError = "The layout profile no longer exists."; return false; }
-        profile.layout = Clone(state); return Commit(next);
+        profile.layout = ExpandLegacy(Clone(state)); return Commit(next);
     }
 
     public bool TryRename(string id, string name)
@@ -143,17 +145,34 @@ public sealed class AeroLayoutProfileStore
     public static bool ValidateState(AeroLayoutState state, out string error)
     {
         error = "Invalid layout data.";
-        if (state == null || state.panels == null || state.panels.Length != PanelIds.Count) return false;
+        if (state == null || state.panels == null || (state.panels.Length != LegacyPanelCount && state.panels.Length != PanelIds.Length)) return false;
         var seen = new HashSet<string>();
         foreach (var panel in state.panels)
         {
-            if (panel == null || !PanelIds.Contains(panel.id) || !seen.Add(panel.id)) return false;
+            if (panel == null || !seen.Add(panel.id)) return false;
+            int idIndex = Array.IndexOf(PanelIds, panel.id);
+            if (idIndex < 0 || idIndex >= state.panels.Length) return false;
             if (panel.anchor < 0 || panel.anchor > (int)AeroWindowAnchor.Hand || panel.followMode < 0 || panel.followMode > (int)HudSoftFollow.FollowMode.Fixed || panel.speed < 0 || panel.speed > (int)HudSoftFollow.FollowMode.Quick) return false;
             if (!Finite(panel.position.x) || !Finite(panel.position.y) || !Finite(panel.position.z) || panel.position.sqrMagnitude > 10000f) return false;
             if (!Finite(panel.physicalScale) || panel.physicalScale < .00005f || panel.physicalScale > .01f) return false;
             if (!Finite(panel.userScale) || panel.userScale < HudSoftFollow.MinScale || panel.userScale > HudSoftFollow.MaxScale) return false;
         }
         error = ""; return true;
+    }
+
+    internal static AeroLayoutState ExpandLegacy(AeroLayoutState state)
+    {
+        if (state.panels.Length != LegacyPanelCount) return state;
+        var panels = new AeroPanelState[PanelIds.Length];
+        state.panels.CopyTo(panels, 0);
+        for (int i = LegacyPanelCount; i < panels.Length; i++)
+            panels[i] = new AeroPanelState
+            {
+                id = PanelIds[i], anchor = (int)AeroWindowAnchor.Follow,
+                position = new Vector3(0, 0, .85f), physicalScale = .00075f, userScale = 1,
+                followMode = (int)HudSoftFollow.FollowMode.Soft, speed = (int)HudSoftFollow.FollowMode.Soft
+            };
+        return new AeroLayoutState { panels = panels };
     }
 
     static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -171,13 +190,14 @@ public sealed class AeroLayoutProfileStore
     static bool Validate(AeroLayoutProfileCollection data, out string error)
     {
         error = "Unsupported or invalid layout file.";
-        if (data == null || data.schemaVersion != 1 || data.profiles == null || data.profiles.Length > MaxProfiles) return false;
+        if (data == null || (data.schemaVersion != 1 && data.schemaVersion != CurrentSchema) || data.profiles == null || data.profiles.Length > MaxProfiles) return false;
         var ids = new HashSet<string>(); var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var profile in data.profiles)
         {
             if (profile == null || !Guid.TryParseExact(profile.id, "N", out _) || !ids.Add(profile.id)) return false;
             if (!ValidateName(profile.name, new AeroLayoutProfileCollection(), null, out string name, out _) || name != profile.name || !names.Add(name)) return false;
-            if (!ValidateState(profile.layout, out _)) return false;
+            if (!ValidateState(profile.layout, out _) ||
+                profile.layout.panels.Length != (data.schemaVersion == 1 ? LegacyPanelCount : PanelIds.Length)) return false;
         }
         if (data.profiles.Length == 0 ? !string.IsNullOrEmpty(data.activeId) : !ids.Contains(data.activeId)) return false;
         error = ""; return true;
@@ -193,6 +213,11 @@ public sealed class AeroLayoutProfileStore
             if (info.Length == 0 || info.Length > MaxFileBytes) { error = "Invalid layout file size."; return false; }
             data = JsonUtility.FromJson<AeroLayoutProfileCollection>(File.ReadAllText(file, Encoding.UTF8));
             if (!Validate(data, out error)) { data = null; return false; }
+            if (data.schemaVersion == 1)
+            {
+                foreach (var profile in data.profiles) profile.layout = ExpandLegacy(profile.layout);
+                data.schemaVersion = CurrentSchema;
+            }
             return true;
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is ArgumentException || exception is NotSupportedException)

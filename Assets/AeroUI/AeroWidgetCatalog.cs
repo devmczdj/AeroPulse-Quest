@@ -11,6 +11,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         public string Id;
         public string Title;
         public Transform Root;
+        public bool Interactive;
         public UnityEngine.UI.Button EntryButton;
         public UnityEngine.UI.Button CloseButton;
         public UnityEngine.UI.Button RecallButton;
@@ -23,6 +24,10 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     public UnityEngine.UI.Button ComponentsTab { get; private set; }
     public UnityEngine.UI.Button ProfilesTab { get; private set; }
     public RectTransform ComponentsPage { get; private set; }
+    public RectTransform DemoPage { get; private set; }
+    public UnityEngine.UI.Button BasicPageButton { get; private set; }
+    public UnityEngine.UI.Button DemoPageButton { get; private set; }
+    public bool ShowingDemos => DemoPage.gameObject.activeSelf;
     public RectTransform ProfilesPage { get; private set; }
     public bool ShowingProfiles { get; private set; }
     public bool KeepOpen { get; private set; }
@@ -59,13 +64,13 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     const float PanelHeight = 700f;
     const float PanelScale = .00065f;
 
-    public static AeroWidgetCatalog Build(Camera camera, AeroRouteDemo route)
+    public static AeroWidgetCatalog Build(Camera camera, AeroRouteDemo route, PinchHudExperiment owner = null)
     {
         var catalog = new GameObject("WidgetCatalogController").AddComponent<AeroWidgetCatalog>();
         catalog.viewCamera = camera;
         catalog.route = route;
         catalog.sessionStart = Time.unscaledTime;
-        catalog.Create();
+        catalog.Create(owner);
         if (route != null) route.Changed += catalog.Refresh;
         catalog.Refresh();
         catalog.UpdateTimer();
@@ -73,7 +78,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         return catalog;
     }
 
-    void Create()
+    void Create(PinchHudExperiment owner)
     {
         CatalogRoot = CreateCanvas("WidgetCatalog", new Vector2(PanelWidth, PanelHeight), PanelScale);
         catalogCanvas=CatalogRoot.GetComponent<Canvas>();catalogCanvas.sortingOrder=100;
@@ -90,6 +95,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         ComponentsTab = Tab("ComponentsTab", "组件", -117, false);
         ProfilesTab = Tab("ProfilesTab", "档案", 117, true);
         ComponentsPage = AeroHudView.NewRect("ComponentsPage", CatalogRoot, new Vector2(0,-55), new Vector2(460, 320));
+        DemoPage = AeroHudView.NewRect("DemoRows", ComponentsPage, Vector2.zero, ComponentsPage.sizeDelta);
+        DemoPage.gameObject.SetActive(false);
         ProfilesPage = AeroHudView.NewRect("ProfilesPage", CatalogRoot, new Vector2(0,-55), new Vector2(460, 320));
         ProfilesPage.gameObject.SetActive(false);
         catalogHint=Label(ComponentsPage, "CatalogHint", "左侧选择组件；右侧可关闭或召回", new Vector2(-222, 140), new Vector2(428, 24), 18, AeroUiTokens.Secondary);
@@ -98,9 +105,21 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         AddItem("pace", "配速", "fast-forward", "5:20", "/km · 模拟数据");
         AddItem("distance", "距离", "map", "3.20", "km · 模拟数据");
         nextValue = AddItem("next", "下一站", "arrow-right", "", "示意路线");
-        nextValue.fontSize = 30;
+        nextValue.font = AeroUiFonts.Interface;
+        nextValue.fontSize = 21;
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
 
+        AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
+            root => AeroTelephotoCamera.Build(root, viewCamera));
+        AddDemo("elevation", "5 站赛段海拔", "map", new Vector2(420, 220),
+            root => AeroDemoCards.BuildElevation(root, route));
+        AddDemo("fusion", "双动脉纠偏", "heart-pulse", new Vector2(420, 220),
+            AeroDemoCards.BuildFusion);
+        AddDemo("temple", "镜腿手势演示", "hand-open", new Vector2(420, 220),
+            root => AeroDemoCards.BuildTemple(root, owner));
+
+        BasicPageButton = PageButton("BasicWidgets", "基础指标", -117, false);
+        DemoPageButton = PageButton("DemoWidgets", "演示拓展", 117, true);
         DoneButton = FooterButton("CatalogDone", "完成编辑", "check", new Vector2(0, -285), new Vector2(460, 46),
             () => Finished?.Invoke());
         RefreshTabs(null, null);
@@ -198,6 +217,24 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         Physics.SyncTransforms();
     }
 
+    UnityEngine.UI.Button PageButton(string name, string title, float x, bool demos)
+    {
+        var button = AeroDemoCards.Action(ComponentsPage, name, title, new Vector2(x, -180), new Vector2(226, 38),
+            () => SetDemoPage(demos));
+        return button;
+    }
+
+    public void SetDemoPage(bool demos)
+    {
+        if (modal) return;
+        DemoPage.gameObject.SetActive(demos);
+        foreach (var item in items)
+            if (!item.Interactive) item.EntryButton.transform.parent.gameObject.SetActive(!demos);
+        RefreshTabs(null, null);
+        PageChanged?.Invoke();
+        Physics.SyncTransforms();
+    }
+
     public void SetModal(bool value)
     {
         modal = value;
@@ -215,6 +252,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         PaintButton(ComponentsTab, !ShowingProfiles, left, right);
         PaintButton(ProfilesTab, ShowingProfiles, left, right);
         PaintButton(DoneButton, false, left, right);
+        PaintButton(BasicPageButton, !ShowingDemos, left, right);
+        PaintButton(DemoPageButton, ShowingDemos, left, right);
         foreach (var item in items)
         {
             PaintButton(item.CloseButton, false, left, right);
@@ -250,8 +289,24 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             40, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0, 0);
         Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 18, AeroUiTokens.Secondary);
 
-        var row = AeroHudView.NewRect("CatalogRow_" + id, ComponentsPage,
-            new Vector2(0, 100 - items.Count * 56), new Vector2(460, 52));
+        AddRow(id, title, iconName, root, false);
+        return valueLabel;
+    }
+
+    void AddDemo(string id, string title, string icon, Vector2 size, Action<RectTransform> build)
+    {
+        var root = CreateCanvas("Widget_" + id, size, .00075f);
+        root.gameObject.SetActive(false);
+        Backing(root, size, true);
+        build(root);
+        AddRow(id, title, icon, root, true);
+    }
+
+    void AddRow(string id, string title, string iconName, RectTransform root, bool demo)
+    {
+        const int basicCount = 5;
+        var row = AeroHudView.NewRect("CatalogRow_" + id, demo ? DemoPage : ComponentsPage,
+            new Vector2(0, 100 - (demo ? items.Count - basicCount : items.Count) * 56), new Vector2(460, 52));
         var rowBacking = AeroHudView.AddPanelImage(row, "RowBacking", Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero, new Vector2(460, 52), AeroUiTokens.ToolSectionFill);
         rowBacking.type = UnityEngine.UI.Image.Type.Sliced;
@@ -281,11 +336,10 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
         items.Add(new Item
         {
-            Id = id, Title = title, Root = root, EntryButton = entry,
+            Id = id, Title = title, Root = root, EntryButton = entry, Interactive = demo,
             CloseButton = closeButton, RecallButton = recallButton, Status = status
         });
         root.gameObject.SetActive(false);
-        return valueLabel;
     }
 
     UnityEngine.UI.Button RowActionButton(Transform parent, string name, string label, string icon, float x, Action action)
@@ -357,7 +411,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             item.CloseButton.interactable = visible;
             item.RecallButton.interactable = true;
         }
-        if (nextValue != null) nextValue.text = route != null ? route.NextName : "—";
+        if (nextValue != null) nextValue.text = route != null ? route.NextLegSummary : "—";
         RefreshTabs(null, null);
     }
 

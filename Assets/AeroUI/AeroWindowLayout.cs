@@ -39,11 +39,12 @@ public class AeroWindowLayout : MonoBehaviour
 #endif
     sealed class Panel
     {
-        public string Key,Title;public Button Close,Body;public bool Placed;public Transform Root;public HudSoftFollow Follow;public AeroWindowAnchor Anchor;
+        public string Key,Title;public Button Close,Body;public bool Placed,Interactive;public Transform Root;public HudSoftFollow Follow;public AeroWindowAnchor Anchor;
         public Pose Local;public bool Pinned,Tracked=true;public HudSoftFollow.FollowMode Speed=HudSoftFollow.FollowMode.Soft;
         public Pose[] Saved=new Pose[4];public bool[] HasSaved=new bool[4];
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
         public CanvasGroup MetricOpacity;
+        public AeroTelephotoCamera Telephoto;
         public Snapshot Undo;public bool HasUndo;
     }
     sealed class Snapshot
@@ -76,9 +77,10 @@ public class AeroWindowLayout : MonoBehaviour
         foreach(var item in owner.Widgets.Items)
         {
             var follow=item.Root.gameObject.AddComponent<HudSoftFollow>();follow.Initialize(eye.transform);follow.ConfigureScale(.00075f/.85f,.85f);
-            var panel=MakePanel(item.Root,follow,AeroWindowAnchor.Follow,false);panel.Key=item.Id;panel.Title=item.Title;
+            var panel=MakePanel(item.Root,follow,AeroWindowAnchor.Follow,false);panel.Key=item.Id;panel.Title=item.Title;panel.Interactive=item.Interactive;panel.Telephoto=item.Root.GetComponent<AeroTelephotoCamera>();
             panel.MetricOpacity = item.Root.gameObject.AddComponent<CanvasGroup>();
-            panel.Close=AeroHudView.ActionButton(item.Root,"CloseWidget_"+item.Id,"关闭",new Vector2(116,46),new Vector2(40,40),new Vector3(48,48,8));AeroUiIcons.Apply(panel.Close,"close",28);
+            var size=((RectTransform)item.Root).sizeDelta;
+            panel.Close=AeroHudView.ActionButton(item.Root,"CloseWidget_"+item.Id,"关闭",new Vector2(size.x*.5f-24f,size.y*.5f-24f),new Vector2(40,40),new Vector3(48,48,8));AeroUiIcons.Apply(panel.Close,"close",28);
             string key=item.Id;panel.Close.onClick.AddListener(()=>CloseWidget(key));all.Add(panel);
         }
         panels=all.ToArray();
@@ -199,12 +201,25 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             int i=System.Array.IndexOf(panels,p)-2;
             if(target==AeroWindowAnchor.Hand){p.Local=new Pose(new Vector3((i%2)*.23f,.18f-(i/2)*.14f,-.12f),Quaternion.identity);ApplyAttached(p);}
-            else {var slot=new Vector3(i%2==0?.30f:.62f,.24f-(i/2)*.25f,.9f);p.Root.SetPositionAndRotation(eye.transform.TransformPoint(slot),eye.transform.rotation);}
+            else p.Root.SetPositionAndRotation(eye.transform.TransformPoint(WidgetSlot(p)),eye.transform.rotation);
             Remember(p);p.Placed=true;
         }
         owner.Widgets.SetItemVisible(key,true);selected=p;SetEditUI(true);owner.ClearPresses();
         if(changed&&!fromDrag)Changed();if(newlyShown&&!fromDrag)ToolActionCompleted();else RefreshTools();return true;
     }
+    Vector3 WidgetSlot(Panel panel, bool recalled = false)
+    {
+        switch (panel.Key)
+        {
+            case "zoom": return new Vector3(.35f,.30f,.9f);
+            case "elevation": return new Vector3(-.32f,.15f,.9f);
+            case "fusion": return new Vector3(-.32f,-.09f,.9f);
+            case "temple": return new Vector3(.35f,-.09f,.9f);
+        }
+        int i=System.Array.IndexOf(panels,panel)-2;
+        return new Vector3(i%2==0?.30f:.62f, recalled?Mathf.Max(-.10f,.16f-(i/2)*.18f):.24f-(i/2)*.25f,.9f);
+    }
+
     public void CloseWidget(string key)
     {
         if(!Editing)return;
@@ -222,9 +237,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         int viewMask=LayerMask|(1<<(int)AeroEditLayer.View);
         if(viewMask!=LayerMask)SetLayerMask(viewMask);
         if(!p.Root.gameObject.activeSelf)owner.Widgets.SetItemVisible(key,true);
-        int index=System.Array.IndexOf(panels,p)-2;
         p.Anchor=AeroWindowAnchor.View;p.Pinned=false;p.Follow.SetMode(p.Speed);
-        p.Local=new Pose(new Vector3(index%2==0?.30f:.62f,Mathf.Max(-.10f,.16f-(index/2)*.18f),.9f),Quaternion.identity);
+        p.Local=new Pose(WidgetSlot(p,true),Quaternion.identity);
         ApplyAttached(p);p.Placed=true;Remember(p);
         selected=p;SetRendering(p,true);SetEditUI(true);owner.ClearPresses();Changed();
         owner.Widgets.Refresh();Physics.SyncTransforms();
@@ -480,9 +494,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void ResetAll(){if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
-        show&=!Editing||LayerEnabled(LayerOf(p))||p==main;p.Canvas.enabled=show;
+        show&=!Editing||LayerEnabled(LayerOf(p))||p==main;p.Canvas.enabled=show;if(p.Telephoto!=null)p.Telephoto.SetCanvasVisible(show);
         if(p.Colliders==null)p.Colliders=p.Root.GetComponentsInChildren<Collider>(true);
-        foreach(var c in p.Colliders)if(c!=null&&!c.transform.IsChildOf(toolbar))c.enabled=show&&(Editing||p==main||p==small);
+        foreach(var c in p.Colliders)
+            if(c!=null&&!c.transform.IsChildOf(toolbar))
+                c.enabled=show&&(Editing||p==main||p==small||
+                    p.Interactive&&c.TryGetComponent<Button>(out var button)&&button!=p.Body&&button!=p.Close);
         if(p==selected)SetToolbarRendering(show);
     }
     void SetToolbarRendering(bool enabled)
@@ -594,15 +611,26 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void RecalledSky(){}
     public void InvalidateMainUndo(){main.HasUndo=false;}
     public void CompactPreset(AeroCompactHud.Placement side){if(side==AeroCompactHud.Placement.Hidden)return;small.HasUndo=false;small.Anchor=AeroWindowAnchor.View;small.Local=new Pose(new Vector3(side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(small);SetRendering(small,true);}
+    public void ResetMainForTemple()
+    {
+        ReleaseToFollow();
+        main.Speed=HudSoftFollow.FollowMode.Soft;
+        main.Follow.ResetOptions();
+        main.HasSaved=new bool[4];
+        Remember(main);
+        Face(main);
+        Changed();
+    }
+
     public void Recall()
     {
         bool editWidgets=Editing;if(Editing)EndEdit();ReleaseToFollow();main.Follow.SetDistance(Mathf.Clamp(main.Follow.Distance,.65f,2.2f));main.Follow.SnapToView();
         foreach(var p in panels)if(editWidgets&&p!=main&&p!=small&&p.Root.gameObject.activeSelf&&NeedsRecallFor(p))
-        {p.Anchor=AeroWindowAnchor.Follow;p.Pinned=false;p.Follow.SetMode(p.Speed);int i=System.Array.IndexOf(panels,p)-2;p.Root.position=eye.transform.TransformPoint(new Vector3(.30f+(i%2)*.3f,.24f-(i/2)*.25f,.9f));Remember(p);Face(p);p.HasUndo=false;SetRendering(p,true);}Changed();
+        {p.Anchor=AeroWindowAnchor.Follow;p.Pinned=false;p.Follow.SetMode(p.Speed);int i=System.Array.IndexOf(panels,p)-2;p.Root.position=eye.transform.TransformPoint(p.Interactive?WidgetSlot(p):new Vector3(.30f+(i%2)*.3f,.24f-(i/2)*.25f,.9f));Remember(p);Face(p);p.HasUndo=false;SetRendering(p,true);}Changed();
     }
     public AeroLayoutState CaptureLayout()
     {
-        var states=new List<AeroPanelState>(6);
+        var states=new List<AeroPanelState>(panels.Length-1);
         foreach(var p in panels)
         {
             if(p==small)continue;
@@ -617,6 +645,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public bool ApplyLayout(AeroLayoutState state)
     {
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
+        state=AeroLayoutProfileStore.ExpandLegacy(state);
         if(Dragging)CancelDrag("");owner.ClearPresses();
         suppressChanges=true;
         try
@@ -674,7 +703,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(b.transform.IsChildOf(owner.Widgets.CatalogRoot))return true;
         if(b.transform.IsChildOf(owner.Widgets.LayerControls))return true;
         if(b.transform.IsChildOf(toolbar))return true;
-        foreach(var p in panels)if(p.Canvas.enabled&&(b==p.Close||b==p.Body))return true;return false;
+        foreach(var p in panels)if(p.Canvas.enabled&&(b==p.Close||b==p.Body||p.Interactive&&b.transform.IsChildOf(p.Root)))return true;return false;
     }
     public bool Owns(Transform t)
     {if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root)||t.IsChildOf(owner.Widgets.CatalogRoot))return true;foreach(var p in panels)if(t.IsChildOf(p.Root))return true;return false;}

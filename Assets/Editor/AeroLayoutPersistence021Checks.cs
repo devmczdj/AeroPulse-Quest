@@ -55,7 +55,6 @@ public static class AeroLayoutPersistence021Checks
             worldPoses.Add(p.id, new Pose(root.position, root.rotation));
         }
         bool wasEditing = layout.Editing, wasOpen = widgets.IsOpen, wasProfiles = widgets.ShowingProfiles, keepOpen=widgets.KeepOpen;
-        widgets.SetKeepOpen(true);
         string selectedId = layout.SelectedId;
         var eyeLocal = new Pose(eye.transform.localPosition, eye.transform.localRotation);
         var trackingPose = new Pose(eye.transform.parent.position, eye.transform.parent.rotation);
@@ -90,7 +89,7 @@ public static class AeroLayoutPersistence021Checks
             if (layout.Editing) layout.EndEdit();
             eye.transform.parent.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             eye.transform.SetPositionAndRotation(new Vector3(0, 1.6f, 0), Quaternion.identity);
-            hud.ResetViewOptions(); hud.OpenDataFromShortcut(); layout.BeginEdit(false); layout.OpenTools(); widgets.SetPage(false);
+            hud.ResetViewOptions(); hud.OpenDataFromShortcut(); layout.BeginEdit(false); widgets.SetKeepOpen(true); layout.OpenTools(); widgets.SetPage(false);
             foreach (var item in widgets.Items) layout.AddWidget(item.Id);
             var palm = eye.transform.position + new Vector3(-.15f, -.25f, .45f);
             var handRotation = Quaternion.Euler(-65, 25, 32);
@@ -141,7 +140,7 @@ public static class AeroLayoutPersistence021Checks
             hud.Follow.SetUserScale(1.2f);
             var saved = layout.CaptureLayout();
             Require(AeroLayoutProfileStore.ValidateState(saved, out string error), "Production capture failed validation: " + error);
-            Require(saved.panels.Length == 6 && Panel(saved, "main").anchor == (int)AeroWindowAnchor.World &&
+            Require(saved.panels.Length == 10 && Panel(saved, "main").anchor == (int)AeroWindowAnchor.World &&
                 Panel(saved, "heart").anchor == (int)AeroWindowAnchor.Follow && Panel(saved, "pace").anchor == (int)AeroWindowAnchor.View &&
                 Panel(saved, "distance").anchor == (int)AeroWindowAnchor.Hand && !Panel(saved, "timer").visible,
                 "Fixture did not produce all four reference frames plus hidden timer");
@@ -152,7 +151,7 @@ public static class AeroLayoutPersistence021Checks
             // A later activation/new startup uses the current eye, not an old room origin.
             eye.transform.SetPositionAndRotation(new Vector3(2.3f, 1.75f, -1.1f), Quaternion.Euler(0, 67, 0));
             Require(layout.ApplyLayout(saved), "Valid snapshot was rejected"); layout.PrepareFrame();
-            SameState(baseline, layout.CaptureLayout(), "six-panel round trip");
+            SameState(baseline, layout.CaptureLayout(), "ten-panel round trip");
             Require(Close(roots["main"].position, eye.transform.TransformPoint(Panel(saved, "main").position)) &&
                 Vector3.Distance(roots["main"].position, originalWorldPosition) > 1,
                 "World panel reused the previous room coordinate");

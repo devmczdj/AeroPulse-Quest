@@ -43,7 +43,7 @@ public static class AeroWidgets020Checks
         using (var f = new Fixture())
         {
             var h = f.Hud; var l = h.Layout; var w = h.Widgets; var eye = f.Eye;
-            Require(w.Items.Count == 5, "Expected the five separate metric widgets");
+            Require(w.Items.Count == 9, "Expected five metric widgets and four demo cards");
             var roots = new Dictionary<string, Transform>();
             foreach (var item in w.Items)
             {
@@ -86,7 +86,7 @@ public static class AeroWidgets020Checks
             foreach (var item in w.Items)
             {
                 if (item.Id == "heart") continue;
-                l.OpenTools(); f.Tap(item.EntryButton);
+                l.OpenTools(); w.SetDemoPage(item.Interactive); f.Tap(item.EntryButton);
                 Require(item.Root.gameObject.activeSelf && l.SelectedId == item.Id,
                     "Catalog tap did not add/select " + item.Id);
                 AssertInstances(w, roots);
@@ -94,7 +94,7 @@ public static class AeroWidgets020Checks
             var existingPosition = heart.Root.position;
             var status = heart.EntryButton.transform.Find("EntryStatus").GetComponent<TextMeshProUGUI>();
             Require(status.text == "编辑", "Existing catalog entry does not say 编辑");
-            l.OpenTools(); f.Tap(heart.EntryButton);
+            l.OpenTools(); w.SetDemoPage(false); f.Tap(heart.EntryButton);
             Require(l.SelectedId == "heart" && Near(existingPosition, heart.Root.position),
                 "Tapping an existing entry moved or duplicated its widget");
 
@@ -131,12 +131,12 @@ public static class AeroWidgets020Checks
             // Shared route state updates even while its independent widget is hidden.
             var next = l.WidgetRoot("next");
             l.CloseWidget("next");
-            var priorName = f.Main.Route.NextName;
+            var priorName = f.Main.Route.NextLegSummary;
             f.Main.Route.Advance();
-            Require(Value(next).text == f.Main.Route.NextName && Value(next).text != priorName,
+            Require(Value(next).text == f.Main.Route.NextLegSummary && Value(next).text != priorName,
                 "Hidden next-stop widget did not follow shared route state");
             l.AddWidget("next");
-            Require(Value(next).text == f.Main.Route.NextName, "Reopening next-stop reset route text");
+            Require(Value(next).text == f.Main.Route.NextLegSummary, "Reopening next-stop reset route text");
             var timer = l.WidgetRoot("timer");
             var timerText = Value(timer).text;
             Require(!string.IsNullOrWhiteSpace(timerText) && timerText.Contains(":"), "Session timer has no formatted value");

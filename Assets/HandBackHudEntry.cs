@@ -11,6 +11,9 @@ public class HandBackHudEntry : MonoBehaviour
     public bool ShortcutsEnabled;
     public Transform ShortcutRoot { get; private set; }
     public bool ShortcutsVisible => ShortcutRoot!=null&&ShortcutRoot.gameObject.activeInHierarchy;
+    public bool TempleShortcuts { get; private set; }
+    public UnityEngine.UI.Button[] TempleButtons { get; private set; }
+    RectTransform templeGroup;
     public UnityEngine.UI.Button DataShortcut, SkyShortcut, RecallShortcut;
     UnityEngine.UI.Button[] shortcutButtons;
     UnityEngine.UI.Image[] shortcutFills;
@@ -54,12 +57,30 @@ public class HandBackHudEntry : MonoBehaviour
         SkyShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandSky","SKY",new Vector2(92,0),new Vector2(96,38),new Vector3(100,44,8));
         RecallShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandRecall","RECALL",new Vector2(92,-48),new Vector2(96,38),new Vector3(100,44,8));
         AeroUiIcons.Apply(DataShortcut,"heart-pulse",24);AeroUiIcons.Apply(SkyShortcut,"globe",24);AeroUiIcons.Apply(RecallShortcut,"crosshair",24);
-        shortcutButtons=new[]{DataShortcut,SkyShortcut,RecallShortcut};
+        templeGroup=AeroHudView.NewRect("HandTempleShortcuts",ShortcutRoot,Vector2.zero,new Vector2(280,180));
+        TempleButtons=new UnityEngine.UI.Button[4];
+        for(int i=0;i<TempleButtons.Length;i++)
+        {
+            int gesture=i;
+            TempleButtons[i]=AeroDemoCards.Action(templeGroup,"HandTempleGesture"+i,AeroDemoCards.GestureLabel(i),
+                new Vector2(70+i%2*57,27-i/2*49),new Vector2(52,42),()=>hud.RunTempleGesture(gesture));
+        }
+        shortcutButtons=new[]{DataShortcut,SkyShortcut,RecallShortcut,TempleButtons[0],TempleButtons[1],TempleButtons[2],TempleButtons[3]};
+        SetTempleShortcuts(false);
         shortcutFills=new UnityEngine.UI.Image[shortcutButtons.Length];
         for(int i=0;i<shortcutButtons.Length;i++)shortcutFills[i]=shortcutButtons[i].GetComponent<UnityEngine.UI.Image>();
         DataShortcut.onClick.AddListener(hud.OpenDataFromShortcut);SkyShortcut.onClick.AddListener(hud.ToggleSkyMap);RecallShortcut.onClick.AddListener(hud.OpenOrRecall);
         ShortcutRoot.gameObject.SetActive(false);
         tile.SetActive(false);
+    }
+
+    public void SetTempleShortcuts(bool enabled)
+    {
+        TempleShortcuts=enabled;
+        templeGroup.gameObject.SetActive(enabled);
+        DataShortcut.gameObject.SetActive(!enabled);
+        SkyShortcut.gameObject.SetActive(!enabled);
+        RecallShortcut.gameObject.SetActive(!enabled);
     }
 
     void Update()

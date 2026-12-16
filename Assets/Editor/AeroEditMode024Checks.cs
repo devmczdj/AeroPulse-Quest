@@ -36,7 +36,16 @@ public static class AeroEditMode024Checks
             TrackTools(.04f,false);Require(!l.Editing&&!w.IsOpen&&!tools.Visible&&!tools.Button.IsInteractable(),context+": tool entry escaped normal mode");
             foreach(var p in l.CaptureLayout().panels)
             {
-                if(p.id!="main")foreach(var collider in l.WidgetRoot(p.id).GetComponentsInChildren<Collider>(true))Require(!collider.enabled,context+": read-only widget still intercepts input");
+                if(p.id!="main")
+                {
+                    var item=System.Linq.Enumerable.Single(w.Items,i=>i.Id==p.id);
+                    foreach(var collider in item.Root.GetComponentsInChildren<Collider>(true))
+                    {
+                        var button=collider.GetComponent<Button>();
+                        bool demoAction=item.Interactive&&button!=null&&button.transform!=item.Root&&button!=l.WidgetClose(p.id);
+                        Require(!collider.enabled||demoAction,context+": read-only widget or edit control still intercepts input");
+                    }
+                }
                 var close=l.WidgetClose(p.id);
                 bool shouldOfferClose=p.id=="main";
                 Require(close.gameObject.activeSelf==shouldOfferClose&&close.IsInteractable()==shouldOfferClose,context+": incorrect close control for "+p.id);

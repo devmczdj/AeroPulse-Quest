@@ -81,7 +81,7 @@ public class PinchHudExperiment : MonoBehaviour
         Sky = AeroSkyMap.Build(view,hudView.Route);
         Sky.Show();
         Compact = AeroCompactHud.Build(view,hudView.Route,OpenOrRecall);
-        Widgets=AeroWidgetCatalog.Build(view,hudView.Route);
+        Widgets=AeroWidgetCatalog.Build(view,hudView.Route,this);
         Layout = gameObject.AddComponent<AeroWindowLayout>();
         Layout.Initialize(this,view,card.transform,Sky.transform);
         Feedback=AeroInteractionFeedback.Build(view);
@@ -307,7 +307,7 @@ public class PinchHudExperiment : MonoBehaviour
     public void ToggleSkyMap() => SetSkyVisible(!Sky.Visible);
     public void ResetViewOptions()
     {
-        HandEntry.ResetHeight();HandEntry.EnabledForEntry=true;HandEntry.ShortcutsEnabled=false;legacyEntry=false;entry.gameObject.SetActive(false);
+        HandEntry.ResetHeight();HandEntry.EnabledForEntry=true;HandEntry.ShortcutsEnabled=false;HandEntry.SetTempleShortcuts(false);legacyEntry=false;entry.gameObject.SetActive(false);
         Compact.SetPlacement(AeroCompactHud.Placement.Hidden);Layout.ResetAll();
         if(Feedback!=null)Feedback.SetSoundEnabled(true);
         if(GlassOpacity!=null)GlassOpacity.ResetDefaults();
@@ -320,6 +320,7 @@ public class PinchHudExperiment : MonoBehaviour
     public void ToggleHandEntry()
     {
         legacyEntry=false;entry.gameObject.SetActive(false);
+        HandEntry.SetTempleShortcuts(false);
         if(!HandEntry.EnabledForEntry){HandEntry.EnabledForEntry=true;HandEntry.ShortcutsEnabled=false;}
         else if(!HandEntry.ShortcutsEnabled)HandEntry.ShortcutsEnabled=true;
         else{HandEntry.EnabledForEntry=false;HandEntry.ShortcutsEnabled=false;}
@@ -338,8 +339,24 @@ public class PinchHudExperiment : MonoBehaviour
     public void SetCompactPlacement(AeroCompactHud.Placement side) { Compact.SetPlacement(side);RefreshSettings("小型读数位置已更新"); }
     public void SetHandEntryMode(int mode)
     {
-        HandEntry.EnabledForEntry=mode!=2;HandEntry.ShortcutsEnabled=mode==1;legacyEntry=false;entry.gameObject.SetActive(false);
+        HandEntry.EnabledForEntry=mode!=2;HandEntry.ShortcutsEnabled=mode==1||mode==3;HandEntry.SetTempleShortcuts(mode==3);legacyEntry=false;entry.gameObject.SetActive(false);
         HandEntry.RequireRelease();ResetPresses();RefreshSettings("入口方式已更新");
+    }
+    public void RunTempleGesture(int gesture)
+    {
+        if (Layout.Dragging || Profiles.ModalOpen) return;
+        switch (gesture)
+        {
+            case 0: OpenFromHand(); break;
+            case 1: CloseCard(); break;
+            case 2: RefreshSettings(GlassOpacity.CycleReadabilityPreset()); break;
+            case 3:
+                OpenFromHand();
+                Layout.ResetMainForTemple();
+                Physics.SyncTransforms();
+                RefreshSettings("主卡已复位 · " + GlassOpacity.SetReadabilityPreset(1));
+                break;
+        }
     }
     public void SetHandHeight(float height){HandEntry.SetHeight(height);RefreshSettings("手背按钮高度已更新");}
     public void SetFollowMode(HudSoftFollow.FollowMode mode)

@@ -89,8 +89,13 @@ public class AeroHudSettingsView : MonoBehaviour
 
         var input=view.pages[1];
         view.Heading(input,"EntryHeading","打开方式",84);
-        view.EntryOptions=view.Options(input,"HandEntryMode",new[]{"手背","快捷","前方"},84);
-        for(int i=0;i<3;i++)
+        view.EntryOptions=new[]{
+            view.Button(input,"HandEntryMode0","手背",new Vector2(-153,84),new Vector2(54,44),true,18),
+            view.Button(input,"HandEntryMode1","快捷",new Vector2(-90,84),new Vector2(54,44),true,18),
+            view.Button(input,"HandEntryMode2","前方",new Vector2(-27,84),new Vector2(54,44),true,18),
+            view.Button(input,"HandEntryMode3","镜腿演示 4 键",new Vector2(71,84),new Vector2(124,44),true,18)
+        };
+        for(int i=0;i<view.EntryOptions.Length;i++)
         {
             int index=i;
             view.EntryOptions[i].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetHandEntryMode(index);view.Refresh();});
@@ -217,12 +222,12 @@ public class AeroHudSettingsView : MonoBehaviour
         {
             Select(SkyOptions,owner.Sky.Visible?1:0);
             Select(CompactOptions,(int)owner.Compact.Side);
-            Select(EntryOptions,!owner.HandEntry.EnabledForEntry?2:owner.HandEntry.ShortcutsEnabled?1:0);
+            Select(EntryOptions,!owner.HandEntry.EnabledForEntry?2:owner.HandEntry.TempleShortcuts?3:owner.HandEntry.ShortcutsEnabled?1:0);
             HeightSlider.SetValueWithoutNotify(owner.HandEntry.HeightOffset);
             Select(SoundOptions,owner.FeedbackSoundEnabled?1:0);
             if(owner.GlassOpacity!=null)
             {
-                Select(GlassModeOptions,(int)owner.GlassOpacity.Mode);
+                Select(GlassModeOptions,owner.GlassOpacity.ReadabilityPresetActive?-1:(int)owner.GlassOpacity.Mode);
                 RefreshGlassTransparency();
             }
             bool attached=owner.Layout.MainAnchor==AeroWindowAnchor.Hand||owner.Layout.MainAnchor==AeroWindowAnchor.View;
@@ -245,7 +250,7 @@ public class AeroHudSettingsView : MonoBehaviour
     void RefreshGlassTransparency()
     {
         var glass = owner.GlassOpacity;
-        GlassTransparencySlider.SetValueWithoutNotify(glass.EffectiveTransparency, glass.Mode == AeroGlassOpacityMode.Auto);
+        GlassTransparencySlider.SetValueWithoutNotify(glass.EffectiveTransparency, glass.ReadabilityPresetActive || glass.Mode == AeroGlassOpacityMode.Auto);
     }
     public void SetHover(UnityEngine.UI.Button left,UnityEngine.UI.Button right)
     {
