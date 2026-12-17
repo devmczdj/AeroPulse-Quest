@@ -153,6 +153,16 @@ public static class AeroV025FeatureChecks
             float distance = Vector3.Distance(sign.transform.position, eye.transform.position);
             return distance >= 35 && distance <= 60 && sign.GetComponentsInChildren<Transform>().All(t => t.gameObject.layer == layer);
         }), "Invalid test sign distance or layer");
+        var rounded = Resources.Load<Sprite>("JetStyle/RoundedRect");
+        foreach (var sign in signs)
+        {
+            var face = sign.transform.Find("SignFace");
+            var backing = face.Find("SignBacking").GetComponent<Image>();
+            Require(sign.GetComponentsInChildren<MeshRenderer>(true).Length == 0 && !face.Find("SignStripe"),
+                "Unexpected solid or stripe on " + sign.name);
+            Require(face.GetComponent<Canvas>().worldCamera == eye && rounded && backing.sprite == rounded &&
+                backing.type == Image.Type.Sliced && backing.GetComponent<AeroGlassSurface>(), "Invalid glass on " + sign.name);
+        }
         Require(eye.transform.InverseTransformPoint(root.position).y > .2f &&
             eye.transform.InverseTransformPoint(root.position).x > .2f, "Zoom default placement blocks the footfall area");
         zoom.TickForChecks(.02f);

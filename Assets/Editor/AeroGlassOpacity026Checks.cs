@@ -25,7 +25,28 @@ public static class AeroGlassOpacity026Checks
             Require(mainGlass != null && mainGlass.GetComponent<AeroGlassSurface>() != null,
                 "Main HUD glass is not registered");
 
+            var signs = UnityEngine.Object.FindObjectsByType<AeroTrailSign>(FindObjectsInactive.Exclude);
+            Require(signs.Length == 3, "Missing landmarks");
+            void CheckSigns()
+            {
+                var main = mainGlass.GetComponent<AeroGlassSurface>();
+                foreach (var sign in signs)
+                {
+                    var face = sign.transform.Find("SignFace");
+                    var glass = face.Find("SignBacking").GetComponent<AeroGlassSurface>();
+                    Require(AeroGlassSurface.Active.Contains(glass) && glass.BaseAlpha > 0 &&
+                        Mathf.Approximately(glass.CurrentAlpha / glass.BaseAlpha, main.CurrentAlpha / main.BaseAlpha) &&
+                        face.Find("SignCaption").GetComponent<TMPro.TextMeshProUGUI>().color == AeroUiTokens.Ink,
+                        "Glass or ink out of sync on " + sign.name);
+                }
+            }
+            for (int preset = 0; preset < 3; preset++)
+            {
+                controller.SetReadabilityPreset(preset);
+                CheckSigns();
+            }
             controller.SetManualTransparency(.45f);
+            CheckSigns();
             Require(controller.Mode == AeroGlassOpacityMode.Manual, "Slider value did not select manual mode");
             Require(Mathf.Approximately(controller.EffectiveTransparency, .45f), "Manual transparency was not applied");
             foreach (var surface in AeroGlassSurface.Active)
@@ -52,9 +73,11 @@ public static class AeroGlassOpacity026Checks
                 "Contrast policy did not reach the opaque/clear endpoints");
             eye.rotation = Quaternion.Euler(-25f, 0f, 0f);
             controller.RefreshForChecks();
+            CheckSigns();
             float skyTransparency = controller.EffectiveTransparency;
             eye.rotation = Quaternion.Euler(25f, 0f, 0f);
             controller.RefreshForChecks();
+            CheckSigns();
             Require(controller.EffectiveTransparency > skyTransparency + .15f,
                 "Looking down at grass should leave glass clearer than looking up at the sky");
             controller.SetMode(AeroGlassOpacityMode.Manual);

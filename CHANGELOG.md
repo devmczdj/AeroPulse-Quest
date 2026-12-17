@@ -1,3 +1,9 @@
+## v0.25.2 — 2026-12-17（Android code 56）
+
+- Quest 2 截图中三块远景牌下方出现粉色方块与立柱。移除默认材质网格和侧条，改为 AeroUI 圆角玻璃牌。底板响应自动对比度、手动透明度与镜腿三档预设，白字独立。
+- Editor 15 项 Play Mode 回归通过，检查无残留网格、路标距离与分层、透明度联动、文字溢出和望远镜倍率。Quest 2 双眼显示待复测。
+- Editor 预览：[直视](Docs/11_Releases/0.25.2-landmarks.png) · [路口 2×](Docs/11_Releases/0.25.2-mixed-default.png) · [海拔 4×](Docs/11_Releases/0.25.2-zoom-live.png) · [定格](Docs/11_Releases/0.25.2-zoom-frozen.png)
+
 ## v0.25.1 — 2026-12-17（Android code 55）
 
 - 主 HUD 收起后，启用可见独立交互卡的手势及手柄射线。普通读数卡保留只读行为。

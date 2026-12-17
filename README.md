@@ -2,9 +2,9 @@
 
 AeroPulse Ultra 课程概念的 Meta Quest 2 交互原型：左手手背轻触呼出平视运动 HUD、查看独立天空示意路线与多组件布局，并在模拟户外场景中验证 XR 手势交互。
 
-**当前源码 `v0.25.1`（Android `versionCode 55`）**修复独立演示卡射线、默认卡片重叠和望远镜倍率及定格。[操作与构建](Docs/01_运行与验证.md) · [设计约定](DESIGN.md) · [协作规则](AGENTS.md)
+**当前源码 `v0.25.2`（Android `versionCode 56`）**将三块远景路标改为随 HUD 透明度变化的圆角玻璃牌，移除粉色方块和立柱。[操作与构建](Docs/01_运行与验证.md) · [设计约定](DESIGN.md) · [协作规则](AGENTS.md)
 
-![v0.25.1 默认混合布局，Unity Editor 运行画面](Docs/11_Releases/0.25.1-mixed-default.png)
+![v0.25.2 默认混合布局，Unity Editor 运行画面](Docs/11_Releases/0.25.2-mixed-default.png)
 
 ## 当前核心能力
 

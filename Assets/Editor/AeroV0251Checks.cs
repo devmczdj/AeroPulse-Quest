@@ -32,6 +32,7 @@ public static class AeroV0251Checks
         camera.fieldOfView = 60;
         hud.Sky.Hide();
 
+        Save("landmarks");
         hud.OpenFromHand();
         var main = (RectTransform)hud.Follow.transform;
         CheckPlacement(hud, camera, MixedCards, main);
@@ -58,6 +59,7 @@ public static class AeroV0251Checks
         freeze.onClick.Invoke();
         zoom.TickForChecks(.02f);
         zoom.ZoomCamera.Render();
+        Save("zoom-live");
         freeze.onClick.Invoke();
         Require(zoom.Frozen, "Could not freeze an aimed landmark for capture");
         Save("zoom-frozen");
@@ -217,5 +219,5 @@ public static class AeroV0251Checks
         return ratio;
     }
 
-    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Docs", "11_Releases", "0.25.1-" + name + ".png"));
+    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Docs", "11_Releases", "0.25.2-" + name + ".png"));
 }
