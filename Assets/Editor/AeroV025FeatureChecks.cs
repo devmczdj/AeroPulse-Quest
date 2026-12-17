@@ -356,7 +356,7 @@ public static class AeroV025PlayModeRun
         AeroEditMode024Checks.Run, AeroGlassOpacity026Checks.Run, AeroCatalog023Checks.Run,
         AeroFinalChecks.RepeatedJourney, AeroProfileStore021Checks.Run, AeroLayoutPersistence021Checks.Run,
         AeroWidgets020Checks.Run, AeroShortcutChecks.Run, AeroSettingsChecks.Run,
-        AeroV025FeatureChecks.Run, AeroV025FeatureChecks.Capture
+        AeroV025FeatureChecks.Run, AeroV0251Checks.Run
     };
     static int index, failures, readyFrame;
     static double started;

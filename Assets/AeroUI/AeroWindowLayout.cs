@@ -17,6 +17,15 @@ public class AeroWindowLayout : MonoBehaviour
     public bool SelectedCompact=>selected!=main;
     public string SelectedId=>selected.Key;
     public bool HasVisibleWidgets { get {foreach(var p in panels)if(p.Key!="main"&&p.Key!="legacy"&&p.Root.gameObject.activeSelf&&p.Canvas.enabled)return true;return false;} }
+    public bool HasVisibleInteractiveWidgets
+    {
+        get
+        {
+            foreach(var panel in panels)
+                if(panel.Interactive&&panel.Canvas.isActiveAndEnabled)return true;
+            return false;
+        }
+    }
     public bool SurfacesAvailable {get{if(owner==null||owner.Widgets==null||owner.Widgets.CatalogRoot==null||panels==null)return false;foreach(var p in panels)if(p.Root==null||p.Canvas==null)return false;return true;}}
     // Scene teardown may destroy independent canvases before the owner is disabled.
     public void AbandonForTeardown(){dragOwner=null;nearDragging=false;creating=false;Editing=false;}
@@ -194,30 +203,137 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             LayerEnabled(AeroEditLayer.Environment)?AeroEditLayer.Environment:LayerEnabled(AeroEditLayer.Hand)?AeroEditLayer.Hand:AeroEditLayer.View;
         var target=newlyShown?(source==AeroEditLayer.Hand?AeroWindowAnchor.Hand:source==AeroEditLayer.View?AeroWindowAnchor.View:AeroWindowAnchor.Follow):p.Anchor;
         if(target==AeroWindowAnchor.Hand&&!owner.HandEntry.AnchorTracked){owner.Feedback.Notify("先抬起左手");return false;}
-        bool changed=newlyShown||!p.Placed||NeedsRecallFor(p);
-        bool movedLayer=p.Anchor!=target;p.Anchor=target;
+        bool needsPlacement=!p.Placed||NeedsRecallFor(p)||p.Anchor!=target;
+        Vector3 position=default;
+        if(needsPlacement&&!TryWidgetPosition(p,target,out position))return NoFreeWidgetSpace();
+        p.Anchor=target;
         if(newlyShown){p.Pinned=target==AeroWindowAnchor.World;p.Follow.SetMode(p.Pinned?HudSoftFollow.FollowMode.Fixed:p.Speed);}
-        if(!p.Placed||NeedsRecallFor(p)||movedLayer)
-        {
-            int i=System.Array.IndexOf(panels,p)-2;
-            if(target==AeroWindowAnchor.Hand){p.Local=new Pose(new Vector3((i%2)*.23f,.18f-(i/2)*.14f,-.12f),Quaternion.identity);ApplyAttached(p);}
-            else p.Root.SetPositionAndRotation(eye.transform.TransformPoint(WidgetSlot(p)),eye.transform.rotation);
-            Remember(p);p.Placed=true;
-        }
+        if(needsPlacement)PlaceWidget(p,position);
         owner.Widgets.SetItemVisible(key,true);selected=p;SetEditUI(true);owner.ClearPresses();
-        if(changed&&!fromDrag)Changed();if(newlyShown&&!fromDrag)ToolActionCompleted();else RefreshTools();return true;
+        if((newlyShown||needsPlacement)&&!fromDrag)Changed();
+        if(newlyShown&&!fromDrag)ToolActionCompleted();else RefreshTools();
+        return true;
     }
-    Vector3 WidgetSlot(Panel panel, bool recalled = false)
+
+    bool NoFreeWidgetSpace()
     {
-        switch (panel.Key)
+        owner.Feedback.Notify("请先关闭一个组件");
+        return false;
+    }
+
+    void PlaceWidget(Panel panel,Vector3 position)
+    {
+        panel.Root.SetPositionAndRotation(position,Facing(panel));
+        Remember(panel);
+        panel.Placed=true;
+    }
+
+    Vector3 PreferredWidgetPosition(Panel panel)
+    {
+        switch(panel.Key)
         {
             case "zoom": return new Vector3(.35f,.30f,.9f);
             case "elevation": return new Vector3(-.32f,.15f,.9f);
             case "fusion": return new Vector3(-.32f,-.09f,.9f);
             case "temple": return new Vector3(.35f,-.09f,.9f);
         }
-        int i=System.Array.IndexOf(panels,panel)-2;
-        return new Vector3(i%2==0?.30f:.62f, recalled?Mathf.Max(-.10f,.16f-(i/2)*.18f):.24f-(i/2)*.25f,.9f);
+        int index=System.Array.IndexOf(panels,panel)-2;
+        return new Vector3(index%2==0?.30f:.62f,.24f-(index/2)*.25f,.9f);
+    }
+
+    static readonly float[] PlacementDepths={.9f,1.15f,1.45f,1.8f,2.2f};
+    static readonly int[] HandPlacementColumns={0,1,-1,2,-2};
+    const float PlacementGap=.018f;
+    readonly List<Rect> occupied=new List<Rect>();
+    readonly List<float> placementX=new List<float>(),placementY=new List<float>();
+
+    bool TryWidgetPosition(Panel panel,AeroWindowAnchor anchor,out Vector3 position)
+    {
+        occupied.Clear();
+        foreach(var other in panels)
+        {
+            if(other==panel||!other.Root.gameObject.activeInHierarchy||
+                other.Anchor==AeroWindowAnchor.Hand&&!owner.HandEntry.AnchorTracked)continue;
+            if(TryViewportBounds((RectTransform)other.Root,out var bounds))
+                occupied.Add(Rect.MinMaxRect(bounds.xMin-PlacementGap,bounds.yMin-PlacementGap,
+                    bounds.xMax+PlacementGap,bounds.yMax+PlacementGap));
+        }
+
+        var rect=(RectTransform)panel.Root;
+        var size=Vector2.Scale(rect.rect.size,rect.lossyScale);
+        if(anchor==AeroWindowAnchor.Hand)
+            return TryHandWidgetPosition(panel,size,out position);
+
+        var preferred=eye.WorldToViewportPoint(eye.transform.TransformPoint(PreferredWidgetPosition(panel)));
+        // The zoom card stays above the footfall area even when other cards occupy its preferred slot.
+        var area=panel.Telephoto!=null?Rect.MinMaxRect(.52f,.54f,.97f,.97f):Rect.MinMaxRect(.03f,.05f,.97f,.97f);
+        foreach(float depth in PlacementDepths)
+        {
+            var center=eye.ViewportToWorldPoint(new Vector3(.5f,.5f,depth));
+            var corner=eye.WorldToViewportPoint(center+eye.transform.rotation*new Vector3(size.x*.5f,size.y*.5f,0));
+            var half=new Vector2(corner.x-.5f,corner.y-.5f);
+            if(TryFreeViewportCenter(preferred,area,half,out var slot))
+            {
+                position=eye.ViewportToWorldPoint(new Vector3(slot.x,slot.y,depth));
+                return true;
+            }
+        }
+        position=default;
+        return false;
+    }
+
+    bool TryFreeViewportCenter(Vector2 preferred,Rect area,Vector2 half,out Vector2 best)
+    {
+        best=default;
+        var min=area.min+half;
+        var max=area.max-half;
+        if(min.x>max.x||min.y>max.y)return false;
+
+        placementX.Clear();placementY.Clear();
+        placementX.Add(Mathf.Clamp(preferred.x,min.x,max.x));
+        placementY.Add(Mathf.Clamp(preferred.y,min.y,max.y));
+        // A closest free center lies on the preferred axis or a boundary of an obstacle.
+        foreach(var obstacle in occupied)
+        {
+            placementX.Add(Mathf.Clamp(obstacle.xMin-half.x-.0001f,min.x,max.x));
+            placementX.Add(Mathf.Clamp(obstacle.xMax+half.x+.0001f,min.x,max.x));
+            placementY.Add(Mathf.Clamp(obstacle.yMin-half.y-.0001f,min.y,max.y));
+            placementY.Add(Mathf.Clamp(obstacle.yMax+half.y+.0001f,min.y,max.y));
+        }
+
+        float bestDistance=float.PositiveInfinity;
+        foreach(float x in placementX)
+        foreach(float y in placementY)
+        {
+            var offset=new Vector2((x-preferred.x)*eye.aspect,y-preferred.y);
+            float distance=offset.sqrMagnitude;
+            if(distance>=bestDistance||OverlapsOccupied(new Rect(x-half.x,y-half.y,2*half.x,2*half.y)))continue;
+            bestDistance=distance;
+            best=new Vector2(x,y);
+        }
+        return !float.IsPositiveInfinity(bestDistance);
+    }
+
+    bool TryHandWidgetPosition(Panel panel,Vector2 size,out Vector3 position)
+    {
+        var contact=owner.HandEntry.ContactSurface;
+        var rotation=HandFacing(contact.rotation*Vector3.forward);
+        for(int row=0;row<3;row++)
+        foreach(int column in HandPlacementColumns)
+        {
+            var offset=new Vector3(column*(size.x+.025f),.18f+row*.12f,-.12f);
+            position=contact.position+contact.rotation*offset;
+            if(TryViewportBounds(position,rotation,size,out var bounds)&&!OverlapsOccupied(bounds))return true;
+        }
+        position=default;
+        return false;
+    }
+
+    bool OverlapsOccupied(Rect bounds)
+    {
+        foreach(var obstacle in occupied)
+            if(obstacle.Overlaps(bounds))return true;
+        return false;
     }
 
     public void CloseWidget(string key)
@@ -234,12 +350,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(!Editing||Dragging)return;
         var p=FindPanel(key);if(p==null||p==main||p==small)return;
+        if(!TryWidgetPosition(p,AeroWindowAnchor.View,out var position)){NoFreeWidgetSpace();return;}
         int viewMask=LayerMask|(1<<(int)AeroEditLayer.View);
         if(viewMask!=LayerMask)SetLayerMask(viewMask);
         if(!p.Root.gameObject.activeSelf)owner.Widgets.SetItemVisible(key,true);
         p.Anchor=AeroWindowAnchor.View;p.Pinned=false;p.Follow.SetMode(p.Speed);
-        p.Local=new Pose(WidgetSlot(p,true),Quaternion.identity);
-        ApplyAttached(p);p.Placed=true;Remember(p);
+        PlaceWidget(p,position);
         selected=p;SetRendering(p,true);SetEditUI(true);owner.ClearPresses();Changed();
         owner.Widgets.Refresh();Physics.SyncTransforms();
     }
@@ -290,8 +406,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(p.Anchor!=AeroWindowAnchor.Hand)return eye.transform.rotation;
         var n=Dragging&&p==selected?handNormal:owner.HandEntry.ContactSurface.rotation*Vector3.forward;
-        var up=Vector3.ProjectOnPlane(eye.transform.up,n);if(up.sqrMagnitude<.0001f)up=Vector3.ProjectOnPlane(owner.HandEntry.ContactSurface.rotation*Vector3.up,n);
-        return Quaternion.LookRotation(n,up.normalized);
+        return HandFacing(n);
+    }
+    Quaternion HandFacing(Vector3 normal)
+    {
+        var up=Vector3.ProjectOnPlane(eye.transform.up,normal);
+        if(up.sqrMagnitude<.0001f)up=Vector3.ProjectOnPlane(owner.HandEntry.ContactSurface.rotation*Vector3.up,normal);
+        return Quaternion.LookRotation(normal,up.normalized);
     }
     void Face(Panel p){p.Root.rotation=Facing(p);}
     Pose Reference(Panel p)=>p.Anchor==AeroWindowAnchor.Hand?owner.HandEntry.ContactSurface:new Pose(eye.transform.position,eye.transform.rotation);
@@ -593,6 +714,19 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     bool TryViewportBounds(RectTransform target, out Rect bounds)
     {
         target.GetWorldCorners(projectionCorners);
+        return TryProjectedCorners(out bounds);
+    }
+
+    bool TryViewportBounds(Vector3 center,Quaternion rotation,Vector2 size,out Rect bounds)
+    {
+        for(int i=0;i<4;i++)
+            projectionCorners[i]=center+rotation*new Vector3(
+                ((i&1)==0?-.5f:.5f)*size.x,((i&2)==0?-.5f:.5f)*size.y,0);
+        return TryProjectedCorners(out bounds);
+    }
+
+    bool TryProjectedCorners(out Rect bounds)
+    {
         var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
         var max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
         foreach (Vector3 corner in projectionCorners)
@@ -625,9 +759,16 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void Recall()
     {
         bool editWidgets=Editing;if(Editing)EndEdit();ReleaseToFollow();main.Follow.SetDistance(Mathf.Clamp(main.Follow.Distance,.65f,2.2f));main.Follow.SnapToView();
-        foreach(var p in panels)if(editWidgets&&p!=main&&p!=small&&p.Root.gameObject.activeSelf&&NeedsRecallFor(p))
-        {p.Anchor=AeroWindowAnchor.Follow;p.Pinned=false;p.Follow.SetMode(p.Speed);int i=System.Array.IndexOf(panels,p)-2;p.Root.position=eye.transform.TransformPoint(p.Interactive?WidgetSlot(p):new Vector3(.30f+(i%2)*.3f,.24f-(i/2)*.25f,.9f));Remember(p);Face(p);p.HasUndo=false;SetRendering(p,true);}Changed();
+        foreach(var p in panels)
+        {
+            if(!editWidgets||p==main||p==small||!p.Root.gameObject.activeSelf||!NeedsRecallFor(p)||
+                !TryWidgetPosition(p,AeroWindowAnchor.Follow,out var position))continue;
+            p.Anchor=AeroWindowAnchor.Follow;p.Pinned=false;p.Follow.SetMode(p.Speed);
+            PlaceWidget(p,position);p.HasUndo=false;SetRendering(p,true);
+        }
+        Changed();
     }
+
     public AeroLayoutState CaptureLayout()
     {
         var states=new List<AeroPanelState>(panels.Length-1);

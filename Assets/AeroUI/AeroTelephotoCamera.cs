@@ -8,6 +8,7 @@ using UnityEngine.UI;
 // A directional view of the virtual scene. The target retains the last rendered frame while frozen.
 public sealed class AeroTelephotoCamera : MonoBehaviour
 {
+    const float ViewfinderWidth = 366f, ViewfinderHeight = 160f;
     public const string LandmarkLayer = "AeroLandmarks";
     public Camera ZoomCamera { get; private set; }
     public bool Frozen { get; private set; }
@@ -17,7 +18,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     RenderTexture target;
     RawImage viewfinder;
     Button freeze, two, four;
-    TextMeshProUGUI caption, status;
+    TextMeshProUGUI caption, status, waiting;
     RectTransform frozenFrame;
     Image timestampBacking;
     bool hasFrame, isFour;
@@ -36,12 +37,14 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         AeroDemoCards.Label(transform, "ZoomTitle", "远景望远镜", -188, 114, 306, 34, 27, AeroUiTokens.Ink);
         AeroDemoCards.Label(transform, "ZoomDisclosure", "虚拟远景模拟 · 建议停步查看", -188, 83, 376, 28, 20, AeroUiTokens.Secondary);
-        frozenFrame = AeroHudView.NewRect("ZoomFrozenFrame", transform, new Vector2(0,-12), new Vector2(262,166));
+        frozenFrame = AeroHudView.NewRect("ZoomFrozenFrame", transform, new Vector2(0,-12), new Vector2(ViewfinderWidth + 6, ViewfinderHeight + 6));
         AeroHudView.AddPanelImage(frozenFrame, "FrameTint", AeroUiSprites.White, Vector2.zero, frozenFrame.sizeDelta, AeroUiTokens.Amber);
         frozenFrame.gameObject.SetActive(false);
-        viewfinder = AeroHudView.NewRect("ZoomViewfinder", transform, new Vector2(0, -12), new Vector2(256, 160))
+        viewfinder = AeroHudView.NewRect("ZoomViewfinder", transform, new Vector2(0, -12), new Vector2(ViewfinderWidth, ViewfinderHeight))
             .gameObject.AddComponent<RawImage>();
         viewfinder.raycastTarget = false;
+        waiting = AeroDemoCards.Label(transform, "ZoomWaiting", "等待取景", 0, -12, 238, 24, 19,
+            AeroUiTokens.Secondary, true);
         timestampBacking = AeroHudView.AddPanelImage(transform, "TimestampBacking", AeroUiSprites.White,
             new Vector2(0, -76), new Vector2(192, 22), AeroUiTokens.ButtonFill);
         status = AeroDemoCards.Label(transform, "ZoomStatus", "", 0, -76, 238, 24, 16, AeroUiTokens.Amber, true);
@@ -59,6 +62,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         ZoomCamera.clearFlags = CameraClearFlags.Skybox;
         ZoomCamera.nearClipPlane = .25f;
         ZoomCamera.farClipPlane = 100f;
+        ZoomCamera.aspect = ViewfinderWidth / ViewfinderHeight;
         ZoomCamera.allowHDR = false;
         ZoomCamera.allowMSAA = false;
         ZoomCamera.useOcclusionCulling = false;
@@ -69,7 +73,6 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.renderShadows = false;
         data.renderPostProcessing = false;
         SetMagnification(false);
-        RefreshState();
     }
 
     void OnEnable() => RenderPipelineManager.endCameraRendering += FrameRendered;
@@ -78,10 +81,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         RenderPipelineManager.endCameraRendering -= FrameRendered;
         if (ZoomCamera == null) return;
-        ZoomCamera.enabled = false;
-        Frozen = hasFrame = false;
-        turnedFor = 0;
-        RefreshState();
+        SetCanvasVisible(false);
     }
 
     void OnDestroy()
@@ -98,25 +98,26 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void FrameRendered(ScriptableRenderContext context, Camera camera)
     {
-        if (camera != ZoomCamera || Frozen) return;
+        if (camera != ZoomCamera || !camera.enabled || !canvas.isActiveAndEnabled || Frozen) return;
         frameRotation = camera.transform.rotation;
         if (hasFrame) return;
         hasFrame = true;
-        freeze.interactable = true;
+        RefreshState();
     }
 
     void SetMagnification(bool value)
     {
+        if (Frozen) return;
         isFour = value;
-        hasFrame = false;
         ZoomCamera.fieldOfView = value ? 15f : 30f;
-        RefreshState();
+        InvalidateFrame();
+        if (ZoomCamera.enabled) CalibrateProjection();
     }
 
     void ToggleFrozen()
     {
         if (Frozen) { Resume(); return; }
-        if (!hasFrame || !canvas.enabled) return;
+        if (!hasFrame || !ZoomCamera.enabled || !canvas.isActiveAndEnabled || !target.IsCreated()) return;
         Frozen = true;
         ZoomCamera.enabled = false;
         status.text = $"FROZEN · {DateTime.Now:HH:mm:ss}";
@@ -125,14 +126,21 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void Resume()
     {
+        InvalidateFrame();
+        SyncCamera();
+    }
+
+    void InvalidateFrame()
+    {
         Frozen = hasFrame = false;
         turnedFor = 0;
         RefreshState();
-        SyncCamera();
     }
 
     void RefreshState()
     {
+        viewfinder.enabled = hasFrame;
+        waiting.gameObject.SetActive(!hasFrame);
         frozenFrame.gameObject.SetActive(Frozen);
         status.gameObject.SetActive(Frozen);
         timestampBacking.gameObject.SetActive(Frozen);
@@ -151,7 +159,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         if (!visible && ZoomCamera != null)
         {
             ZoomCamera.enabled = false;
-            turnedFor = 0;
+            if (hasFrame || Frozen) InvalidateFrame();
         }
     }
 
@@ -180,8 +188,45 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             ZoomCamera.targetTexture = target;
             viewfinder.texture = target;
         }
-        if (!target.IsCreated()) target.Create();
+        if (!target.IsCreated())
+        {
+            InvalidateFrame();
+            if (!target.Create()) return;
+        }
+        CalibrateProjection();
         ZoomCamera.enabled = true;
+    }
+
+    void CalibrateProjection()
+    {
+        // The displayed screen fraction multiplies the capture lens scale. Render its
+        // center crop directly into the RT so the full texture resolution remains useful.
+        var rect = viewfinder.rectTransform;
+        var left = rect.TransformPoint(new Vector3(rect.rect.xMin, 0, 0));
+        var right = rect.TransformPoint(new Vector3(rect.rect.xMax, 0, 0));
+        float required = eye.stereoEnabled
+            ? .5f * (RequiredCaptureScale(left, right, Camera.MonoOrStereoscopicEye.Left,
+                         eye.GetStereoProjectionMatrix(Camera.StereoscopicEye.Left).m00) +
+                     RequiredCaptureScale(left, right, Camera.MonoOrStereoscopicEye.Right,
+                         eye.GetStereoProjectionMatrix(Camera.StereoscopicEye.Right).m00))
+            : RequiredCaptureScale(left, right, Camera.MonoOrStereoscopicEye.Mono, eye.projectionMatrix.m00);
+
+        float fov = ZoomCamera.fieldOfView;
+        float nominal = 1f / (Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * ZoomCamera.aspect);
+        // Limit the center crop for extreme, nearly edge-on manual placements.
+        float crop = Mathf.Clamp(required / nominal, 1f, 12f);
+        float effectiveFov = 2f * Mathf.Atan(Mathf.Tan(fov * .5f * Mathf.Deg2Rad) / crop) * Mathf.Rad2Deg;
+        ZoomCamera.projectionMatrix = Matrix4x4.Perspective(effectiveFov, ZoomCamera.aspect,
+            ZoomCamera.nearClipPlane, ZoomCamera.farClipPlane);
+    }
+
+    float RequiredCaptureScale(Vector3 left, Vector3 right, Camera.MonoOrStereoscopicEye viewEye, float eyeScale)
+    {
+        var a = eye.WorldToViewportPoint(left, viewEye);
+        var b = eye.WorldToViewportPoint(right, viewEye);
+        if (a.z <= eye.nearClipPlane || b.z <= eye.nearClipPlane) return 0;
+        float width = Mathf.Abs(b.x - a.x);
+        return (isFour ? 4f : 2f) * eyeScale / Mathf.Max(width, .001f);
     }
 
 #if UNITY_EDITOR

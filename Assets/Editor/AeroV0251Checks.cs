@@ -1,0 +1,221 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.UI;
+using UnityEngine.XR;
+using UnityEngine.XR.Hands;
+
+public static class AeroV0251Checks
+{
+    static readonly string[] MixedCards = { "heart", "distance", "zoom", "temple" };
+
+    static void Require(bool condition, string detail)
+    {
+        if (!condition) throw new InvalidOperationException("Aero v0.25.1: " + detail);
+    }
+
+    public static void Run()
+    {
+        Require(Application.isPlaying, "Enter Play Mode first");
+        var hud = UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>();
+        var camera = Camera.main;
+        var eye = camera.transform;
+        var driver = camera.GetComponent<TrackedPoseDriver>();
+        driver.enabled = false;
+        hud.HandEntry.enabled = false;
+        hud.DirectInputForChecks = true;
+        hud.SendMessage("OnApplicationFocus", true);
+        eye.SetPositionAndRotation(new Vector3(0, 1.6f, 0), Quaternion.identity);
+        camera.aspect = 1.6f;
+        camera.fieldOfView = 60;
+        hud.Sky.Hide();
+
+        hud.OpenFromHand();
+        var main = (RectTransform)hud.Follow.transform;
+        CheckPlacement(hud, camera, MixedCards, main);
+        hud.Layout.EndEdit();
+        hud.CloseCardForChecks();
+        hud.Feedback.gameObject.SetActive(false);
+        var zoomRoot = hud.Layout.WidgetRoot("zoom");
+        var zoom = zoomRoot.GetComponent<AeroTelephotoCamera>();
+        var junction = GameObject.Find("Trail Junction").transform;
+        eye.rotation = Quaternion.LookRotation(junction.position - eye.position);
+        hud.Layout.PrepareFrame();
+        zoom.TickForChecks(.02f);
+        zoom.ZoomCamera.Render();
+        Save("mixed-default");
+
+        eye.rotation = Quaternion.identity;
+        hud.Layout.PrepareFrame();
+        CheckRay(hud, camera, zoomRoot);
+        var four = CheckZoom(hud, camera, zoomRoot, zoom);
+        var sign = GameObject.Find("Elevation Marker").transform;
+        eye.rotation = Quaternion.LookRotation(sign.position - eye.position);
+        hud.Layout.PrepareFrame();
+        var freeze = zoomRoot.Find("ZoomFreeze").GetComponent<Button>();
+        freeze.onClick.Invoke();
+        zoom.TickForChecks(.02f);
+        zoom.ZoomCamera.Render();
+        freeze.onClick.Invoke();
+        Require(zoom.Frozen, "Could not freeze an aimed landmark for capture");
+        Save("zoom-frozen");
+        Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
+    }
+
+    static void CheckPlacement(PinchHudExperiment hud, Camera eye, string[] keys, RectTransform main)
+    {
+        foreach (var order in new[] { keys.Reverse().ToArray(), keys })
+        {
+            hud.Layout.ResetAll();
+            hud.Layout.BeginEdit(false);
+            var previous = new[] { (Rect: main, Pose: main.position) }.ToList();
+            foreach (var key in order)
+            {
+                hud.Layout.AddWidget(key);
+                var widget = (RectTransform)hud.Layout.WidgetRoot(key);
+                Require(widget.gameObject.activeSelf, "Could not place " + key);
+                Rect bounds = Bounds(eye, widget);
+                Require(bounds.xMin >= .02f && bounds.xMax <= .98f &&
+                    bounds.yMin >= .04f && bounds.yMax <= .98f, "Default placement outside the safe area: " + key);
+                foreach (var item in previous)
+                {
+                    Require(item.Rect.position == item.Pose, "Adding " + key + " moved " + item.Rect.name);
+                    Require(!bounds.Overlaps(Bounds(eye, item.Rect)), key + " overlaps " + item.Rect.name);
+                }
+                previous.Add((widget, widget.position));
+            }
+
+            var zoom = Bounds(eye, (RectTransform)hud.Layout.WidgetRoot("zoom"));
+            Require(zoom.xMin >= .51f && zoom.yMin >= .53f, "Zoom occupies the footfall area");
+            if (order != keys)
+            {
+                var heart = hud.Layout.WidgetRoot("heart");
+                hud.Layout.CloseWidget("heart");
+                hud.Layout.RecallWidget("heart");
+                var recalled = Bounds(eye, (RectTransform)heart);
+                Require(previous.Where(p => p.Rect != heart).All(p => !recalled.Overlaps(Bounds(eye, p.Rect))),
+                    "Recall collided with another visible component");
+            }
+            hud.Layout.EndEdit();
+        }
+    }
+
+    static Rect Bounds(Camera eye, RectTransform rect)
+    {
+        var corners = new Vector3[4];
+        rect.GetWorldCorners(corners);
+        var projected = corners.Select(p => eye.WorldToViewportPoint(p)).ToArray();
+        return Rect.MinMaxRect(projected.Min(p => p.x), projected.Min(p => p.y),
+            projected.Max(p => p.x), projected.Max(p => p.y));
+    }
+
+    static void CheckRay(PinchHudExperiment hud, Camera eye, Transform zoom)
+    {
+        var button = zoom.Find("ZoomFour").GetComponent<Button>();
+        Vector3 origin = eye.transform.position;
+        Quaternion aim = Quaternion.LookRotation(button.transform.position - origin);
+        if (MetaAimHand.right == null) MetaAimHand.right = MetaAimHand.CreateHand(InputDeviceCharacteristics.Right);
+        var hand = MetaAimHand.right;
+        var line = GameObject.Find("RightHandRay").GetComponent<LineRenderer>();
+        var camera = zoom.GetComponent<AeroTelephotoCamera>().ZoomCamera;
+
+        Require(!hud.IsCardOpen && !hud.Compact.FallbackVisible && hud.Layout.HasVisibleInteractiveWidgets, "HUD did not start hidden");
+        AeroHandRayChecks.Frame(hand, origin, aim, false, eye.transform.parent);
+        hud.ProcessInput();
+        Require(line.enabled && Vector3.Distance(line.GetPosition(1), button.transform.position) < .04f,
+            "Hand ray is hidden or does not stop at the demo button");
+        AeroHandRayChecks.Frame(hand, origin, aim, true, eye.transform.parent);
+        hud.ProcessInput();
+        Require(camera.fieldOfView == 15 && !hud.IsCardOpen, "Visible hand ray did not operate the zoom card");
+
+        AeroHandRayChecks.Set(hand, false, false, Vector3.zero, Quaternion.identity);
+        var two = zoom.Find("ZoomTwo");
+        aim = Quaternion.LookRotation(two.position - origin);
+        var space = eye.transform.parent;
+        var localOrigin = space.InverseTransformPoint(origin);
+        var localAim = Quaternion.Inverse(space.rotation) * aim;
+        bool pressed = false;
+        hud.ControllerPoseForChecks = left => left ? null : (localOrigin, localAim, pressed);
+        hud.ProcessInput();
+        Require(line.enabled, "Controller ray stayed hidden");
+        pressed = true;
+        hud.ProcessInput();
+        Require(camera.fieldOfView == 30 && !hud.IsCardOpen, "Controller ray did not operate the zoom card");
+        hud.ControllerPoseForChecks = null;
+        hud.Widgets.SetItemVisible("zoom", false);
+        hud.Widgets.SetItemVisible("temple", false);
+        AeroHandRayChecks.Frame(hand, origin, aim, false, space);
+        hud.ProcessInput();
+        Require(!line.enabled, "Read-only metric cards kept the ray visible");
+        AeroHandRayChecks.Set(hand, false, false, Vector3.zero, Quaternion.identity);
+        hud.Widgets.SetItemVisible("zoom", true);
+    }
+
+    static float CheckZoom(PinchHudExperiment hud, Camera eye, Transform root, AeroTelephotoCamera zoom)
+    {
+        var camera = zoom.ZoomCamera;
+        var freeze = root.Find("ZoomFreeze").GetComponent<Button>();
+        var viewfinder = root.Find("ZoomViewfinder").GetComponent<RawImage>();
+        var four = root.Find("ZoomFour").GetComponent<Button>();
+        var two = root.Find("ZoomTwo").GetComponent<Button>();
+        var sign = GameObject.Find("Trail Junction").transform.position;
+        var left = sign - eye.transform.right * .25f;
+        var right = sign + eye.transform.right * .25f;
+        float width = Bounds(eye, viewfinder.rectTransform).width;
+        float worldWidth = eye.WorldToViewportPoint(right).x - eye.WorldToViewportPoint(left).x;
+        float Ratio() => width * (camera.WorldToViewportPoint(right).x - camera.WorldToViewportPoint(left).x) / worldWidth;
+        void Waiting(string transition)
+        {
+            Require(!freeze.interactable && !viewfinder.enabled, transition + " exposed an old image");
+            freeze.onClick.Invoke();
+            Require(!zoom.Frozen, transition + " permitted a stale capture");
+        }
+
+        two.onClick.Invoke();
+        zoom.TickForChecks(.02f);
+        Waiting("Opening");
+        camera.Render();
+        Require(freeze.interactable && Mathf.Abs(Ratio() - 2) < .03f, $"2× projected ratio {Ratio():F2}");
+
+        four.onClick.Invoke();
+        Waiting("Switching magnification");
+        camera.Render();
+        float ratio = Ratio();
+        Require(freeze.interactable && Mathf.Abs(ratio - 4) < .05f, $"4× projected ratio {ratio:F2}");
+        var priorProjection = camera.projectionMatrix;
+        freeze.onClick.Invoke();
+        Require(zoom.Frozen && !camera.enabled && viewfinder.enabled, "Freeze did not retain the rendered image");
+        eye.transform.rotation = Quaternion.Euler(0, 37, 0);
+        zoom.TickForChecks(.41f);
+        Waiting("Turning to resume");
+        eye.transform.rotation = Quaternion.identity;
+        zoom.TickForChecks(.02f);
+        camera.Render();
+
+        freeze.onClick.Invoke();
+        Require(camera.projectionMatrix == priorProjection, "Returning to the same view changed calibration");
+        freeze.onClick.Invoke();
+        Waiting("Manual resume");
+        camera.Render();
+        hud.Layout.SetPaused(true);
+        Require(!camera.enabled && !freeze.interactable, "Paused canvas retained a live or armed camera");
+        hud.Layout.SetPaused(false);
+        zoom.TickForChecks(.02f);
+        Waiting("Reopening a paused canvas");
+        camera.Render();
+        freeze.onClick.Invoke();
+        hud.Widgets.SetItemVisible("zoom", false);
+        Require(!camera.enabled && !zoom.Frozen, "Hiding retained frozen state or left the camera running");
+        hud.Widgets.SetItemVisible("zoom", true);
+        zoom.TickForChecks(.02f);
+        Waiting("Reopening a hidden card");
+        camera.Render();
+        freeze.onClick.Invoke();
+        Require(zoom.Frozen && !camera.enabled, "Fresh frame could not be frozen after reopening");
+        return ratio;
+    }
+
+    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Docs", "11_Releases", "0.25.1-" + name + ".png"));
+}
