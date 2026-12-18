@@ -58,7 +58,7 @@ public static class AeroV0251Checks
         hud.DirectTouch.Sample(false,default,true,spot-Vector3.forward*.035f,.02f);
         hud.DirectTouch.Sample(false,default,true,spot+Vector3.forward*.002f,.02f);
         Require(route.Destination == route.StopAt(2).Position, "Palm touch");
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-1b-palm.png");
+        AeroJourneyCapture.Save("Logs/Preview/0.26-1b-palm.png");
         hud.ActivateButton(map.transform.Find("ClearPoint").GetComponent<Button>());
         Require(!route.Destination.HasValue && Visible()==0,"Clear point");
         hud.HandEntry.Sample(false,palm,pose,false,default,.01f);
@@ -209,6 +209,22 @@ public static class AeroV0251Checks
             Require(!zoom.Frozen, transition + " permitted a stale capture");
         }
 
+        zoom.Resize(new Vector2(460,340));
+        Require(Mathf.Abs(camera.aspect-406f/210)<.001f,"Aspect");
+        var slider=zoom.ZoomSlider;
+        Require(slider.BeginInteraction("test"),"Slider capture");
+        slider.SetFromWorldPoint(slider.transform.position);
+        zoom.TickForChecks(.02f);
+        slider.EndInteraction("test");
+        Require(Mathf.Abs(zoom.Magnification-3.5f)<.01f,"Continuous zoom");
+        camera.Render();
+        var savedAim = eye.transform.rotation;
+        eye.transform.rotation = Quaternion.LookRotation(GameObject.Find("Trail Junction").transform.position-eye.transform.position);
+        zoom.TickForChecks(.02f);
+        camera.Render();
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-2a-frame.png");
+        eye.transform.rotation = savedAim;
+        zoom.Resize(default);
         two.onClick.Invoke();
         zoom.TickForChecks(.02f);
         Waiting("Opening");

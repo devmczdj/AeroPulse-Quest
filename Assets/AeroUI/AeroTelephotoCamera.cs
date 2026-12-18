@@ -21,7 +21,41 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     TextMeshProUGUI caption, status, waiting;
     RectTransform frozenFrame;
     Image timestampBacking;
-    bool hasFrame, isFour;
+    bool hasFrame;
+    public float Magnification { get; private set; }
+    public AeroValueSlider ZoomSlider { get; private set; }
+    public Vector2 FrameSize => ((RectTransform)transform).sizeDelta;
+
+    public void Resize(Vector2 size)
+    {
+        if (size == Vector2.zero) size = new Vector2(420,290);
+        size.x = Mathf.Clamp(size.x,420,900);
+        size.y = Mathf.Clamp(size.y,290,660);
+        if (FrameSize == size) return;
+        if (Frozen) Resume();
+        var delta = (size - FrameSize) * .5f;
+        ((RectTransform)transform).sizeDelta = size;
+        GetComponent<BoxCollider>().size = new Vector3(size.x,size.y,3);
+        foreach (RectTransform part in transform)
+        {
+            switch (part.name)
+            {
+                case "Backing": part.sizeDelta = size; break;
+                case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
+                case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
+                case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
+                case "CloseWidget_zoom": part.anchoredPosition += delta; break;
+                case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
+                case "ZoomWaiting": break;
+                default: part.anchoredPosition -= Vector2.up * delta.y; break;
+            }
+        }
+        frozenFrame.GetChild(0).GetComponent<RectTransform>().sizeDelta = frozenFrame.sizeDelta;
+        var aperture = viewfinder.rectTransform.sizeDelta;
+        ZoomCamera.aspect = aperture.x / aperture.y;
+        InvalidateFrame();
+        CalibrateProjection();
+    }
     Quaternion frameRotation;
     float turnedFor;
 
@@ -49,9 +83,9 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             new Vector2(0, -76), new Vector2(192, 22), AeroUiTokens.ButtonFill);
         status = AeroDemoCards.Label(transform, "ZoomStatus", "", 0, -76, 238, 24, 16, AeroUiTokens.Amber, true);
 
-        two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-128, -115), new Vector2(106, 38), () => SetMagnification(false));
-        four = AeroDemoCards.Action(transform, "ZoomFour", "4× 实验", new Vector2(0, -115), new Vector2(132, 38), () => SetMagnification(true));
-        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(131, -115), new Vector2(112, 38), ToggleFrozen);
+        two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-168, -115), new Vector2(46, 38), () => SetMagnification(2));
+        four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-110, -115), new Vector2(46, 38), () => SetMagnification(4));
+        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(161, -115), new Vector2(66, 38), ToggleFrozen);
         caption = freeze.GetComponentInChildren<TextMeshProUGUI>();
 
         var cameraObject = new GameObject("AeroTelephotoCamera");
@@ -72,7 +106,13 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.allowXRRendering = false;
         data.renderShadows = false;
         data.renderPostProcessing = false;
-        SetMagnification(false);
+        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(0,-109),new Vector2(150,40),
+            1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
+        var value = (RectTransform)ZoomSlider.transform.Find("Value");
+        value.sizeDelta = new Vector2(62,30);
+        value.anchoredPosition = new Vector2(61,-6);
+        value.GetComponent<TextMeshProUGUI>().fontSize = 17;
+        SetMagnification(2);
     }
 
     void OnEnable() => RenderPipelineManager.endCameraRendering += FrameRendered;
@@ -105,11 +145,12 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         RefreshState();
     }
 
-    void SetMagnification(bool value)
+    public void SetMagnification(float value)
     {
         if (Frozen) return;
-        isFour = value;
-        ZoomCamera.fieldOfView = value ? 15f : 30f;
+        Magnification = Mathf.Clamp(value,1,6);
+        ZoomSlider.SetValueWithoutNotify(Magnification);
+        ZoomCamera.fieldOfView = 60f / Magnification;
         InvalidateFrame();
         if (ZoomCamera.enabled) CalibrateProjection();
     }
@@ -147,9 +188,10 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         caption.text = Frozen ? "实时" : "定格";
         caption.color = Frozen ? AeroUiTokens.Amber : AeroUiTokens.Ink;
         freeze.interactable = Frozen || hasFrame;
+        ZoomSlider.SetInteractable(!Frozen);
         two.interactable = four.interactable = !Frozen;
-        two.GetComponentInChildren<TextMeshProUGUI>().color = isFour ? AeroUiTokens.Secondary : AeroUiTokens.Mint;
-        four.GetComponentInChildren<TextMeshProUGUI>().color = isFour ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        two.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 2 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        four.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 4 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
     }
 
     void LateUpdate() => Tick(Time.unscaledDeltaTime);
@@ -175,6 +217,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             turnedFor = Quaternion.Angle(frameRotation, eye.transform.rotation) > 35f ? turnedFor + dt : 0f;
             if (turnedFor >= .4f) Resume();
         }
+        if (!Frozen && !Mathf.Approximately(ZoomSlider.Value,Magnification))
+            SetMagnification(ZoomSlider.Value);
         SyncCamera();
     }
 
@@ -214,7 +258,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         float fov = ZoomCamera.fieldOfView;
         float nominal = 1f / (Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * ZoomCamera.aspect);
         // Limit the center crop for extreme, nearly edge-on manual placements.
-        float crop = Mathf.Clamp(required / nominal, 1f, 12f);
+        float crop = Mathf.Clamp(required / nominal, .1f, 32f);
         float effectiveFov = 2f * Mathf.Atan(Mathf.Tan(fov * .5f * Mathf.Deg2Rad) / crop) * Mathf.Rad2Deg;
         ZoomCamera.projectionMatrix = Matrix4x4.Perspective(effectiveFov, ZoomCamera.aspect,
             ZoomCamera.nearClipPlane, ZoomCamera.farClipPlane);
@@ -226,7 +270,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         var b = eye.WorldToViewportPoint(right, viewEye);
         if (a.z <= eye.nearClipPlane || b.z <= eye.nearClipPlane) return 0;
         float width = Mathf.Abs(b.x - a.x);
-        return (isFour ? 4f : 2f) * eyeScale / Mathf.Max(width, .001f);
+        return Magnification * eyeScale / Mathf.Max(width, .001f);
     }
 
 #if UNITY_EDITOR

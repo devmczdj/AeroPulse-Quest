@@ -12,6 +12,7 @@ public sealed class AeroPanelState
     public bool visible, placed;
     public int anchor;
     public Vector3 position;
+    public Vector2 frame;
     public float physicalScale, userScale;
     public int followMode, speed;
     public bool pinned;
@@ -123,7 +124,7 @@ public sealed class AeroLayoutProfileStore
         {
             var p = state.panels[i];
             if (p != null) copy.panels[i] = new AeroPanelState { id = p.id, visible = p.visible, placed = p.placed,
-                anchor = p.anchor, position = p.position, physicalScale = p.physicalScale, userScale = p.userScale,
+                frame = p.frame, anchor = p.anchor, position = p.position, physicalScale = p.physicalScale, userScale = p.userScale,
                 followMode = p.followMode, speed = p.speed, pinned = p.pinned };
         }
         return copy;
@@ -153,6 +154,7 @@ public sealed class AeroLayoutProfileStore
             int idIndex = Array.IndexOf(PanelIds, panel.id);
             if (idIndex < 0 || idIndex >= state.panels.Length) return false;
             if (panel.anchor < 0 || panel.anchor > (int)AeroWindowAnchor.Hand || panel.followMode < 0 || panel.followMode > (int)HudSoftFollow.FollowMode.Fixed || panel.speed < 0 || panel.speed > (int)HudSoftFollow.FollowMode.Quick) return false;
+            if (!Finite(panel.frame.x) || !Finite(panel.frame.y)) return false;
             if (!Finite(panel.position.x) || !Finite(panel.position.y) || !Finite(panel.position.z) || panel.position.sqrMagnitude > 10000f) return false;
             if (!Finite(panel.physicalScale) || panel.physicalScale < .00005f || panel.physicalScale > .01f) return false;
             if (!Finite(panel.userScale) || panel.userScale < HudSoftFollow.MinScale || panel.userScale > HudSoftFollow.MaxScale) return false;

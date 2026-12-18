@@ -56,8 +56,10 @@ public class AeroWindowLayout : MonoBehaviour
         public AeroTelephotoCamera Telephoto;
         public Snapshot Undo;public bool HasUndo;
     }
+    Vector3 resizeStart;
     sealed class Snapshot
     {
+        public Vector2 Frame;
         public Pose World,Local,Offset;public Vector3 Scale;public AeroWindowAnchor Anchor;
         public float Distance,Size;public HudSoftFollow.FollowMode Mode,Speed;public bool Pinned,Placed;
         public Pose[] Saved;public bool[] HasSaved;
@@ -419,8 +421,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     static Pose ToLocal(Pose basis,Transform t)=>new Pose(Quaternion.Inverse(basis.rotation)*(t.position-basis.position),Quaternion.Inverse(basis.rotation)*t.rotation);
     void ApplyAttached(Panel p){var basis=Reference(p);p.Root.SetPositionAndRotation(basis.position+basis.rotation*p.Local.position,Facing(p));}
     void Remember(Panel p){p.Follow.CaptureOffset();if(p.Anchor==AeroWindowAnchor.Hand||p.Anchor==AeroWindowAnchor.View)p.Local=ToLocal(Reference(p),p.Root);p.Saved[(int)p.Anchor]=p.Anchor==AeroWindowAnchor.World?new Pose(p.Root.position,p.Root.rotation):p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset:p.Local;p.HasSaved[(int)p.Anchor]=true;}
-    Snapshot Capture(Panel p)=>new Snapshot{World=new Pose(p.Root.position,p.Root.rotation),Local=p.Local,Offset=p.Follow.Offset,Scale=p.Root.localScale,Anchor=p.Anchor,Distance=p.Follow.Distance,Size=p.Follow.UserScale,Mode=p.Follow.Mode,Speed=p.Speed,Pinned=p.Pinned,Placed=p.Placed,Saved=(Pose[])p.Saved.Clone(),HasSaved=(bool[])p.HasSaved.Clone()};
-    void Restore(Panel p,Snapshot s){p.Anchor=s.Anchor;p.Local=s.Local;p.Pinned=s.Pinned;p.Placed=s.Placed;p.Speed=s.Speed;p.Saved=(Pose[])s.Saved.Clone();p.HasSaved=(bool[])s.HasSaved.Clone();p.Follow.RestoreOptions(s.Distance,s.Size,s.Offset,s.Mode,s.Scale.x);p.Root.SetPositionAndRotation(s.World.position,s.World.rotation);p.Root.localScale=s.Scale;p.Follow.SyncView();SetRendering(p,p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked);Face(p);}
+    Snapshot Capture(Panel p)=>new Snapshot{Frame=p.Telephoto?p.Telephoto.FrameSize:default,World=new Pose(p.Root.position,p.Root.rotation),Local=p.Local,Offset=p.Follow.Offset,Scale=p.Root.localScale,Anchor=p.Anchor,Distance=p.Follow.Distance,Size=p.Follow.UserScale,Mode=p.Follow.Mode,Speed=p.Speed,Pinned=p.Pinned,Placed=p.Placed,Saved=(Pose[])p.Saved.Clone(),HasSaved=(bool[])p.HasSaved.Clone()};
+    void Restore(Panel p,Snapshot s){if(p.Telephoto)p.Telephoto.Resize(s.Frame);p.Anchor=s.Anchor;p.Local=s.Local;p.Pinned=s.Pinned;p.Placed=s.Placed;p.Speed=s.Speed;p.Saved=(Pose[])s.Saved.Clone();p.HasSaved=(bool[])s.HasSaved.Clone();p.Follow.RestoreOptions(s.Distance,s.Size,s.Offset,s.Mode,s.Scale.x);p.Root.SetPositionAndRotation(s.World.position,s.World.rotation);p.Root.localScale=s.Scale;p.Follow.SyncView();SetRendering(p,p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked);Face(p);}
     void SaveUndo(Panel p){p.Undo=Capture(p);p.HasUndo=true;}
     public void SetPlacement(AeroWindowAnchor mode)
     {
@@ -488,7 +490,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                 diagonal=(catalogCorner-pivot).normalized;
                 resizePlane=new Plane(root.forward,root.position);
                 if(!resizePlane.Raycast(ray,out float d))return;
-                startProjection=Vector3.Dot(ray.GetPoint(d)-pivot,diagonal);
+                resizeStart=ray.GetPoint(d);startProjection=Vector3.Dot(ray.GetPoint(d)-pivot,diagonal);
                 if(startProjection<=.001f)return;
             }
             catalogMoveHit=ray.GetPoint(catalogHit);catalogMoving=true;resizing=handle.Resize;depthMoving=handle.Depth;dragOwner=hand;holdTime=.15f;return;
@@ -565,6 +567,14 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(resizing)
         {
             if(!resizePlane.Raycast(ray,out float d)||d<0||d>5)return;
+            if(selected.Telephoto)
+            {
+                var delta=selected.Root.InverseTransformVector(ray.GetPoint(d)-resizeStart);
+                selected.Telephoto.Resize(before.Frame+new Vector2(delta.x,-delta.y));
+                var bounds=((RectTransform)selected.Root).rect;
+                selected.Root.position+=pivot-selected.Root.TransformPoint(new Vector3(bounds.xMin,bounds.yMax,0));
+                return;
+            }
             float ratio=Vector3.Dot(ray.GetPoint(d)-pivot,diagonal)/startProjection;
             float size=Mathf.Clamp(before.Size*ratio,HudSoftFollow.MinScale,HudSoftFollow.MaxScale);
             selected.Follow.SetUserScale(size);selected.Root.localScale=before.Scale*(size/before.Size);
@@ -611,7 +621,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
     public void Undo(){if(!Editing)return;if(Dragging)CancelDrag("");if(!selected.HasUndo)return;Restore(selected,selected.Undo);selected.HasUndo=false;owner.ClearPresses();RefreshEditor();owner.RefreshSettings();Physics.SyncTransforms();Changed();}
     public void ResetSelected(){if(!Editing)return;if(Dragging)CancelDrag("");SaveUndo(selected);ResetPanel(selected);SetEditUI(Editing);owner.ClearPresses();owner.RefreshSettings();Changed();}
-    void ResetPanel(Panel p){p.Pinned=false;p.Speed=HudSoftFollow.FollowMode.Soft;p.HasSaved=new bool[4];p.Follow.SetUserScale(1);if(p==main){p.Anchor=AeroWindowAnchor.Follow;p.Follow.ResetOptions();}else if(p==small){p.Anchor=AeroWindowAnchor.View;p.Follow.ConfigureScale(.0009f/1.05f,1.05f);p.Follow.SetUserScale(1);p.Local=new Pose(new Vector3(owner.Compact.Side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(p);}else{p.Anchor=AeroWindowAnchor.Follow;p.Follow.ConfigureScale(.00075f/.85f,.85f);p.Follow.SetUserScale(1);p.Follow.SetMode(HudSoftFollow.FollowMode.Soft);p.Follow.SnapToView();}SetRendering(p,true);}
+    void ResetPanel(Panel p){if(p.Telephoto)p.Telephoto.Resize(default);p.Pinned=false;p.Speed=HudSoftFollow.FollowMode.Soft;p.HasSaved=new bool[4];p.Follow.SetUserScale(1);if(p==main){p.Anchor=AeroWindowAnchor.Follow;p.Follow.ResetOptions();}else if(p==small){p.Anchor=AeroWindowAnchor.View;p.Follow.ConfigureScale(.0009f/1.05f,1.05f);p.Follow.SetUserScale(1);p.Local=new Pose(new Vector3(owner.Compact.Side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(p);}else{p.Anchor=AeroWindowAnchor.Follow;p.Follow.ConfigureScale(.00075f/.85f,.85f);p.Follow.SetUserScale(1);p.Follow.SetMode(HudSoftFollow.FollowMode.Soft);p.Follow.SnapToView();}SetRendering(p,true);}
     public void ResetAll(){if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
@@ -777,7 +787,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(p==small)continue;
             Vector3 position=p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset.position
                 :p.Anchor==AeroWindowAnchor.World?eye.transform.InverseTransformPoint(p.Root.position):p.Local.position;
-            states.Add(new AeroPanelState{id=p.Key,visible=p==main?owner.PreferredMainVisibility:p.Root.gameObject.activeSelf,placed=p.Placed,
+            states.Add(new AeroPanelState{frame=p.Telephoto?p.Telephoto.FrameSize:default,id=p.Key,visible=p==main?owner.PreferredMainVisibility:p.Root.gameObject.activeSelf,placed=p.Placed,
                 anchor=(int)p.Anchor,position=position,physicalScale=p.Root.localScale.x,userScale=p.Follow.UserScale,
                 followMode=(int)p.Follow.Mode,speed=(int)p.Speed,pinned=p.Pinned});
         }
@@ -793,7 +803,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             foreach(var saved in state.panels)
             {
-                var p=FindPanel(saved.id);p.Anchor=(AeroWindowAnchor)saved.anchor;p.Pinned=saved.pinned;
+                var p=FindPanel(saved.id);if(p.Telephoto)p.Telephoto.Resize(saved.frame);p.Anchor=(AeroWindowAnchor)saved.anchor;p.Pinned=saved.pinned;
                 p.Speed=(HudSoftFollow.FollowMode)saved.speed;p.Placed=saved.placed;p.HasUndo=false;
                 p.HasSaved=new bool[4];p.Saved=new Pose[4];
                 p.Local=new Pose(saved.position,Quaternion.identity);
