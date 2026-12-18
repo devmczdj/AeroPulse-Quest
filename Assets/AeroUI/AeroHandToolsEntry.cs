@@ -26,6 +26,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     int activatedFrame = -1;
 
     public UnityEngine.UI.Button BoxTool { get; private set; }
+    public AeroSpatialLab Lab { get; private set; }
     public bool Selecting { get; private set; }
     RectTransform preview;
     readonly RectTransform[] borders = new RectTransform[4];
@@ -121,6 +122,8 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         fill = Button.GetComponent<UnityEngine.UI.Image>();
         Button.onClick.AddListener(Activate);
         BuildSelection();
+        Lab=gameObject.AddComponent<AeroSpatialLab>();
+        Lab.Build(camera,Root);
         Root.gameObject.SetActive(false);
     }
 
@@ -204,6 +207,8 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         Button.gameObject.SetActive(show);
         Button.interactable=show;
         BoxTool.gameObject.SetActive(daily);
+        Lab.Tool.gameObject.SetActive(daily);
+        if(owner.Layout.Editing && Lab.Panel.gameObject.activeSelf)Lab.Hide();
         if(show||daily)Root.SetPositionAndRotation(Surface.position,Surface.rotation);
         Paint();
     }

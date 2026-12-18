@@ -1,0 +1,113 @@
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+
+public sealed class AeroSpatialLab : MonoBehaviour
+{
+    Camera eye;
+    Material lens;
+    RenderTexture panorama;
+    RectTransform screen;
+    public RectTransform Panel { get; private set; }
+    public Button Tool { get; private set; }
+    public int Selected { get; private set; } = -1;
+    public AeroValueSlider Field;
+    float remaining;
+
+    public void Build(Camera camera, Transform hand)
+    {
+        eye = camera;
+        Tool = AeroDemoCards.Action(hand,"MonoTool","单眼视场",new Vector2(0,-54),new Vector2(134,44),Toggle);
+        Panel = CanvasAt("LabControls",new Vector2(640,260),.0008f);
+        Panel.localPosition=new Vector3(0,-.25f,.85f);
+        var back=AeroHudView.AddPanelImage(Panel,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
+            Vector2.zero,Panel.sizeDelta,AeroUiTokens.ToolPanelFill);
+        back.type=Image.Type.Sliced;
+        back.pixelsPerUnitMultiplier=3;
+        back.gameObject.AddComponent<AeroGlassSurface>().Initialize(back.color);
+        AeroDemoCards.Label(Panel,"Warning","单眼视场实验 · 易引发双眼竞争，仅限静止短时体验",0,98,620,40,22,AeroUiTokens.Ink,true);
+        for(int i=0;i<3;i++)
+        {
+            int side=i-1;
+            AeroDemoCards.Action(Panel,"Eye"+i,new[]{"关闭","左眼","右眼"}[i],new Vector2((i-1)*156,42),
+                new Vector2(140,44),()=>Choose(side));
+        }
+        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-34),new Vector2(440,40),30,180,90,1,
+            x=>x.ToString("0")+"°",v=>Refresh());
+        AeroDemoCards.Action(Panel,"Exit","退出",new Vector2(0,-94),new Vector2(110,40),Hide);
+        Panel.gameObject.SetActive(false);
+    }
+
+    RectTransform CanvasAt(string id,Vector2 size,float scale)
+    {
+        var root=AeroHudView.NewRect(id,eye.transform,Vector2.zero,size);
+        var canvas=root.gameObject.AddComponent<Canvas>();
+        canvas.renderMode=RenderMode.WorldSpace;
+        canvas.worldCamera=eye;
+        root.localScale=Vector3.one*scale;
+        root.localPosition=Vector3.forward*.85f;
+        return root;
+    }
+
+    public void Toggle()
+    {
+        if(Panel.gameObject.activeSelf) Hide();
+        else Panel.gameObject.SetActive(true);
+    }
+
+    public void Hide()
+    {
+        Choose(-1);
+        Panel.gameObject.SetActive(false);
+    }
+
+    public void Choose(int side)
+    {
+        Selected=side;
+        if(side<0){if(screen)screen.gameObject.SetActive(false);return;}
+        if(!screen)
+        {
+            screen=CanvasAt("MonoLens",Vector2.one*6,1);
+            screen.GetComponent<Canvas>().sortingOrder=-200;
+            lens=new Material(Resources.Load<Shader>("AeroMono"));
+            panorama=new RenderTexture(1024,1024,16){dimension=UnityEngine.Rendering.TextureDimension.Cube};
+            var capture=new GameObject("LabSkyCapture").AddComponent<Camera>();
+            capture.enabled=false;
+            capture.stereoTargetEye=StereoTargetEyeMask.None;
+            capture.cullingMask=0;
+            capture.clearFlags=CameraClearFlags.Skybox;
+            bool captured=capture.RenderToCubemap(panorama);
+            Destroy(capture.gameObject);
+            lens.SetTexture("_Sky",panorama);
+            if(!captured){Choose(-1);Destroy(screen.gameObject);screen=null;Destroy(lens);Destroy(panorama);return;}
+            var image=screen.gameObject.AddComponent<Image>();
+            image.material=lens;
+            image.raycastTarget=false;
+        }
+        remaining=10;
+        screen.gameObject.SetActive(true);
+        lens.SetFloat("_TargetEye",side);
+        Refresh();
+    }
+
+    void Refresh()
+    {
+        if(Selected<0)return;
+        lens.SetFloat("_Degrees",Field.Value);
+        lens.SetMatrix("_Head",Matrix4x4.Rotate(eye.transform.rotation));
+    }
+
+    void LateUpdate()
+    {
+        if(Selected<0)return;
+        remaining-=Time.unscaledDeltaTime;
+        if(remaining<=0)Choose(-1);
+        else Refresh();
+    }
+
+    void OnApplicationFocus(bool focus){if(!focus && Panel)Hide();}
+    void OnDestroy(){if(lens)Destroy(lens);if(panorama)Destroy(panorama);}
+#if UNITY_EDITOR
+    public void Preview(int side) => lens.SetFloat("_PreviewEye",side);
+#endif
+}

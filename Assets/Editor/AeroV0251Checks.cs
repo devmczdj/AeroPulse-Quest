@@ -115,10 +115,25 @@ public static class AeroV0251Checks
         tools.StepBox(true,false,a);
         tools.StepBox(true,true,a);
         tools.StepBox(true,true,b);
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-2b-box.png");
+        AeroJourneyCapture.Save("Logs/Preview/0.26-2b-box.png");
         tools.StepBox(true,false,b);
         zoom.TickForChecks(.02f);
         Require(!tools.Selecting && zoom.Locked && !zoom.Frozen && zoom.Magnification>3,"Selection did not commit");
+        var lab=tools.Lab;
+        lab.Toggle();
+        float original=camera.fieldOfView;
+        foreach(int side in new[]{0,1})
+        {
+            lab.Field.SetValueWithoutNotify(side==0?30:180);
+            lab.Choose(side);
+            lab.Preview(side);
+            AeroJourneyCapture.Save($"Docs/11_Releases/0.26-3a-eye{side}.png");
+            lab.Preview(1-side);
+            AeroJourneyCapture.Save($"Logs/Preview/opposite{side}.png");
+            Require(lab.Selected==side && camera.fieldOfView==original,"Main projection changed");
+        }
+        lab.Hide();
+        Require(!eye.Find("MonoLens").gameObject.activeSelf,"Lens remained enabled");
         Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
     }
 

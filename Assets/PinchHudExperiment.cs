@@ -422,7 +422,7 @@ public class PinchHudExperiment : MonoBehaviour
                       " flags=" + (hand != null ? hand.aimFlags.ReadValue().ToString() : "none"));
             pointer.wasValid = valid;
         }
-        bool showRay = ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.BoxTool.isActiveAndEnabled) || HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
+        bool showRay = ToolsEntry.Lab.Panel.gameObject.activeSelf || ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.BoxTool.isActiveAndEnabled) || HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
         pointer.line.enabled = valid && showRay;
         pointer.tip.gameObject.SetActive(false);
         pointer.target = null;
@@ -474,7 +474,7 @@ public class PinchHudExperiment : MonoBehaviour
         pointer.hitDistance=hitSomething?hit.distance:maxDistance;
         if (hitSomething)
         {
-            pointer.overCard = Layout.Owns(hit.collider.transform) || (pointer == rightPointer && hit.collider.transform.IsChildOf(HandEntry.PalmMap.transform));
+            pointer.overCard = hit.collider.transform.IsChildOf(ToolsEntry.Lab.Panel) || Layout.Owns(hit.collider.transform) || (pointer == rightPointer && hit.collider.transform.IsChildOf(HandEntry.PalmMap.transform));
             if(keyboardEscape)
             {
                 var button = hit.collider.GetComponent<UnityEngine.UI.Button>();

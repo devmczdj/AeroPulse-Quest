@@ -850,7 +850,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
     public bool CanInteract(Transform t)
     {
-        if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing || t==owner.ToolsEntry.BoxTool.transform;
+        if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing || t==owner.ToolsEntry.BoxTool.transform || t==owner.ToolsEntry.Lab.Tool.transform;
         if(t.IsChildOf(owner.Widgets.CatalogRoot))return Editing;
         foreach(var p in panels)if(t.IsChildOf(p.Root))return p.Canvas.enabled;
         return true;
