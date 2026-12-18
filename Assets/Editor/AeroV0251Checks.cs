@@ -123,6 +123,7 @@ public static class AeroV0251Checks
         CheckDaily(hud,zoom,eye);
         hud.Layout.OpenSelection(eye.forward,new Vector2(380,200),3);
         zoom.TickForChecks(.02f);
+        if(Visible()==0)route.ToggleLegacy();
         var lab=tools.Lab;
         lab.Toggle();
         float original=camera.fieldOfView;
@@ -130,12 +131,18 @@ public static class AeroV0251Checks
         {
             lab.Field.SetValueWithoutNotify(side==0?30:180);
             lab.Choose(side);
+            Require(eye.Find("MonoLens").localPosition.z>=25f,"Mono lens blocks near hands or UI");
             lab.Preview(side);
             AeroJourneyCapture.Save($"Logs/Preview/0.26-3a-eye{side}.png");
+            AeroJourneyCapture.Save($"Docs/11_Releases/0.26-3a-eye{side}.png");
             lab.Preview(1-side);
             AeroJourneyCapture.Save($"Logs/Preview/opposite{side}.png");
             Require(lab.Selected==side && camera.fieldOfView==original,"Main projection changed");
         }
+        Require(lab.Field.BeginInteraction("test"),"Field slider capture");
+        lab.Field.SetFromWorldPoint(lab.Field.transform.position);
+        lab.Field.EndInteraction("test");
+        Require(lab.Selected==1,"Field interaction cleared mono selection");
         lab.Hide();
         foreach(var id in new[]{"heart","distance","temple"})hud.Widgets.SetItemVisible(id,false);
         zoomRoot.position=eye.position+eye.forward*1.5f;
