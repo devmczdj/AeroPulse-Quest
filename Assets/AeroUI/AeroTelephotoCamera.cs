@@ -21,7 +21,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     TextMeshProUGUI caption, status, waiting;
     RectTransform frozenFrame;
     Image timestampBacking;
-    bool hasFrame;
+    bool hasFrame, frameFresh;
     public float Magnification { get; private set; }
     public AeroValueSlider ZoomSlider { get; private set; }
     public Vector2 FrameSize => ((RectTransform)transform).sizeDelta;
@@ -53,7 +53,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         frozenFrame.GetChild(0).GetComponent<RectTransform>().sizeDelta = frozenFrame.sizeDelta;
         var aperture = viewfinder.rectTransform.sizeDelta;
         ZoomCamera.aspect = aperture.x / aperture.y;
-        InvalidateFrame();
+        MarkFrameStale();
         CalibrateProjection();
     }
 
@@ -118,7 +118,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.renderShadows = false;
         data.renderPostProcessing = false;
         lockButton=AeroDemoCards.Action(transform,"AimLock","随头",new Vector2(100,113),new Vector2(86,38),()=>{
-            if(Locked){Locked=false;InvalidateFrame();}
+            if(Locked){Locked=false;MarkFrameStale();}
             else Lock(eye.transform.forward,Magnification);
         });
         ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(0,-109),new Vector2(150,40),
@@ -155,8 +155,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         if (camera != ZoomCamera || !camera.enabled || !canvas.isActiveAndEnabled || Frozen) return;
 
-        if (hasFrame) return;
-        hasFrame = true;
+        if (hasFrame && frameFresh) return;
+        hasFrame = frameFresh = true;
         RefreshState();
     }
 
@@ -166,14 +166,14 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         Magnification = Mathf.Clamp(value,1,6);
         ZoomSlider.SetValueWithoutNotify(Magnification);
         ZoomCamera.fieldOfView = 60f / Magnification;
-        InvalidateFrame();
+        MarkFrameStale();
         if (ZoomCamera.enabled) CalibrateProjection();
     }
 
     void ToggleFrozen()
     {
         if (Frozen) { Resume(); return; }
-        if (!hasFrame || !ZoomCamera.enabled || !canvas.isActiveAndEnabled || !target.IsCreated()) return;
+        if (!hasFrame || !frameFresh || !ZoomCamera.enabled || !canvas.isActiveAndEnabled || !target.IsCreated()) return;
         freezeHead = eye.transform.rotation;
         Frozen = true;
         ZoomCamera.enabled = false;
@@ -187,9 +187,16 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         SyncCamera();
     }
 
+    // Keep the last texture visible during live edits, but never freeze stale pixels.
+    void MarkFrameStale()
+    {
+        frameFresh = false;
+        RefreshState();
+    }
+
     void InvalidateFrame()
     {
-        Frozen = hasFrame = false;
+        Frozen = hasFrame = frameFresh = false;
         turnedFor = 0;
         RefreshState();
     }
@@ -203,7 +210,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         timestampBacking.gameObject.SetActive(Frozen);
         caption.text = Frozen ? "实时" : "定格";
         caption.color = Frozen ? AeroUiTokens.Amber : AeroUiTokens.Ink;
-        freeze.interactable = Frozen || hasFrame;
+        freeze.interactable = Frozen || (hasFrame && frameFresh);
         lockButton.interactable=!Frozen && !moving;
         lockButton.GetComponentInChildren<TextMeshProUGUI>().text=Locked?"锁定":"随头";
         ZoomSlider.SetInteractable(!Frozen && !moving);

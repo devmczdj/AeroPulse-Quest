@@ -116,9 +116,13 @@ public static class AeroV0251Checks
         tools.StepBox(true,true,a);
         tools.StepBox(true,true,b);
         AeroJourneyCapture.Save("Logs/Preview/0.26-2b-box.png");
+        using var scope=hud.Profiles.UseStoreForChecks(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json"));
         tools.StepBox(true,false,b);
         zoom.TickForChecks(.02f);
         Require(!tools.Selecting && zoom.Locked && !zoom.Frozen && zoom.Magnification>3,"Selection did not commit");
+        CheckDaily(hud,zoom,eye);
+        hud.Layout.OpenSelection(eye.forward,new Vector2(380,200),3);
+        zoom.TickForChecks(.02f);
         var lab=tools.Lab;
         lab.Toggle();
         float original=camera.fieldOfView;
@@ -270,6 +274,79 @@ public static class AeroV0251Checks
         hud.Widgets.SetItemVisible("zoom", true);
     }
 
+    static void CheckDaily(PinchHudExperiment hud,AeroTelephotoCamera zoom,Transform eye)
+    {
+        var layout=hud.Layout;
+        var root=zoom.transform;
+        var close=layout.WidgetClose("zoom");
+        Require(!layout.Editing && layout.HasDailyDraggable && !hud.Profiles.IsDirty &&
+                !root.GetComponent<Collider>().enabled && !root.GetComponent<Button>().interactable,
+                "Selection exposed body or dirtied profile");
+        foreach(var name in new[]{"OrbitHandle","DepthHandle","ResizeHandle","CloseWidget_zoom"})
+        {
+            var control=root.Find(name);
+            Require(control.gameObject.activeInHierarchy && control.GetComponent<Collider>().enabled,name+" unavailable");
+        }
+        Require(!layout.WidgetClose("heart").gameObject.activeInHierarchy &&
+            !layout.CanDragHandle(layout.WidgetRoot("heart").Find("OrbitHandle").GetComponent<AeroDragHandle>()),"Metric unlocked");
+        zoom.ZoomCamera.Render();
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26.1-daily.png");
+
+        void Aim(Vector3 origin,Vector3 direction,bool pressed)
+        {
+            AeroHandRayChecks.Frame(MetaAimHand.right,origin,Quaternion.LookRotation(direction),pressed,eye.parent);
+            hud.ProcessInput();
+        }
+        layout.DeltaForChecks=.05f;
+        void Drag(string name,Vector3 delta)
+        {
+            var handle=root.Find(name).GetComponent<AeroDragHandle>();
+            var origin=eye.position;
+            var ray=new Ray(origin,handle.transform.position-origin);
+            Physics.SyncTransforms();
+            Aim(origin,ray.direction,false);
+            Aim(origin,ray.direction,true);
+            Require(layout.Dragging,"Daily drag refused "+name);
+            ray.origin+=delta;
+            for(int j=0;j<5;j++)Aim(ray.origin,ray.direction,true);
+            Aim(ray.origin,ray.direction,false);
+            Require(!layout.Editing && !layout.Dragging && !hud.Profiles.IsDirty,"Drag entered edit or dirtied profile");
+        }
+        var start=root.position;
+        Drag("OrbitHandle",root.right*.04f);
+        Require(Vector3.Distance(start,root.position)>.02f,"Orbit unchanged");
+        float depth=Vector3.Distance(root.position,eye.position);
+        Drag("DepthHandle",(eye.position-root.position).normalized*.06f);
+        Require(Vector3.Distance(root.position,eye.position)<depth-.04f,"Depth unchanged");
+        var size=zoom.FrameSize;
+        Drag("ResizeHandle",root.TransformVector(38,-25,0));
+        Require(Vector2.Distance(zoom.FrameSize,size+new Vector2(38,25))<1,"Ray resize jumped");
+        size=zoom.FrameSize;
+        var corner=root.Find("ResizeHandle").position-root.forward*.007f;
+        void Pinch(Vector3 center,float gap)
+        {
+            var offset=root.right*gap*.5f;
+            hud.Near.Sample(false,default,default,true,center-offset,center+offset,.02f);
+        }
+        Pinch(corner,.06f);
+        Pinch(corner,.01f);
+        Require(layout.NearDragging,"Near pinch refused");
+        corner+=root.TransformVector(21,-16,0);
+        Pinch(corner,.01f);
+        Pinch(corner,.06f);
+        Require(!layout.Dragging && Vector2.Distance(zoom.FrameSize,size+new Vector2(21,16))<1,"Near resize jumped");
+        layout.DeltaForChecks=0;
+        hud.DirectTouch.Sample(false,default,false,default,.02f);
+        hud.Near.Sample(false,default,default,false,default,default,.02f);
+        Physics.SyncTransforms();
+        var direction=close.transform.position-eye.position;
+        Aim(eye.position,direction,false);
+        Aim(eye.position,direction,true);
+        AeroHandRayChecks.Set(MetaAimHand.right,false,false,default,Quaternion.identity);
+        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.HasDailyDraggable &&
+            !hud.Profiles.IsDirty && !layout.WidgetClose("heart").gameObject.activeInHierarchy,"Close leaked controls or dirty state");
+    }
+
     static float CheckZoom(PinchHudExperiment hud, Camera eye, Transform root, AeroTelephotoCamera zoom)
     {
         var camera = zoom.ZoomCamera;
@@ -290,12 +367,26 @@ public static class AeroV0251Checks
             Require(!zoom.Frozen, transition + " permitted a stale capture");
         }
 
+        void Stale()
+        {
+            Require(viewfinder.enabled && !root.Find("ZoomWaiting").gameObject.activeSelf &&
+                !freeze.interactable,"Live update flashed or allowed stale capture");
+            freeze.onClick.Invoke();
+            Require(!zoom.Frozen,"Stale frame frozen");
+            camera.Render();
+            Require(freeze.interactable,"Fresh frame did not rearm freeze");
+        }
+        zoom.TickForChecks(.02f);
+        Waiting("Cold reopen");
+        camera.Render();
         zoom.Resize(new Vector2(460,340));
+        Stale();
         Require(Mathf.Abs(camera.aspect-406f/210)<.001f,"Aspect");
         var slider=zoom.ZoomSlider;
         Require(slider.BeginInteraction("test"),"Slider capture");
         slider.SetFromWorldPoint(slider.transform.position);
         zoom.TickForChecks(.02f);
+        Stale();
         slider.EndInteraction("test");
         Require(Mathf.Abs(zoom.Magnification-3.5f)<.01f,"Continuous zoom");
         camera.Render();
@@ -306,17 +397,23 @@ public static class AeroV0251Checks
         AeroJourneyCapture.Save("Logs/Preview/0.26-2a-frame.png");
         eye.transform.rotation = savedAim;
         zoom.Resize(default);
+        Stale();
         two.onClick.Invoke();
         zoom.TickForChecks(.02f);
-        Waiting("Opening");
+        Stale();
         camera.Render();
         Require(freeze.interactable && Mathf.Abs(Ratio() - 2) < .03f, $"2× projected ratio {Ratio():F2}");
 
         four.onClick.Invoke();
-        Waiting("Switching magnification");
+        Stale();
         camera.Render();
         float ratio = Ratio();
         Require(freeze.interactable && Mathf.Abs(ratio - 4) < .05f, $"4× projected ratio {ratio:F2}");
+        var lockButton=root.Find("AimLock").GetComponent<Button>();
+        lockButton.onClick.Invoke();
+        Stale();
+        lockButton.onClick.Invoke();
+        Stale();
         var priorProjection = camera.projectionMatrix;
         freeze.onClick.Invoke();
         Require(zoom.Frozen && !camera.enabled && viewfinder.enabled, "Freeze did not retain the rendered image");

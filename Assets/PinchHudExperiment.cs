@@ -185,6 +185,7 @@ public class PinchHudExperiment : MonoBehaviour
         if (rightPointer.target != null) rightPointer.target.SetGazed(true);
         if (hudView != null) hudView.SetHover(DirectTouch.HoverLeft??leftPointer.button, DirectTouch.HoverRight??rightPointer.button);
 
+        Near.PaintRays(leftPointer.handle,rightPointer.handle);
         Layout.SetHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
         Profiles.SetHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
         HandEntry.SetShortcutHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
@@ -482,7 +483,9 @@ public class PinchHudExperiment : MonoBehaviour
             }
             else
             {
-                if(Layout.Editing){pointer.handle=hit.collider.GetComponent<AeroDragHandle>();pointer.zone=hit.collider.GetComponent<AeroDockZone>();}
+                var handle=hit.collider.GetComponent<AeroDragHandle>();
+                if(Layout.CanDragHandle(handle))pointer.handle=handle;
+                if(Layout.Editing)pointer.zone=hit.collider.GetComponent<AeroDockZone>();
                 if (!IsCardOpen) pointer.target = hit.collider.GetComponent<GazeHotspot>();
                 if (pointer.overCard || (Compact.FallbackVisible && hit.collider.gameObject == Compact.OpenButton.gameObject) || (HandEntry.ShortcutsVisible && hit.collider.transform.IsChildOf(HandEntry.ShortcutRoot)))
                 {
@@ -523,7 +526,7 @@ public class PinchHudExperiment : MonoBehaviour
     {
         Debug.Log("[AeroPulse Hands] SELECT " + hand + " target=" +
                   (pointer.button != null ? pointer.button.name : pointer.target != null ? pointer.target.label : "none"));
-        if(Layout.Editing && pointer.handle!=null)Layout.StartDrag(hand,pointer.handle,pointer.ray,pointer.hitDistance);
+        if(Layout.CanDragHandle(pointer.handle))Layout.StartDrag(hand,pointer.handle,pointer.ray,pointer.hitDistance);
         else if (pointer.button != null)
         {
             var slider=pointer.button.GetComponentInParent<AeroValueSlider>();
