@@ -208,7 +208,7 @@ public class AeroHudView : MonoBehaviour
         foreach(var t in dataBody.GetComponentsInChildren<TextMeshProUGUI>()){t.characterSpacing=0;if(t.fontSize>30)t.fontSize=48;else t.fontSize=22;var rt=(RectTransform)t.transform;rt.sizeDelta=new Vector2(rt.sizeDelta.x,Mathf.Max(rt.sizeDelta.y,t.fontSize>30?64:36));}
         foreach(var name in new[]{"ColumnDivider","RowDivider","EffortLabel","EffortValue","Effort0","Effort1","Effort2","Effort3","Effort4"}){var obj=dataBody.Find(name);if(obj!=null)obj.gameObject.SetActive(false);}
         foreach(var pair in new[]{new[]{"HeartLabel","心率"},new[]{"PaceLabel","配速"},new[]{"DistanceLabel","距离"}}){var t=dataBody.Find(pair[0]).GetComponent<TextMeshProUGUI>();t.text=pair[1];t.font=AeroUiFonts.Interface;}
-        sourceLabel.fontSize=18;closeLabel.fontSize=22;
+        sourceLabel.fontSize=20;closeLabel.fontSize=22;
         ShowMap(false);
     }
 

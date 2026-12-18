@@ -88,11 +88,11 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         viewfinder = AeroHudView.NewRect("ZoomViewfinder", transform, new Vector2(0, -12), new Vector2(ViewfinderWidth, ViewfinderHeight))
             .gameObject.AddComponent<RawImage>();
         viewfinder.raycastTarget = false;
-        waiting = AeroDemoCards.Label(transform, "ZoomWaiting", "等待取景", 0, -12, 238, 24, 19,
+        waiting = AeroDemoCards.Label(transform, "ZoomWaiting", "等待取景", 0, -12, 238, 24, 21,
             AeroUiTokens.Secondary, true);
         timestampBacking = AeroHudView.AddPanelImage(transform, "TimestampBacking", AeroUiSprites.White,
             new Vector2(0, -76), new Vector2(192, 22), AeroUiTokens.ButtonFill);
-        status = AeroDemoCards.Label(transform, "ZoomStatus", "", 0, -76, 238, 24, 16, AeroUiTokens.Amber, true);
+        status = AeroDemoCards.Label(transform, "ZoomStatus", "", 0, -76, 238, 24, 18, AeroUiTokens.Amber, true);
 
         two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-168, -115), new Vector2(46, 38), () => SetMagnification(2));
         four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-110, -115), new Vector2(46, 38), () => SetMagnification(4));

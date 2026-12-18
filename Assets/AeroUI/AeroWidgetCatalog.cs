@@ -99,7 +99,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         DemoPage.gameObject.SetActive(false);
         ProfilesPage = AeroHudView.NewRect("ProfilesPage", CatalogRoot, new Vector2(0,-55), new Vector2(460, 320));
         ProfilesPage.gameObject.SetActive(false);
-        catalogHint=Label(ComponentsPage, "CatalogHint", "左侧选择组件；右侧可关闭或召回", new Vector2(-222, 140), new Vector2(428, 24), 18, AeroUiTokens.Secondary);
+        catalogHint=Label(ComponentsPage, "CatalogHint", "左侧选择组件；右侧可关闭或召回", new Vector2(-222, 140), new Vector2(428, 28), 20, AeroUiTokens.Secondary);
 
         AddItem("heart", "心率", "heart-pulse", "142", "BPM · 模拟数据");
         AddItem("pace", "配速", "fast-forward", "5:20", "/km · 模拟数据");
@@ -287,7 +287,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         Label(root, "Title", title, new Vector2(-120, 44), new Vector2(240, 34), 22, AeroUiTokens.Secondary);
         var valueLabel = AeroHudView.Text(root, "Value", value, new Vector2(-120, 0), new Vector2(240, 58),
             40, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0, 0);
-        Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 18, AeroUiTokens.Secondary);
+        Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 20, AeroUiTokens.Secondary);
 
         AddRow(id, title, iconName, root, false);
         return valueLabel;
