@@ -10,7 +10,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     public Transform Root { get; private set; }
     public UnityEngine.UI.Button Button { get; private set; }
     public bool AnchorTracked { get; private set; }
-    public bool Visible => Root != null && Root.gameObject.activeSelf;
+    public bool Visible => Root != null && Root.gameObject.activeSelf && Button.gameObject.activeSelf;
     public Pose Surface { get; private set; }
     public bool ActivatedThisFrame => activatedFrame == Time.frameCount;
 
@@ -25,8 +25,83 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     UnityEngine.UI.Button hoverLeft;
     int activatedFrame = -1;
 
-    bool Blocked => paused || owner == null || !owner.isActiveAndEnabled || owner.Layout == null ||
-        !owner.Layout.Editing || owner.Layout.Dragging || AeroValueSlider.Active != null ||
+    public UnityEngine.UI.Button BoxTool { get; private set; }
+    public bool Selecting { get; private set; }
+    RectTransform preview;
+    readonly RectTransform[] borders = new RectTransform[4];
+    TextMeshProUGUI estimate;
+    Vector3 first;
+    bool ready, drawing;
+    float elapsed;
+
+    void BuildSelection()
+    {
+        BoxTool = AeroDemoCards.Action(Root,"BoxZoom","框选望远镜",Vector2.zero,new Vector2(134,44),BeginBox);
+        preview = AeroHudView.NewRect("SelectionPlane",null,Vector2.zero,Vector2.one);
+        preview.localScale = Vector3.one * .001f;
+        var canvas = preview.gameObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = eye;
+        for(int i=0;i<4;i++)
+            borders[i]=AeroHudView.AddPanelImage(preview,"Edge",AeroUiSprites.White,Vector2.zero,Vector2.one,AeroUiTokens.Mint).rectTransform;
+        estimate=AeroDemoCards.Label(preview,"Estimate","",0,0,150,40,26,AeroUiTokens.Ink,true);
+        preview.gameObject.SetActive(false);
+    }
+
+    public void BeginBox()
+    {
+        if (owner.Layout.Editing || unavailable) return;
+        Selecting=true;
+        ready=drawing=false;
+        elapsed=0;
+        owner.Feedback.Notify("右手捏合框选");
+        owner.ClearPresses();
+    }
+
+    public void CancelBox()
+    {
+        Selecting=drawing=false;
+        if(preview)preview.gameObject.SetActive(false);
+    }
+
+    public void StepBox(bool valid,bool pressed,Ray ray)
+    {
+        if(!Selecting)return;
+        elapsed+=Time.unscaledDeltaTime;
+        if(unavailable || owner.Layout.Editing || elapsed>12 || (!valid && (ready || elapsed>1)))
+        { CancelBox(); return; }
+        if(!valid)return;
+        if(!ready){ready=!pressed;return;}
+        if(!drawing)
+        {
+            if(!pressed)return;
+            preview.SetPositionAndRotation(eye.transform.position+eye.transform.forward*1.2f,eye.transform.rotation);
+        }
+        var plane=new Plane(preview.forward,preview.position);
+        if(!plane.Raycast(ray,out float d)||d>4){CancelBox();return;}
+        var end=preview.InverseTransformPoint(ray.GetPoint(d));
+        if(!drawing){drawing=true;first=end;preview.gameObject.SetActive(true);}
+        var center=(end+first)*.5f;
+        float w=Mathf.Abs(end.x-first.x), h=Mathf.Abs(end.y-first.y);
+        float power=Mathf.Clamp(1100/Mathf.Max(1,w,h),1,6);
+        for(int i=0;i<4;i++)
+        {
+            float sign=i%2==0?1:-1;
+            borders[i].sizeDelta=i<2?new Vector2(w,3):new Vector2(3,h);
+            borders[i].anchoredPosition=(Vector2)center+(i<2?Vector2.up*h:Vector2.right*w)*(.5f*sign);
+        }
+        estimate.rectTransform.anchoredPosition=(Vector2)center+Vector2.up*(h*.5f+26);
+        estimate.text=power.ToString("0.0")+"×";
+        if(pressed)return;
+        CancelBox();
+        if(w<55 || h<45)return;
+        var aim=preview.TransformPoint(center)-eye.transform.position;
+        owner.Layout.OpenSelection(aim,new Vector2(w,h),power);
+    }
+
+    bool Blocked => !owner.Layout.Editing || unavailable;
+    bool unavailable => paused || owner == null || !owner.isActiveAndEnabled || owner.Layout == null ||
+        owner.Layout.Dragging || AeroValueSlider.Active != null ||
         owner.Profiles != null && (owner.Profiles.ModalOpen || owner.Profiles.KeyboardEscapeMode);
 
     public void Initialize(Camera camera, PinchHudExperiment hud)
@@ -45,6 +120,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
             18, AeroUiFonts.Interface, AeroUiTokens.Ink, TextAlignmentOptions.Center, 0, 0, true);
         fill = Button.GetComponent<UnityEngine.UI.Image>();
         Button.onClick.AddListener(Activate);
+        BuildSelection();
         Root.gameObject.SetActive(false);
     }
 
@@ -89,9 +165,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         float height = owner.HandEntry != null ? owner.HandEntry.HeightOffset : .035f;
         Surface = new Pose(palm + normal * height, Quaternion.LookRotation(-normal, rotation * Vector3.forward));
         bool show = AnchorTracked && !Blocked;
-        if (Root.gameObject.activeSelf != show) Root.gameObject.SetActive(show);
-        Button.interactable = show;
-        if (show) Root.SetPositionAndRotation(Surface.position, Surface.rotation);
+        UpdateVisibility();
         var local = Quaternion.Inverse(Surface.rotation) * (tip - Surface.position);
         bool inside = Mathf.Abs(local.x) <= .038f && Mathf.Abs(local.y) <= .020f;
         float depth = Vector3.Dot(tip - Surface.position, normal);
@@ -120,12 +194,18 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         Paint();
     }
 
-    public void RefreshAvailability()
+    public void RefreshAvailability() { RequireRelease(); UpdateVisibility(); }
+    void UpdateVisibility()
     {
         if(Root==null||Button==null)return;
-        bool show=AnchorTracked&&!Blocked;Root.gameObject.SetActive(show);Button.interactable=show;
-        if(show)Root.SetPositionAndRotation(Surface.position,Surface.rotation);
-        RequireRelease();Paint();
+        bool show=AnchorTracked&&!Blocked;
+        bool daily=AnchorTracked && !unavailable && !owner.Layout.Editing && !Selecting;
+        Root.gameObject.SetActive(show||daily);
+        Button.gameObject.SetActive(show);
+        Button.interactable=show;
+        BoxTool.gameObject.SetActive(daily);
+        if(show||daily)Root.SetPositionAndRotation(Surface.position,Surface.rotation);
+        Paint();
     }
     public void RequireRelease() { gate = default; holdTime = 0f; touchHover = false; }
     public void SetPaused(bool value)
@@ -133,6 +213,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         paused = value; RequireRelease(); hoverLeft = null;
         if (value)
         {
+            CancelBox();
             AnchorTracked = false;
             if (Root != null) Root.gameObject.SetActive(false);
             if (Button != null) Button.interactable = false;
@@ -151,6 +232,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     void OnDisable() => SetPaused(true);
     void OnDestroy()
     {
+        if(preview)Destroy(preview.gameObject);
         if (Root != null)
         {
             if (Application.isPlaying) Destroy(Root.gameObject); else DestroyImmediate(Root.gameObject);

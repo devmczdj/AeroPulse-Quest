@@ -96,6 +96,7 @@ public class PinchHudExperiment : MonoBehaviour
         rightPointer = BuildPointer("RightHandRay");
         DirectTouch=gameObject.AddComponent<AeroDirectTouch>();DirectTouch.Initialize(this);
         Near=gameObject.AddComponent<AeroNearManipulation>();Near.Initialize(this);
+        DirectTouch.IgnoreRightRoot=ToolsEntry.Root;
         DirectTouch.IgnoreLeftRoot=HandEntry.ShortcutRoot;
         DirectTouch.RebuildTargets(UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsInactive.Include));
         initializedFrame=Time.frameCount;
@@ -159,7 +160,7 @@ public class PinchHudExperiment : MonoBehaviour
         if(wasKeyboardActive!=keyboard){ClearPresses();wasKeyboardActive=keyboard;}
         Layout.PrepareFrame();
         TryRestoreProfile();
-        SampleDirectHands();
+        if(!ToolsEntry.Selecting)SampleDirectHands();
         bool needsControllerEntry = Layout.Editing ? !Widgets.IsOpen && !ToolsEntry.Visible : !IsCardOpen && !HandEntry.AnchorTracked;
         bool hasControllerEntry = focused && !Profiles.ModalOpen && !Layout.Dragging && needsControllerEntry &&
             (ControllerRay(true, out _, out _, out _) || ControllerRay(false, out _, out _, out _));
@@ -173,6 +174,12 @@ public class PinchHudExperiment : MonoBehaviour
         ClearHover(rightPointer);
         bool leftSelect = UpdatePointer(leftPointer, MetaAimHand.left, out bool leftValid);
         bool rightSelect = UpdatePointer(rightPointer, MetaAimHand.right, out bool rightValid);
+        if(ToolsEntry.Selecting)
+        {
+            ToolsEntry.StepBox(rightValid,rightPointer.pressed,rightPointer.ray);
+            if(!ToolsEntry.Selecting)ClearPresses();
+            return;
+        }
         HasTrackedHand = leftValid || rightValid || directLeftValid || directRightValid;
         if (leftPointer.target != null) leftPointer.target.SetGazed(true);
         if (rightPointer.target != null) rightPointer.target.SetGazed(true);
@@ -415,7 +422,7 @@ public class PinchHudExperiment : MonoBehaviour
                       " flags=" + (hand != null ? hand.aimFlags.ReadValue().ToString() : "none"));
             pointer.wasValid = valid;
         }
-        bool showRay = HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
+        bool showRay = ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.BoxTool.isActiveAndEnabled) || HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
         pointer.line.enabled = valid && showRay;
         pointer.tip.gameObject.SetActive(false);
         pointer.target = null;

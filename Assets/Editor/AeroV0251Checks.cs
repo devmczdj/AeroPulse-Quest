@@ -97,6 +97,28 @@ public static class AeroV0251Checks
         freeze.onClick.Invoke();
         Require(zoom.Frozen, "Could not freeze an aimed landmark for capture");
         Save("zoom-frozen");
+        var tools=hud.ToolsEntry;
+        tools.SetPaused(false);
+        var a=new Ray(eye.position,eye.forward-eye.right*.14f-eye.up*.09f);
+        var b=new Ray(eye.position,eye.forward+eye.right*.16f+eye.up*.1f);
+        tools.BeginBox();
+        tools.StepBox(true,false,a);
+        tools.StepBox(true,true,a);
+        tools.StepBox(false,false,a);
+        Require(!tools.Selecting && zoom.Frozen,"Lost tracking changed the zoom");
+        tools.BeginBox();
+        tools.StepBox(true,false,a);
+        tools.StepBox(true,true,a);
+        tools.StepBox(true,false,a);
+        Require(!tools.Selecting && zoom.Frozen,"Tiny selection committed");
+        tools.BeginBox();
+        tools.StepBox(true,false,a);
+        tools.StepBox(true,true,a);
+        tools.StepBox(true,true,b);
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-2b-box.png");
+        tools.StepBox(true,false,b);
+        zoom.TickForChecks(.02f);
+        Require(!tools.Selecting && zoom.Locked && !zoom.Frozen && zoom.Magnification>3,"Selection did not commit");
         Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
     }
 
@@ -222,7 +244,7 @@ public static class AeroV0251Checks
         eye.transform.rotation = Quaternion.LookRotation(GameObject.Find("Trail Junction").transform.position-eye.transform.position);
         zoom.TickForChecks(.02f);
         camera.Render();
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-2a-frame.png");
+        AeroJourneyCapture.Save("Logs/Preview/0.26-2a-frame.png");
         eye.transform.rotation = savedAim;
         zoom.Resize(default);
         two.onClick.Invoke();

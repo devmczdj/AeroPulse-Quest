@@ -348,6 +348,20 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(selected==p){EnsureSelection();SetEditUI(Editing);}
         owner.ClearPresses();owner.Widgets.Refresh();Changed();
     }
+    public void OpenSelection(Vector3 aim,Vector2 extent,float power)
+    {
+        var panel=FindPanel("zoom");
+        owner.Widgets.SetItemVisible("zoom",true);
+        panel.Anchor=AeroWindowAnchor.View;
+        panel.Pinned=false;
+        panel.Follow.SetMode(panel.Speed);
+        panel.Telephoto.Resize(extent+new Vector2(54,130));
+        panel.Telephoto.Lock(aim,power);
+        PlaceWidget(panel,eye.transform.position+aim.normalized*.95f);
+        SetRendering(panel,true);
+        Changed();
+    }
+
     public void RecallWidget(string key)
     {
         if(!Editing||Dragging)return;
@@ -836,7 +850,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
     public bool CanInteract(Transform t)
     {
-        if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing;
+        if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing || t==owner.ToolsEntry.BoxTool.transform;
         if(t.IsChildOf(owner.Widgets.CatalogRoot))return Editing;
         foreach(var p in panels)if(t.IsChildOf(p.Root))return p.Canvas.enabled;
         return true;

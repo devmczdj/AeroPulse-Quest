@@ -43,7 +43,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
                 case "Backing": part.sizeDelta = size; break;
                 case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
                 case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
-                case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
+                case "AimLock": case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
                 case "CloseWidget_zoom": part.anchoredPosition += delta; break;
                 case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
                 case "ZoomWaiting": break;
@@ -56,7 +56,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         InvalidateFrame();
         CalibrateProjection();
     }
-    Quaternion frameRotation;
+
     float turnedFor;
 
     internal static void Build(RectTransform root, Camera camera)
@@ -65,6 +65,17 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         view.eye = camera;
         view.canvas = root.GetComponent<Canvas>();
         view.Create();
+    }
+
+    public bool Locked { get; private set; }
+    Quaternion lockedRotation, freezeHead;
+    Button lockButton;
+    public void Lock(Vector3 aim,float power)
+    {
+        if(Frozen)Resume();
+        Locked=true;
+        lockedRotation=Quaternion.LookRotation(aim,Vector3.up);
+        SetMagnification(power);
     }
 
     void Create()
@@ -106,6 +117,10 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.allowXRRendering = false;
         data.renderShadows = false;
         data.renderPostProcessing = false;
+        lockButton=AeroDemoCards.Action(transform,"AimLock","随头",new Vector2(100,113),new Vector2(86,38),()=>{
+            if(Locked){Locked=false;InvalidateFrame();}
+            else Lock(eye.transform.forward,Magnification);
+        });
         ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(0,-109),new Vector2(150,40),
             1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
         var value = (RectTransform)ZoomSlider.transform.Find("Value");
@@ -139,7 +154,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     void FrameRendered(ScriptableRenderContext context, Camera camera)
     {
         if (camera != ZoomCamera || !camera.enabled || !canvas.isActiveAndEnabled || Frozen) return;
-        frameRotation = camera.transform.rotation;
+
         if (hasFrame) return;
         hasFrame = true;
         RefreshState();
@@ -159,6 +174,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         if (Frozen) { Resume(); return; }
         if (!hasFrame || !ZoomCamera.enabled || !canvas.isActiveAndEnabled || !target.IsCreated()) return;
+        freezeHead = eye.transform.rotation;
         Frozen = true;
         ZoomCamera.enabled = false;
         status.text = $"FROZEN · {DateTime.Now:HH:mm:ss}";
@@ -188,6 +204,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         caption.text = Frozen ? "实时" : "定格";
         caption.color = Frozen ? AeroUiTokens.Amber : AeroUiTokens.Ink;
         freeze.interactable = Frozen || hasFrame;
+        lockButton.interactable=!Frozen;
+        lockButton.GetComponentInChildren<TextMeshProUGUI>().text=Locked?"锁定":"随头";
         ZoomSlider.SetInteractable(!Frozen);
         two.interactable = four.interactable = !Frozen;
         two.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 2 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
@@ -214,7 +232,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         }
         if (Frozen)
         {
-            turnedFor = Quaternion.Angle(frameRotation, eye.transform.rotation) > 35f ? turnedFor + dt : 0f;
+            turnedFor = Quaternion.Angle(freezeHead, eye.transform.rotation) > 35f ? turnedFor + dt : 0f;
             if (turnedFor >= .4f) Resume();
         }
         if (!Frozen && !Mathf.Approximately(ZoomSlider.Value,Magnification))
@@ -225,6 +243,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     void SyncCamera()
     {
         if (Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
+        ZoomCamera.transform.rotation=Locked?lockedRotation:eye.transform.rotation;
         if (target == null)
         {
             target = new RenderTexture(512, 320, 16, RenderTextureFormat.ARGB32)
