@@ -1,6 +1,6 @@
 ---
 name: AeroPulse AeroUI
-version: v0.25.1
+version: v0.26.0
 source_of_truth:
   tokens: Assets/AeroUI/AeroUiTokens.cs
   hud_view: Assets/AeroUI/AeroHudView.cs
@@ -36,3 +36,5 @@ source_of_truth:
 
 - **可读性优先于透明**：文字颜色不随玻璃 alpha 淡化；自动模式下按前景白字对 `AeroGlassPanorama` 视线区域（7×5 采样含高光权重）的 WCAG 对比度在 4%–55% 调节透明度，手动模式支持 5%–60%。
 - **静态近似边界**：当前玻璃采用静态全景 cubemap 采样近似，**不是**实时相机或 Quest Passthrough 毛玻璃；真机可读性、双眼一致性与舒适度须由 Quest 2 实戴验证。
+
+翻掌地图与手背入口互斥。地形和海拔必须标明模拟。天空仅显示选点。框选在松手后生效，失追取消。望远镜单独调整宽高，保持投影比例。
