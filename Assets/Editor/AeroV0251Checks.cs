@@ -152,7 +152,7 @@ public static class AeroV0251Checks
         route.SetDestination(route.StopAt(4).Position);
         lab.UpdateGuide();
         Require(lab.Guide.gameObject.activeSelf,"Missing edge guide");
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3b-bearing.png");
+        AeroJourneyCapture.Save("Logs/Preview/0.26-3b-bearing.png");
         eye.rotation=Quaternion.LookRotation(GameObject.Find("Trail Junction").transform.position-eye.position);
         lab.UpdateGuide();
         Require(!lab.Guide.gameObject.activeSelf,"Guide obscures target");
@@ -163,6 +163,21 @@ public static class AeroV0251Checks
         eye.rotation=Quaternion.Euler(-30,0,0);
         for(int i=0;i<10;i++)hud.Sky.Tick(.05f);
         Require(hud.Sky.Alpha>.99f,"Sky looking up");
+        hud.Sky.Hide();
+        eye.rotation=Quaternion.identity;
+        lab.Toggle();
+        lab.Choose(0);
+        lab.SetMoving(true);
+        zoom.TickForChecks(.02f);
+        Require(!zoom.ZoomCamera.enabled && lab.Selected<0 && !zoom.ZoomSlider.Button.interactable,"Motion safety");
+        Require(hud.Feedback.GetComponentInChildren<AudioSource>().spatialBlend==1,"Spatial sound");
+        lab.Choose(1);
+        Require(lab.Selected<0,"Motion rearmed lens");
+        lab.Toggle();
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3b-motion.png");
+        lab.SetMoving(false);
+        zoom.TickForChecks(.02f);
+        Require(zoom.ZoomCamera.enabled && lab.Selected<0,"Stationary recovery");
         Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
     }
 

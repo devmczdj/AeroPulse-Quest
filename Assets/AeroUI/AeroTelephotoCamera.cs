@@ -204,12 +204,29 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         caption.text = Frozen ? "实时" : "定格";
         caption.color = Frozen ? AeroUiTokens.Amber : AeroUiTokens.Ink;
         freeze.interactable = Frozen || hasFrame;
-        lockButton.interactable=!Frozen;
+        lockButton.interactable=!Frozen && !moving;
         lockButton.GetComponentInChildren<TextMeshProUGUI>().text=Locked?"锁定":"随头";
-        ZoomSlider.SetInteractable(!Frozen);
-        two.interactable = four.interactable = !Frozen;
+        ZoomSlider.SetInteractable(!Frozen && !moving);
+        two.interactable = four.interactable = !Frozen && !moving;
         two.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 2 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
         four.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 4 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+    }
+
+    bool moving;
+    public void SetMoving(bool value)
+    {
+        moving=value;
+        if(value)
+        {
+            SetCanvasVisible(false);
+            InvalidateFrame();
+        }
+        foreach(var control in new[]{two,four,freeze,lockButton})
+            control.gameObject.SetActive(!value);
+        ZoomSlider.gameObject.SetActive(!value);
+        waiting.text=value?"模拟行进 · 暂停":"等待取景";
+        two.interactable=four.interactable=lockButton.interactable=!value;
+        ZoomSlider.SetInteractable(!value);
     }
 
     void LateUpdate() => Tick(Time.unscaledDeltaTime);
@@ -225,7 +242,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void Tick(float dt)
     {
-        if (eye == null || !canvas.enabled)
+        if (moving || eye == null || !canvas.enabled)
         {
             SetCanvasVisible(false);
             return;
@@ -242,7 +259,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void SyncCamera()
     {
-        if (Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
+        if (moving || Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
         ZoomCamera.transform.rotation=Locked?lockedRotation:eye.transform.rotation;
         if (target == null)
         {

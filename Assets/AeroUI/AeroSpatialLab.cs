@@ -17,6 +17,29 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public RectTransform Guide { get; private set; }
     TextMeshProUGUI bearing;
     RectTransform arrow;
+    public bool Moving { get; private set; }
+    Button movement;
+    bool aligned;
+    AeroTelephotoCamera zoom;
+    int zoomStep;
+    float nextSound;
+
+    public void SetMoving(bool moving)
+    {
+        Moving=moving;
+        movement.GetComponentInChildren<TextMeshProUGUI>().text=moving?"模拟行进":"静止";
+        hud.ToolsEntry.CancelBox();
+        Choose(-1);
+        zoom.SetMoving(moving);
+        hud.Layout.UpdateWidgetOcclusion();
+        if(moving)
+        {
+            Panel.gameObject.SetActive(false);
+            hud.Feedback.Notify("模拟行进 · 已暂停放大");
+        }
+        hud.ClearPresses();
+    }
+
     int lastAngle=int.MinValue;
     Vector2? lastPoint;
 
@@ -26,6 +49,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         var point=route.Destination;
         if(!point.HasValue || point.Value==route.Current.Position)
         {
+            aligned=false;
             Guide.gameObject.SetActive(false);
             return;
         }
@@ -33,9 +57,16 @@ public sealed class AeroSpatialLab : MonoBehaviour
         var dir=new Vector3(delta.x,0,delta.y).normalized;
         var local=eye.transform.InverseTransformDirection(dir);
         var viewport=eye.WorldToViewportPoint(eye.transform.position+dir*40);
+        float error=Vector3.Angle(dir,eye.transform.forward);
+        if(error>9 || lastPoint!=point)aligned=false;
+        if(!aligned && error<4)
+        {
+            hud.Feedback.Cue(eye.transform.position+dir,1.5f);
+            aligned=true;
+        }
         bool off=viewport.z<=0 || viewport.x<0 || viewport.x>1 || viewport.y<0 || viewport.y>1;
         Guide.gameObject.SetActive(off);
-        if(!off)return;
+        if(!off){lastPoint=point;lastAngle=int.MinValue;return;}
         float angle=Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg;
         int degrees=Mathf.RoundToInt(angle);
         if(lastAngle!=degrees || lastPoint!=point)
@@ -54,6 +85,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     {
         eye = camera;
         hud=GetComponent<PinchHudExperiment>();
+        zoom=hud.Layout.WidgetRoot("zoom").GetComponent<AeroTelephotoCamera>();
         Guide=CanvasAt("EdgeBearing",new Vector2(252,48),.00068f);
         AeroHudView.AddPanelImage(Guide,"Fill",AeroUiSprites.Pill,Vector2.zero,Guide.sizeDelta,AeroUiTokens.ToolPanelFill);
         arrow=AeroHudView.AddPanelImage(Guide,"Arrow",AeroUiIcons.Get("arrow-right"),new Vector2(-98,0),Vector2.one*26,AeroUiTokens.Mint).rectTransform;
@@ -76,6 +108,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         }
         Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-34),new Vector2(440,40),30,180,90,1,
             x=>x.ToString("0")+"°",v=>Refresh());
+        movement=AeroDemoCards.Action(Panel,"Motion","静止",new Vector2(0,-94),new Vector2(144,40),()=>SetMoving(!Moving));
         var fade=AeroDemoCards.Action(Panel,"SkyFade","抬头渐显",new Vector2(-164,-94),new Vector2(144,40),
             ()=>hud.Sky.FadeOnLookUp=!hud.Sky.FadeOnLookUp);
         fade.onClick.AddListener(()=>fade.GetComponent<Image>().color=hud.Sky.FadeOnLookUp?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill);
@@ -108,6 +141,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
 
     public void Choose(int side)
     {
+        if(Moving && side>=0){hud.Feedback.Notify("先切回静止");return;}
         Selected=side;
         if(side<0){if(screen)screen.gameObject.SetActive(false);return;}
         if(!screen)
@@ -145,6 +179,13 @@ public sealed class AeroSpatialLab : MonoBehaviour
     void LateUpdate()
     {
         UpdateGuide();
+        int step=Mathf.RoundToInt(zoom.ZoomSlider.Value*2);
+        if(step!=zoomStep && zoom.ZoomSlider.Interacting && Time.unscaledTime>=nextSound)
+        {
+            hud.Feedback.Cue(zoom.transform.position,.8f+step*.04f);
+            nextSound=Time.unscaledTime+.08f;
+        }
+        zoomStep=step;
         if(Selected<0)return;
         remaining-=Time.unscaledDeltaTime;
         if(remaining<=0)Choose(-1);

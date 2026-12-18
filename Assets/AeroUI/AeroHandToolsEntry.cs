@@ -51,7 +51,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
 
     public void BeginBox()
     {
-        if (owner.Layout.Editing || unavailable) return;
+        if (Lab.Moving || owner.Layout.Editing || unavailable) return;
         Selecting=true;
         ready=drawing=false;
         elapsed=0;
@@ -206,7 +206,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         Root.gameObject.SetActive(show||daily);
         Button.gameObject.SetActive(show);
         Button.interactable=show;
-        BoxTool.gameObject.SetActive(daily);
+        BoxTool.gameObject.SetActive(daily && !Lab.Moving);
         Lab.Tool.gameObject.SetActive(daily);
         if(owner.Layout.Editing && Lab.Panel.gameObject.activeSelf)Lab.Hide();
         if(show||daily)Root.SetPositionAndRotation(Surface.position,Surface.rotation);

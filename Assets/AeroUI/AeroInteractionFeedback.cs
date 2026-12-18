@@ -45,7 +45,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     public static AeroInteractionFeedback Build(Camera camera)
     {
         var go = new GameObject("InteractionFeedback", typeof(RectTransform), typeof(Canvas),
-                                typeof(CanvasGroup), typeof(AudioSource));
+                                typeof(CanvasGroup));
         go.transform.SetParent(camera.transform, false);
         // The closed-state guide stays above the front entry; Tick places open-state notices below the editor strip.
         go.transform.localPosition = new Vector3(0f, -0.28f, 1.2f);
@@ -65,9 +65,11 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         feedback.label = AeroHudView.Text(go.transform, "GuidanceMessage", TouchIntro,
             Vector2.zero, new Vector2(636f, 88f), 22f, AeroUiFonts.Interface,
             AeroUiTokens.Ink, TextAlignmentOptions.Center, 0f, 0f, true);
-        feedback.source = go.GetComponent<AudioSource>();
+        var emitter = new GameObject("SpatialFeedback");
+        emitter.transform.SetParent(go.transform,false);
+        feedback.source = emitter.AddComponent<AudioSource>();
         feedback.source.playOnAwake = false;
-        feedback.source.spatialBlend = 0f;
+        feedback.source.spatialBlend = 1f;
         feedback.source.volume = 0.18f;
         feedback.SoundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) != 0;
         canvas.enabled = true;
@@ -99,12 +101,17 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
                 image.color = PressColor;
             }
         }
-        if (SoundEnabled && source != null && source.isActiveAndEnabled)
-        {
-            if (click == null) click = MakeClick();
-            source.PlayOneShot(click);
-        }
+        Cue(button ? button.transform.position : transform.position);
         if (!string.IsNullOrWhiteSpace(message)) Notify(message);
+    }
+
+    public void Cue(Vector3 location, float pitch=1)
+    {
+        if(!wasFocused || !SoundEnabled || !source || !source.isActiveAndEnabled)return;
+        if(!click)click=MakeClick();
+        source.transform.position=location;
+        source.pitch=pitch;
+        source.PlayOneShot(click);
     }
 
     public void Notify(string message, float duration = 2.4f)
