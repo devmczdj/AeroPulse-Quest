@@ -25,9 +25,57 @@ public class AeroMapView : MonoBehaviour
 
     void OnDestroy() { if (route != null) route.Changed -= Refresh; }
 
+    public RectTransform Board { get; private set; }
+    RectTransform target;
+
+    public void Pick(Vector3 world)
+    {
+        Vector2 point = Board.InverseTransformPoint(world);
+        if (!Board.rect.Contains(point)) return;
+        for (int i = 0; i < route.Count; i++)
+        {
+            var stop = route.StopAt(i);
+            if (Vector2.Distance(point, stop.Position) < 23) point = stop.Position;
+        }
+        route.SetDestination(point);
+    }
+
+    // Intersect the sampled elevation field with three height levels, on a coarse grid.
+    void Contours(RectTransform board)
+    {
+        for (int x = -200; x < 200; x += 40)
+        for (int y = -100; y < 100; y += 40)
+        {
+            var p = new Vector2(x, y);
+            var corners = new[] { p, p + Vector2.right * 40, p + Vector2.one * 40, p + Vector2.up * 40 };
+            for (int level = 1550; level <= 1950; level += 200)
+            {
+                Vector2? start = null;
+                for (int i = 0; i < 4; i++)
+                {
+                    var a = corners[i];
+                    var b = corners[(i + 1) % 4];
+                    int h = route.Elevation(a), k = route.Elevation(b);
+                    if ((h < level) == (k < level)) continue;
+                    var hit = Vector2.Lerp(a, b, Mathf.InverseLerp(h, k, level));
+                    if (start.HasValue)
+                    {
+                        Line(board, "Contour", start.Value, hit, 2, new Color(.7f,.85f,.8f,.32f));
+                        start = null;
+                    }
+                    else start = hit;
+                }
+            }
+        }
+    }
+
     void Create()
     {
         var board = AeroHudView.NewRect("RouteBoard", transform, new Vector2(-128, -6), new Vector2(432, 232));
+        Board = board;
+        board.gameObject.AddComponent<UnityEngine.UI.Button>();
+        board.gameObject.AddComponent<BoxCollider>().size = new Vector3(432,232,8);
+        Contours(board);
         for (int i = 1; i < route.Count; i++)
             Line(board, "RouteSegment" + i, route.StopAt(i - 1).Position, route.StopAt(i).Position,
                  5f, new Color(0.48f, 0.91f, 0.77f, 0.85f));
@@ -46,7 +94,9 @@ public class AeroMapView : MonoBehaviour
         NextMarker = (RectTransform)AeroHudView.AddPanelImage(board, "NextMarker", AeroUiSprites.White,
             Vector2.zero, new Vector2(17, 17), AeroUiTokens.Amber).transform;
         NextMarker.localRotation = Quaternion.Euler(0, 0, 45);
-        Label(transform, "MapOrientation", "示意路线，北向上", new Vector2(-336, 104),
+        target = AeroHudView.AddPanelImage(board, "Picked", AeroUiSprites.Dot, Vector2.zero,
+            new Vector2(20,20), AeroUiTokens.Amber).rectTransform;
+        Label(transform, "MapOrientation", AeroRouteDemo.Disclosure, new Vector2(-336, 104),
               new Vector2(220, 26), 18, AeroUiTokens.Secondary);
         Label(transform, "CurrentHeading", "当前位置", new Vector2(112, 88),
               new Vector2(240, 28), 18, AeroUiTokens.Mint);
@@ -62,10 +112,14 @@ public class AeroMapView : MonoBehaviour
             new Vector2(244, -94), new Vector2(208, 52), new Vector3(216, 56, 8));
         advanceLabel = AdvanceButton.GetComponentInChildren<TextMeshProUGUI>();advanceLabel.font=AeroUiFonts.Interface;
         AdvanceButton.onClick.AddListener(route.Advance);
+        AeroDemoCards.Action(transform, "ClearPoint", "清除标定", new Vector2(244,-152),
+            new Vector2(208,42), () => route.SetDestination(null));
     }
 
     void Refresh()
     {
+        target.gameObject.SetActive(route.Destination.HasValue);
+        if (route.Destination.HasValue) target.anchoredPosition = route.Destination.Value;
         CurrentMarker.anchoredPosition = route.Current.Position;
         NextMarker.gameObject.SetActive(route.NextIndex >= 0);
         if (route.NextIndex >= 0) NextMarker.anchoredPosition = route.StopAt(route.NextIndex).Position;

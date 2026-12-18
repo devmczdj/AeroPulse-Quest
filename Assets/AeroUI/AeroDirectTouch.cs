@@ -54,6 +54,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
     readonly Finger left = new Finger("poke-left"), right = new Finger("poke-right");
     PinchHudExperiment owner;
     Button pendingButton;
+    Vector3 pendingPoint;
     bool resetting;
 
     public void Initialize(PinchHudExperiment hud) { owner=hud; }
@@ -107,7 +108,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
         {
             var button=pendingButton;pendingButton=null;PressedButtonThisSample=button;
             // Dispatch after both samples. The callback may hide/reparent controls and reset gates.
-            owner.ActivateButton(button);
+            owner.ActivateButton(button,pendingPoint);
             ResetGates();NearLeft=nearL;NearRight=nearR;
             PressedButtonThisSample=button;
         }
@@ -138,7 +139,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
                 finger.Previous=tip;finger.HasPrevious=true;return;
             }
         }
-        var candidate=Find(tip,ignore,out float currentDepth);
+        var candidate=Find(finger,tip,ignore,out float currentDepth);
         near=candidate!=null;hover=candidate!=null?candidate.Button:null;
         if(finger.Locked)
         {
@@ -191,7 +192,10 @@ public sealed class AeroDirectTouch : MonoBehaviour
                     }
                 }
                 else if(left.Slider==null&&right.Slider==null)
+                {
+                    pendingPoint=candidate.Rect.TransformPoint(crossingLocal);
                     pendingButton=candidate.Button;
+                }
             }
         }
         finger.Previous=tip;finger.HasPrevious=true;
@@ -219,11 +223,12 @@ public sealed class AeroDirectTouch : MonoBehaviour
             target.PreviousInverse=target.Rect.worldToLocalMatrix;
         }
     }
-    Target Find(Vector3 tip,Transform ignore,out float selectedDepth)
+    Target Find(Finger finger,Vector3 tip,Transform ignore,out float selectedDepth)
     {
         Target selected=null;float best=float.PositiveInfinity;selectedDepth=0;
         foreach(var target in targets)
         {
+            if(finger==left && owner!=null && owner.HandEntry.PalmMap && target.Rect.IsChildOf(owner.HandEntry.PalmMap.transform))continue;
             if(!Usable(target)||(ignore!=null&&target.Rect.IsChildOf(ignore))||owner!=null&&owner.Layout.CoveredByTools(target.Rect,tip))continue;
             float depth=Vector3.Dot(tip-Origin(target),-target.Rect.forward);
             if(depth>NearDistance||depth<BackLimit||!Inside(target,tip,EdgeMargin,EdgeMargin))continue;

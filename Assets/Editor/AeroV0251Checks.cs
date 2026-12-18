@@ -46,6 +46,24 @@ public static class AeroV0251Checks
         Save("destination");
         route.SetDestination(null);
         Require(Visible() == 0 && !hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination not cleared");
+        var palm = eye.position + Vector3.forward * .45f;
+        var pose = Quaternion.Euler(90,0,0);
+        hud.HandEntry.Sample(true,palm,pose,false,default,.1f);
+        var map = hud.HandEntry.PalmMap;
+        Require(!map.isActiveAndEnabled,"Palm threshold");
+        hud.HandEntry.Sample(true,palm,pose,false,default,.11f);
+        Require(map.isActiveAndEnabled && !hud.HandEntry.Visible,"Palm/back conflict");
+        Physics.SyncTransforms();
+        var spot = map.Board.TransformPoint(route.StopAt(2).Position);
+        hud.DirectTouch.Sample(false,default,true,spot-Vector3.forward*.035f,.02f);
+        hud.DirectTouch.Sample(false,default,true,spot+Vector3.forward*.002f,.02f);
+        Require(route.Destination == route.StopAt(2).Position, "Palm touch");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-1b-palm.png");
+        hud.ActivateButton(map.transform.Find("ClearPoint").GetComponent<Button>());
+        Require(!route.Destination.HasValue && Visible()==0,"Clear point");
+        hud.HandEntry.Sample(false,palm,pose,false,default,.01f);
+        hud.DirectTouch.Sample(false,default,false,default,.02f);
+        Require(!map.isActiveAndEnabled,"Tracking lost");
         route.ToggleLegacy();
         Require(Visible() == 3, "Legacy sign count");
         Save("landmarks");
@@ -235,5 +253,5 @@ public static class AeroV0251Checks
         return ratio;
     }
 
-    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Docs", "11_Releases", "0.26-1a-" + name + ".png"));
+    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Logs", "Preview", "0.26-" + name + ".png"));
 }

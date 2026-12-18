@@ -81,6 +81,7 @@ public class PinchHudExperiment : MonoBehaviour
         foreach (var sign in FindObjectsByType<AeroTrailSign>(FindObjectsInactive.Exclude))
             sign.Bind(hudView.Route, view);
         Sky = AeroSkyMap.Build(view,hudView.Route);
+        HandEntry.BuildPalm(hudView.Route);
         Sky.Show();
         Compact = AeroCompactHud.Build(view,hudView.Route,OpenOrRecall);
         Widgets=AeroWidgetCatalog.Build(view,hudView.Route,this);
@@ -233,11 +234,14 @@ public class PinchHudExperiment : MonoBehaviour
         ((DirectTouch!=null&&DirectTouch.AnyNear) || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
 
     public void ClearPresses(){ResetPresses();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();}
-    public void ActivateButton(UnityEngine.UI.Button button)
+    public void ActivateButton(UnityEngine.UI.Button button, Vector3? point = null)
     {
         if(button==null||!button.isActiveAndEnabled||!button.IsInteractable()||AeroValueSlider.Active!=null||Layout.Dragging)return;
         if(Profiles!=null&&!Profiles.AllowButton(button)||!Layout.CanInteract(button.transform))return;
         if(Layout.Editing&&!Layout.ToolbarButton(button)&&button!=Compact.OpenButton&&button!=hudView.CloseButton)return;
+        if (point.HasValue && button.TryGetComponent<RectTransform>(out var rect) &&
+            button.GetComponentInParent<AeroMapView>() is AeroMapView map && map.Board == rect)
+            map.Pick(point.Value);
         button.onClick.Invoke();ResetPresses();Feedback.Confirm(button);
     }
     bool JointAllowed(MetaAimHand hand)
@@ -411,7 +415,7 @@ public class PinchHudExperiment : MonoBehaviour
                       " flags=" + (hand != null ? hand.aimFlags.ReadValue().ToString() : "none"));
             pointer.wasValid = valid;
         }
-        bool showRay = ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
+        bool showRay = HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
         pointer.line.enabled = valid && showRay;
         pointer.tip.gameObject.SetActive(false);
         pointer.target = null;
@@ -463,7 +467,7 @@ public class PinchHudExperiment : MonoBehaviour
         pointer.hitDistance=hitSomething?hit.distance:maxDistance;
         if (hitSomething)
         {
-            pointer.overCard = Layout.Owns(hit.collider.transform);
+            pointer.overCard = Layout.Owns(hit.collider.transform) || (pointer == rightPointer && hit.collider.transform.IsChildOf(HandEntry.PalmMap.transform));
             if(keyboardEscape)
             {
                 var button = hit.collider.GetComponent<UnityEngine.UI.Button>();
@@ -517,7 +521,7 @@ public class PinchHudExperiment : MonoBehaviour
         {
             var slider=pointer.button.GetComponentInParent<AeroValueSlider>();
             if(slider!=null&&slider.Button==pointer.button){if(slider.BeginInteraction("ray-"+hand))slider.SetFromRay(pointer.ray);}
-            else ActivateButton(pointer.button);
+            else ActivateButton(pointer.button,pointer.ray.GetPoint(pointer.hitDistance));
         }
         else if (pointer.target != null) OpenCard(pointer.target);
         ResetPresses();

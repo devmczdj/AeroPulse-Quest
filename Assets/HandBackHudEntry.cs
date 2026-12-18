@@ -38,6 +38,30 @@ public class HandBackHudEntry : MonoBehaviour
     HandBackTouchGate gate;
     float holdTime;
     bool focused = true;
+    float facingTime;
+    public AeroMapView PalmMap { get; private set; }
+
+    public void BuildPalm(AeroRouteDemo route)
+    {
+        var root = AeroHudView.NewRect("PalmTerrain", null, Vector2.zero, new Vector2(760,390));
+        var canvas = root.gameObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = eye;
+        root.localScale = Vector3.one * .00036f;
+        var glass = AeroHudView.AddPanelImage(root,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
+            Vector2.zero,root.sizeDelta,AeroUiTokens.ToolPanelFill);
+        glass.type = UnityEngine.UI.Image.Type.Sliced;
+        glass.pixelsPerUnitMultiplier = 3;
+        glass.gameObject.AddComponent<AeroGlassSurface>().Initialize(glass.color);
+        PalmMap = AeroMapView.Build(root,route);
+        root.gameObject.SetActive(false);
+    }
+
+    void HidePalm()
+    {
+        facingTime = 0;
+        if (PalmMap) PalmMap.transform.parent.gameObject.SetActive(false);
+    }
 
     public void Initialize(Camera camera, PinchHudExperiment owner)
     {
@@ -56,6 +80,8 @@ public class HandBackHudEntry : MonoBehaviour
         DataShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandData","DATA",new Vector2(92,48),new Vector2(96,38),new Vector3(100,44,8));
         SkyShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandSky","SKY",new Vector2(92,0),new Vector2(96,38),new Vector3(100,44,8));
         RecallShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandRecall","RECALL",new Vector2(92,-48),new Vector2(96,38),new Vector3(100,44,8));
+        var mapShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandMap","MAP",new Vector2(-76,0),new Vector2(70,42),new Vector3(74,46,8));
+        mapShortcut.onClick.AddListener(hud.ShowMapDetail);
         AeroUiIcons.Apply(DataShortcut,"heart-pulse",24);AeroUiIcons.Apply(SkyShortcut,"globe",24);AeroUiIcons.Apply(RecallShortcut,"crosshair",24);
         templeGroup=AeroHudView.NewRect("HandTempleShortcuts",ShortcutRoot,Vector2.zero,new Vector2(280,180));
         TempleButtons=new UnityEngine.UI.Button[4];
@@ -127,6 +153,19 @@ public class HandBackHudEntry : MonoBehaviour
         AnchorTracked = focused && hud.isActiveAndEnabled && leftValid &&
                     distance >= 0.20f && distance <= 1.0f &&
                     Vector3.Dot(normal, (eye.transform.position - center).normalized) >= 0.2f;
+        if (PalmMap)
+        {
+            var map = PalmMap.transform.parent;
+            bool facing = focused && leftValid && EnabledForEntry && hud.isActiveAndEnabled &&
+                distance >= .22f && distance <= .85f && !hud.Layout.Editing && !hud.Profiles.ModalOpen &&
+                Vector3.Dot(normal,(palm-eye.transform.position).normalized) > (map.gameObject.activeSelf ? .45f : .72f);
+            if (!facing) HidePalm();
+            else if ((facingTime += dt) >= .18f)
+            {
+                map.SetPositionAndRotation(palm - normal * .055f, Quaternion.LookRotation(normal, Vector3.up));
+                map.gameObject.SetActive(true);
+            }
+        }
         bool show=EnabledForEntry&&AnchorTracked&&(hud.Profiles==null||!hud.Profiles.ModalOpen);
         bool wasShortcuts=ShortcutsVisible;
         if(tile.activeSelf!=show)tile.SetActive(show);
@@ -167,9 +206,9 @@ public class HandBackHudEntry : MonoBehaviour
             shortcutFills[i].color=shortcutButtons[i]==left||shortcutButtons[i]==right?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
     }
 
-    void OnApplicationFocus(bool value) { focused = value; gate = default; if(!value)AnchorTracked=false; if (!value && tile != null) tile.SetActive(false); }
-    void OnDisable() { AnchorTracked=false;gate = default; if (tile != null) tile.SetActive(false); }
-    void OnDestroy() { if (tile != null) Destroy(tile); }
+    void OnApplicationFocus(bool value) { focused = value; gate = default; if(!value){AnchorTracked=false;HidePalm();} if (!value && tile != null) tile.SetActive(false); }
+    void OnDisable() { HidePalm(); AnchorTracked=false;gate = default; if (tile != null) tile.SetActive(false); }
+    void OnDestroy() { if(PalmMap)Destroy(PalmMap.transform.parent.gameObject); if (tile != null) Destroy(tile); }
 }
 
 public struct HandBackTouchGate
