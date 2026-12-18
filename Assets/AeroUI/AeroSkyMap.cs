@@ -22,6 +22,9 @@ public class AeroSkyMap : MonoBehaviour
     public bool Paused => paused;
     Camera eye;
     Canvas canvas;
+    CanvasGroup fade;
+    public bool FadeOnLookUp;
+    public float Alpha => fade.alpha;
     float heading, outsideTime;
     bool paused, recentering;
 
@@ -33,6 +36,7 @@ public class AeroSkyMap : MonoBehaviour
         rect.localScale=Vector3.one*AeroSkyGeometry.CanvasScale;
         var canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.WorldSpace;canvas.worldCamera=camera;
         var view=go.AddComponent<AeroSkyMap>();view.eye=camera;view.canvas=canvas;view.Route=route;
+        view.fade=go.AddComponent<CanvasGroup>();
         view.Create();route.Changed+=view.Refresh;view.Refresh();view.Recall();go.SetActive(false);return view;
     }
     void OnDestroy() { if(Route!=null)Route.Changed-=Refresh; }
@@ -64,6 +68,8 @@ public class AeroSkyMap : MonoBehaviour
     {
         if(paused||!Visible||eye==null)return;
         dt=Mathf.Clamp(dt,0,0.05f);
+        float opacity=FadeOnLookUp?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.04f,.38f,eye.transform.forward.y)):1;
+        fade.alpha=Mathf.MoveTowards(fade.alpha,opacity,dt*3);
         float target=ViewHeading();RefreshHeading(target);float error=Mathf.Abs(Mathf.DeltaAngle(heading,target));
         outsideTime=error>70f?outsideTime+dt:0;
         if(outsideTime>=0.7f)recentering=true;

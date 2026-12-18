@@ -146,8 +146,23 @@ public static class AeroV0251Checks
         Require(aimControl.Find("NearGlow") && aimControl.Find("NearGlow").localPosition.z<0,"Near feedback");
         zoom.TickForChecks(.02f);
         zoom.ZoomCamera.Render();
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3b-detail.png");
+        AeroJourneyCapture.Save("Logs/Preview/0.26-3b-detail.png");
         Require(!eye.Find("MonoLens").gameObject.activeSelf,"Lens remained enabled");
+        eye.rotation=Quaternion.identity;
+        route.SetDestination(route.StopAt(4).Position);
+        lab.UpdateGuide();
+        Require(lab.Guide.gameObject.activeSelf,"Missing edge guide");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3b-bearing.png");
+        eye.rotation=Quaternion.LookRotation(GameObject.Find("Trail Junction").transform.position-eye.position);
+        lab.UpdateGuide();
+        Require(!lab.Guide.gameObject.activeSelf,"Guide obscures target");
+        hud.Sky.Show();
+        hud.Sky.FadeOnLookUp=true;
+        for(int i=0;i<10;i++)hud.Sky.Tick(.05f);
+        Require(hud.Sky.Alpha<.01f,"Sky at horizon");
+        eye.rotation=Quaternion.Euler(-30,0,0);
+        for(int i=0;i<10;i++)hud.Sky.Tick(.05f);
+        Require(hud.Sky.Alpha>.99f,"Sky looking up");
         Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
     }
 
