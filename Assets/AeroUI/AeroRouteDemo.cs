@@ -36,6 +36,46 @@ public sealed class AeroRouteDemo
         new Stop("FINISH", "CP5 顶峰", 174, 25, 2080, 5.6f, 0, 0)
     };
 
+    public const string Disclosure = "示意地形 · 模拟海拔";
+    public Vector2? Destination { get; private set; }
+    public bool LegacySigns { get; private set; }
+    public float DistanceKm(Vector2 point) => Vector2.Distance(Current.Position, point) * .008f;
+
+    // Inverse squared distance, exact at the five invented survey points.
+    public int Elevation(Vector2 point)
+    {
+        float sum = 0, weights = 0;
+        foreach (var stop in stops)
+        {
+            float square = (point - stop.Position).sqrMagnitude;
+            if (square < .001f) return stop.ElevationMeters;
+            sum += stop.ElevationMeters / square;
+            weights += 1 / square;
+        }
+        return Mathf.RoundToInt(sum / weights);
+    }
+
+    public string PlaceName(Vector2 point)
+    {
+        foreach (var stop in stops)
+            if (point == stop.Position) return stop.DisplayName;
+        return "标定点";
+    }
+
+    public void SetDestination(Vector2? point)
+    {
+        LegacySigns = false;
+        Destination = point;
+        Changed?.Invoke();
+    }
+
+    public void ToggleLegacy()
+    {
+        Destination = null;
+        LegacySigns = !LegacySigns;
+        Changed?.Invoke();
+    }
+
     public int Count => stops.Length;
     public int CurrentIndex { get; private set; }
     public int NextIndex => CurrentIndex + 1 < Count ? CurrentIndex + 1 : -1;

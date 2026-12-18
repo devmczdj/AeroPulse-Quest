@@ -46,6 +46,7 @@ public static class AeroV025FeatureChecks
             TestSky(hud, eye);
             var initialCamera = hud.Layout.WidgetRoot("zoom").GetComponent<AeroTelephotoCamera>().ZoomCamera;
             Require(!initialCamera.enabled && initialCamera.targetTexture == null, "Hidden zoom allocated or rendered a frame");
+            if (!hud.Sky.Route.LegacySigns) hud.Sky.Route.ToggleLegacy();
             ShowDemos(hud);
             TestZoom(hud, eye);
             TestCards(hud, eye, Path.Combine(temp, "test-layout.json"));

@@ -78,6 +78,8 @@ public class PinchHudExperiment : MonoBehaviour
         entry.gameObject.SetActive(false);
         HandEntry = gameObject.AddComponent<HandBackHudEntry>();
         HandEntry.Initialize(view, this);
+        foreach (var sign in FindObjectsByType<AeroTrailSign>(FindObjectsInactive.Exclude))
+            sign.Bind(hudView.Route, view);
         Sky = AeroSkyMap.Build(view,hudView.Route);
         Sky.Show();
         Compact = AeroCompactHud.Build(view,hudView.Route,OpenOrRecall);

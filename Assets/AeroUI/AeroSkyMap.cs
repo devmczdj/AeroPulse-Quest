@@ -12,7 +12,7 @@ public class AeroSkyMap : MonoBehaviour
     public bool Visible => gameObject.activeSelf;
     // Kept for older Editor-source compatibility. The environment layer creates no controls.
     public UnityEngine.UI.Button DetailButton, AdvanceButton, RecallButton, HideButton;
-    public RectTransform CurrentMarker, NextMarker;
+    public RectTransform DestinationMarker, CurrentMarker, NextMarker;
     public TextMeshProUGUI LocationLabel;
     public TextMeshProUGUI HeadingLabel { get; private set; }
     static readonly string[] Directions = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -125,6 +125,8 @@ public class AeroSkyMap : MonoBehaviour
         CurrentMarker=(RectTransform)AeroHudView.AddPanelImage(transform,"SkyCurrent",AeroUiSprites.Dot,Vector2.zero,new Vector2(24,24),AeroUiTokens.Mint).transform;
         AeroHudView.AddPanelImage(CurrentMarker,"CurrentCore",AeroUiSprites.Dot,Vector2.zero,new Vector2(11,11),new Color(0.03f,0.14f,0.13f,1));
         NextMarker=(RectTransform)AeroHudView.AddPanelImage(transform,"SkyNext",AeroUiSprites.White,Vector2.zero,new Vector2(13,13),new Color(0.84f,0.79f,0.60f,0.95f)).transform;
+        DestinationMarker=AeroHudView.AddPanelImage(transform,"SkyDestination",AeroUiSprites.Dot,Vector2.zero,
+            new Vector2(18,18),AeroUiTokens.Amber).rectTransform;
         LocationLabel=Label("SkyDisclosure","SCHEMATIC / SIMULATED",new Vector2(-375,232),new Vector2(300,32),16,new Color(0.75f,0.85f,0.81f,0.7f));
         HeadingLabel=Label("SkyHeading","",new Vector2(0,270),new Vector2(520,36),23,AeroUiTokens.Ink);
         HeadingLabel.font=AeroUiFonts.Interface;
@@ -140,6 +142,8 @@ public class AeroSkyMap : MonoBehaviour
     void Refresh()
     {
         RefreshHeading(ViewHeading());
+        DestinationMarker.gameObject.SetActive(Route.Destination.HasValue);
+        if(Route.Destination.HasValue)Place(DestinationMarker,MapPoint(Route.Destination.Value));
         Place(CurrentMarker,MapPoint(Route.Current.Position));
         NextMarker.gameObject.SetActive(Route.NextIndex>=0);
         if(Route.NextIndex>=0)

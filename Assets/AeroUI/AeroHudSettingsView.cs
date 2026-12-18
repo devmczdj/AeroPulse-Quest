@@ -17,7 +17,7 @@ public class AeroHudSettingsView : MonoBehaviour
     public UnityEngine.UI.Button WidgetLibraryButton, HelpButton, ConfirmResetButton, CancelResetButton;
     public TextMeshProUGUI CurrentModeLabel { get; private set; }
     // Aliases keep older Editor helpers compilable; the height/distance controls are sliders.
-    public UnityEngine.UI.Button CompactButton, EntryButton, EditCardButton, EditSkyButton,
+    public UnityEngine.UI.Button LegacyButton, CompactButton, EntryButton, EditCardButton, EditSkyButton,
         ModeButton, DistanceButton, HeightButton, RecenterButton, ResetButton;
 
     PinchHudExperiment owner;
@@ -75,9 +75,11 @@ public class AeroHudSettingsView : MonoBehaviour
         }
         foreach(var old in view.CompactOptions)old.gameObject.SetActive(false);
         display.Find("CompactHeading").GetComponent<TextMeshProUGUI>().text="天空位置";
-        view.EditSkyButton=view.Button(display,"RecallSky","召回天空",new Vector2(-8,40),new Vector2(280,42));
-        AeroUiIcons.Label(view.EditSkyButton,"globe","召回天空");
+        view.EditSkyButton=view.Button(display,"RecallSky","召回天空",new Vector2(-94,40),new Vector2(140,42));
+        AeroUiIcons.Label(view.EditSkyButton,"globe","召回天空",22);
         view.EditSkyButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.RecenterSky();});
+        view.LegacyButton=view.Button(display,"LegacySigns","多路标",new Vector2(62,40),new Vector2(140,42));
+        view.LegacyButton.onClick.AddListener(()=>{view.owner.Sky.Route.ToggleLegacy();view.Refresh();});
         view.Heading(display,"GlassModeHeading","玻璃",-30);
         view.GlassModeOptions=view.Options(display,"GlassMode",new[]{"自动","手动"},-30);
         view.GlassModeOptions[0].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto);view.Refresh();});
@@ -220,6 +222,8 @@ public class AeroHudSettingsView : MonoBehaviour
         Select(TabButtons,(int)CurrentTab);
         if(owner!=null)
         {
+            foreach(var control in controls)
+                if(control.Button==LegacyButton)control.Selected=owner.Sky.Route.LegacySigns;
             Select(SkyOptions,owner.Sky.Visible?1:0);
             Select(CompactOptions,(int)owner.Compact.Side);
             Select(EntryOptions,!owner.HandEntry.EnabledForEntry?2:owner.HandEntry.TempleShortcuts?3:owner.HandEntry.ShortcutsEnabled?1:0);

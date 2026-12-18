@@ -47,6 +47,11 @@ public static class AeroSettingsChecks
         InsideCard(s.EditSkyButton.transform,"recall sky");
         foreach(var option in s.GlassModeOptions)InsideCard(option.transform,"glass mode");
         InsideCard(s.GlassTransparencySlider.transform,"glass slider");
+        InsideCard(s.LegacyButton.transform,"legacy");
+        Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
+        v.GetComponent<CanvasGroup>().alpha=1f;
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-1a-display.png");
+        Click(s.LegacyButton);Require(!v.Route.LegacySigns,"Legacy signs not hidden");
         Click(s.GlassModeOptions[1]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Manual,"Manual glass mode did not respond");
         h.SetGlassTransparency(.34f);Require(Mathf.Approximately(h.GlassOpacity.EffectiveTransparency,.34f),"Manual glass slider value not applied");
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");

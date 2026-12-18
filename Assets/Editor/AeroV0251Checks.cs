@@ -32,6 +32,22 @@ public static class AeroV0251Checks
         camera.fieldOfView = 60;
         hud.Sky.Hide();
 
+        var route = hud.Sky.Route;
+        var signs = UnityEngine.Object.FindObjectsByType<AeroTrailSign>(FindObjectsInactive.Exclude);
+        int Visible() => System.Array.FindAll(signs, s => s.GetComponentInChildren<Canvas>().enabled).Length;
+        Require(Visible() == 0, "Landmarks on cold start");
+        for (int i = 0; i < route.Count; ++i)
+            Require(route.Elevation(route.StopAt(i).Position) == route.StopAt(i).ElevationMeters, "Stop elevation");
+        var point = route.Current.Position + Vector2.up * 100;
+        Require(Mathf.Approximately(route.DistanceKm(point), .8f) && route.Elevation(point) > 1420 &&
+            route.Elevation(point) < 2080, "Simulated terrain");
+        route.SetDestination(point);
+        Require(Visible() == 1 && hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination count");
+        Save("destination");
+        route.SetDestination(null);
+        Require(Visible() == 0 && !hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination not cleared");
+        route.ToggleLegacy();
+        Require(Visible() == 3, "Legacy sign count");
         Save("landmarks");
         hud.OpenFromHand();
         var main = (RectTransform)hud.Follow.transform;
@@ -219,5 +235,5 @@ public static class AeroV0251Checks
         return ratio;
     }
 
-    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Docs", "11_Releases", "0.25.2-" + name + ".png"));
+    static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Docs", "11_Releases", "0.26-1a-" + name + ".png"));
 }
