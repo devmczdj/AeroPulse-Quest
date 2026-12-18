@@ -2,7 +2,7 @@
 
 AeroPulse Ultra 课程概念的 Meta Quest 2 交互原型：左手手背轻触呼出平视运动 HUD、查看独立天空示意路线与多组件布局，并在模拟户外场景中验证 XR 手势交互。
 
-**当前源码 `v0.26.0`（Android `versionCode 57`）**加入翻掌地图、单目的地、框选与连续变焦。[操作与构建](Docs/01_运行与验证.md) · [设计约定](DESIGN.md) · [协作规则](AGENTS.md)
+**当前源码 `v0.26.1`（Android `versionCode 58`）**修复连续变焦频闪与画幅跳变，框选窗口可直接移动、调距、拉伸和关闭。[操作与构建](Docs/01_运行与验证.md) · [设计约定](DESIGN.md) · [协作规则](AGENTS.md)
 
 ![v0.26.0 翻掌地图，Unity Editor 运行画面](Docs/11_Releases/0.26-1b-palm.png)
 

@@ -90,7 +90,7 @@ public sealed class AeroNearManipulation : MonoBehaviour
         bool rightValid, Vector3 rightIndex, Vector3 rightThumb, float dt)
     {
         ConsumedThisSample = false;
-        if (owner == null || owner.Layout == null || paused || !owner.Layout.Editing ||
+        if (owner == null || owner.Layout == null || paused || (!owner.Layout.Editing && !owner.Layout.HasDailyDraggable) ||
             (owner.Profiles != null && owner.Profiles.ModalOpen))
         { ResetGates(); return; }
         leftValid &= Finite(leftIndex) && Finite(leftThumb);
@@ -195,6 +195,15 @@ public sealed class AeroNearManipulation : MonoBehaviour
     }
     static bool Usable(Target target) => target != null && target.Handle != null && target.Handle.isActiveAndEnabled &&
         target.Collider != null && target.Collider.enabled && (target.Canvas == null || target.Canvas.enabled);
+    public void PaintRays(AeroDragHandle a, AeroDragHandle b)
+    {
+        if(!owner.Layout.HasDailyDraggable)return;
+        foreach(var t in targets)
+            if(t.Image && t!=capturedTarget && owner.Layout.CanDragHandle(t.Handle))
+                t.Image.color=t.Handle==a || t.Handle==b || t.Handle==HoverLeft || t.Handle==HoverRight
+                    ? AeroUiTokens.ButtonHover : t.RestColor;
+    }
+
     void Paint(Target lt, Target rt)
     {
         foreach (var target in targets)
