@@ -126,12 +126,21 @@ public static class AeroV0251Checks
         if(Visible()==0)route.ToggleLegacy();
         var lab=tools.Lab;
         lab.Toggle();
+        foreach(var label in lab.Panel.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+            .Append(lab.Tool.GetComponentInChildren<TMPro.TextMeshProUGUI>(true)))
+        {
+            label.ForceMeshUpdate();
+            Require(!label.isTextOverflowing,"Spatial lab text overflows: "+label.name);
+        }
         float original=camera.fieldOfView;
+        lab.SetEyepiece(false);
         foreach(int side in new[]{0,1})
         {
             lab.Field.SetValueWithoutNotify(side==0?30:180);
             lab.Choose(side);
             Require(eye.Find("MonoLens").localPosition.z>=25f,"Mono lens blocks near hands or UI");
+            if(side==0) Require(lab.TeleCamera!=null && lab.TeleCamera.enabled,"Live telephoto inactive at 30 deg");
+            else Require(lab.TeleCamera==null || !lab.TeleCamera.enabled,"Live telephoto remained active at 180 deg");
             lab.Preview(side);
             AeroJourneyCapture.Save($"Logs/Preview/0.26-3a-eye{side}.png");
             AeroJourneyCapture.Save($"Docs/11_Releases/0.26-3a-eye{side}.png");
@@ -139,11 +148,27 @@ public static class AeroV0251Checks
             AeroJourneyCapture.Save($"Logs/Preview/opposite{side}.png");
             Require(lab.Selected==side && camera.fieldOfView==original,"Main projection changed");
         }
+        zoomRoot.gameObject.SetActive(false);
+        lab.SetEyepiece(true);
+        lab.Field.SetValueWithoutNotify(40);
+        lab.Choose(0);
+        Require(lab.EyepieceMode && lab.TeleCamera!=null && lab.TeleCamera.enabled,"Monocular eyepiece inactive");
+        lab.Preview(0);
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3a-monocular-eyepiece.png");
+        lab.Choose(2);
+        Require(lab.Selected==2 && lab.TeleCamera.enabled,"Binocular eyepiece inactive");
+        lab.Preview(0);
+        lab.Preview(1);
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3a-binocular-eyepiece.png");
+        zoomRoot.gameObject.SetActive(true);
+        hud.Layout.OpenSelection(eye.forward,new Vector2(380,200),3);
+        zoom.TickForChecks(.02f);
         Require(lab.Field.BeginInteraction("test"),"Field slider capture");
         lab.Field.SetFromWorldPoint(lab.Field.transform.position);
         lab.Field.EndInteraction("test");
-        Require(lab.Selected==1,"Field interaction cleared mono selection");
+        Require(lab.Selected==2,"Field interaction cleared binocular selection");
         lab.Hide();
+        Require(!eye.Find("MonoLens").gameObject.activeSelf && (lab.TeleCamera==null || !lab.TeleCamera.enabled),"Lab hide kept lens active");
         foreach(var id in new[]{"heart","distance","temple"})hud.Widgets.SetItemVisible(id,false);
         zoomRoot.position=eye.position+eye.forward*1.5f;
         hud.Layout.UpdateWidgetOcclusion();
@@ -180,7 +205,7 @@ public static class AeroV0251Checks
         lab.Choose(0);
         lab.SetMoving(true);
         zoom.TickForChecks(.02f);
-        Require(!zoom.ZoomCamera.enabled && lab.Selected<0 && !zoom.ZoomSlider.Button.interactable,"Motion safety");
+        Require(!zoom.ZoomCamera.enabled && lab.Selected<0 && (lab.TeleCamera==null || !lab.TeleCamera.enabled) && !zoom.ZoomSlider.Button.interactable,"Motion safety");
         Require(hud.Feedback.GetComponentInChildren<AudioSource>().spatialBlend==1,"Spatial sound");
         lab.Choose(1);
         Require(lab.Selected<0,"Motion rearmed lens");

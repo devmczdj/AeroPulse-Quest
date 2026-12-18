@@ -8,13 +8,16 @@ public sealed class AeroSpatialLab : MonoBehaviour
     const float TimeoutSeconds = 30f;
     Camera eye;
     Material lens;
-    RenderTexture panorama;
+    RenderTexture panorama, teleTarget;
     RectTransform screen;
     public RectTransform Panel { get; private set; }
     public Button Tool { get; private set; }
     public int Selected { get; private set; } = -1;
+    public bool EyepieceMode { get; private set; } = true;
+    public Camera TeleCamera { get; private set; }
     public AeroValueSlider Field;
-    readonly Button[] eyeButtons = new Button[3];
+    readonly Button[] eyeButtons = new Button[4];
+    readonly Button[] formButtons = new Button[2];
     float remaining;
     PinchHudExperiment hud;
     public RectTransform Guide { get; private set; }
@@ -94,30 +97,32 @@ public sealed class AeroSpatialLab : MonoBehaviour
         arrow=AeroHudView.AddPanelImage(Guide,"Arrow",AeroUiIcons.Get("arrow-right"),new Vector2(-98,0),Vector2.one*26,AeroUiTokens.Mint).rectTransform;
         bearing=AeroDemoCards.Label(Guide,"Bearing","",16,0,194,38,21,AeroUiTokens.Ink,true);
         Guide.gameObject.SetActive(false);
-        Tool = AeroDemoCards.Action(hand,"MonoTool","单眼视场",new Vector2(0,-54),new Vector2(134,44),Toggle);
-        Panel = CanvasAt("LabControls",new Vector2(640,260),.0008f);
+        Tool = AeroDemoCards.Action(hand,"MonoTool","视场变焦",new Vector2(0,-54),new Vector2(134,44),Toggle);
+        Panel = CanvasAt("LabControls",new Vector2(640,316),.0008f);
         Panel.localPosition=new Vector3(0,-.25f,.85f);
         var back=AeroHudView.AddPanelImage(Panel,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero,Panel.sizeDelta,AeroUiTokens.ToolPanelFill);
         back.type=Image.Type.Sliced;
         back.pixelsPerUnitMultiplier=3;
         back.gameObject.AddComponent<AeroGlassSurface>().Initialize(back.color);
-        AeroDemoCards.Label(Panel,"Warning","单眼视场实验 · 易引发双眼竞争，仅限静止短时体验",0,98,620,40,22,AeroUiTokens.Ink,true);
-        for(int i=0;i<3;i++)
+        AeroDemoCards.Label(Panel,"Warning","人眼视场实验 · 支持单筒/双筒目镜，仅限静止短时体验",0,124,620,40,21,AeroUiTokens.Ink,true);
+        for(int i=0;i<4;i++)
         {
             int side=i-1;
-            eyeButtons[i]=AeroDemoCards.Action(Panel,"Eye"+i,new[]{"关闭","左眼","右眼"}[i],new Vector2((i-1)*156,42),
-                new Vector2(140,44),()=>Choose(side));
+            eyeButtons[i]=AeroDemoCards.Action(Panel,"Eye"+i,new[]{"关闭","左眼","右眼","双眼"}[i],
+                new Vector2(-216+i*144,66),new Vector2(128,44),()=>Choose(side));
         }
-        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-34),new Vector2(440,40),30,180,90,1,
+        formButtons[0]=AeroDemoCards.Action(Panel,"Form0","全视野",new Vector2(-96,10),new Vector2(172,42),()=>SetEyepiece(false));
+        formButtons[1]=AeroDemoCards.Action(Panel,"Form1","目镜",new Vector2(96,10),new Vector2(172,42),()=>SetEyepiece(true));
+        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-58),new Vector2(440,40),30,180,60,1,
             x=>x.ToString("0")+"°",v=>{if(Selected>=0)remaining=TimeoutSeconds;Refresh();});
-        movement=AeroDemoCards.Action(Panel,"Motion","静止",new Vector2(0,-94),new Vector2(144,40),()=>SetMoving(!Moving));
-        var fade=AeroDemoCards.Action(Panel,"SkyFade","抬头渐显",new Vector2(-164,-94),new Vector2(144,40),
+        movement=AeroDemoCards.Action(Panel,"Motion","静止",new Vector2(0,-124),new Vector2(144,40),()=>SetMoving(!Moving));
+        var fade=AeroDemoCards.Action(Panel,"SkyFade","抬头渐显",new Vector2(-164,-124),new Vector2(144,40),
             ()=>hud.Sky.FadeOnLookUp=!hud.Sky.FadeOnLookUp);
         fade.onClick.AddListener(()=>fade.GetComponent<Image>().color=hud.Sky.FadeOnLookUp?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill);
-        AeroDemoCards.Action(Panel,"Exit","退出",new Vector2(164,-94),new Vector2(110,40),Hide);
+        AeroDemoCards.Action(Panel,"Exit","退出",new Vector2(164,-124),new Vector2(110,40),Hide);
         hud.Sky.Route.Changed+=OnRouteChanged;
-        RefreshEyeButtons();
+        RefreshButtons();
         Panel.gameObject.SetActive(false);
     }
 
@@ -141,18 +146,30 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void Hide()
     {
         Choose(-1);
-        ReleasePanorama();
+        ReleaseResources();
         Panel.gameObject.SetActive(false);
+    }
+
+    public void SetEyepiece(bool value)
+    {
+        EyepieceMode=value;
+        if(Selected>=0)
+        {
+            remaining=TimeoutSeconds;
+            Refresh();
+        }
+        RefreshButtons();
     }
 
     public void Choose(int side)
     {
         if(Moving && side>=0){hud.Feedback.Notify("先切回静止");return;}
-        Selected=side;
-        if(side<0)
+        Selected=Mathf.Clamp(side,-1,2);
+        if(Selected<0)
         {
             if(screen)screen.gameObject.SetActive(false);
-            RefreshEyeButtons();
+            if(TeleCamera)TeleCamera.enabled=false;
+            RefreshButtons();
             return;
         }
         if(!screen)
@@ -165,24 +182,46 @@ public sealed class AeroSpatialLab : MonoBehaviour
             image.material=lens;
             image.raycastTarget=false;
         }
-        if(!CapturePanorama())
-        {
-            Selected=-1;
-            screen.gameObject.SetActive(false);
-            ReleasePanorama();
-            RefreshEyeButtons();
-            return;
-        }
         remaining=TimeoutSeconds;
         screen.gameObject.SetActive(true);
-        lens.SetFloat("_TargetEye",side);
-        RefreshEyeButtons();
+        RefreshButtons();
         Refresh();
     }
 
     void OnRouteChanged()
     {
-        if(Selected>=0 && screen && screen.gameObject.activeSelf) CapturePanorama();
+        if(Selected>=0 && Field!=null && Field.Value>90.5f && screen && screen.gameObject.activeSelf)
+            CapturePanorama();
+    }
+
+    void EnsureTeleCamera()
+    {
+        if(TeleCamera==null)
+        {
+            var go=new GameObject("AeroLabTelephoto");
+            go.transform.SetParent(eye.transform,false);
+            TeleCamera=go.AddComponent<Camera>();
+            TeleCamera.enabled=false;
+            TeleCamera.stereoTargetEye=StereoTargetEyeMask.None;
+            TeleCamera.clearFlags=CameraClearFlags.Skybox;
+            TeleCamera.cullingMask=LayerMask.GetMask(AeroTelephotoCamera.LandmarkLayer);
+            TeleCamera.nearClipPlane=.25f;
+            TeleCamera.farClipPlane=200f;
+            TeleCamera.aspect=1f;
+            TeleCamera.depth=eye.depth-2;
+            TeleCamera.allowHDR=false;
+            TeleCamera.allowMSAA=false;
+            TeleCamera.useOcclusionCulling=false;
+            var data=TeleCamera.GetUniversalAdditionalCameraData();
+            data.allowXRRendering=false;
+            data.renderShadows=false;
+            data.renderPostProcessing=false;
+        }
+        if(teleTarget==null)
+            teleTarget=new RenderTexture(1280,1280,16,RenderTextureFormat.ARGB32)
+                { name="AeroLabTeleFrame", filterMode=FilterMode.Bilinear, antiAliasing=1, useMipMap=false };
+        if(!teleTarget.IsCreated()) teleTarget.Create();
+        TeleCamera.targetTexture=teleTarget;
     }
 
     bool CapturePanorama()
@@ -213,9 +252,24 @@ public sealed class AeroSpatialLab : MonoBehaviour
         return true;
     }
 
-    void ReleasePanorama()
+    void ReleaseResources()
     {
-        if(lens!=null)lens.SetTexture("_Sky",null);
+        if(TeleCamera!=null)
+        {
+            TeleCamera.enabled=false;
+            TeleCamera.targetTexture=null;
+        }
+        if(lens!=null)
+        {
+            lens.SetTexture("_Sky",null);
+            lens.SetTexture("_LiveTex",null);
+        }
+        if(teleTarget!=null)
+        {
+            teleTarget.Release();
+            Destroy(teleTarget);
+            teleTarget=null;
+        }
         if(panorama!=null)
         {
             panorama.Release();
@@ -224,20 +278,49 @@ public sealed class AeroSpatialLab : MonoBehaviour
         }
     }
 
-    void RefreshEyeButtons()
+    void RefreshButtons()
     {
         for(int i=0;i<eyeButtons.Length;i++)
-        {
-            if(eyeButtons[i]==null)continue;
-            bool active=i-1==Selected;
-            eyeButtons[i].GetComponent<Image>().color=active?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
-            eyeButtons[i].GetComponentInChildren<TextMeshProUGUI>().color=active?AeroUiTokens.Mint:AeroUiTokens.Ink;
-        }
+            PaintOption(eyeButtons[i],i-1==Selected);
+        PaintOption(formButtons[0],!EyepieceMode);
+        PaintOption(formButtons[1],EyepieceMode);
+    }
+
+    static void PaintOption(Button button,bool active)
+    {
+        if(button==null)return;
+        button.GetComponent<Image>().color=active?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
+        button.GetComponentInChildren<TextMeshProUGUI>().color=active?AeroUiTokens.Mint:AeroUiTokens.Ink;
     }
 
     void Refresh()
     {
-        if(Selected<0)return;
+        if(Selected<0 || lens==null || eye==null)return;
+        bool useLive=Field.Value<=90.5f;
+        if(useLive)
+        {
+            EnsureTeleCamera();
+            float invAspect=1f/Mathf.Max(.25f,eye.aspect);
+            float teleSpan=EyepieceMode?Mathf.Min(1f,invAspect)*.72f:Mathf.Max(1f,invAspect)*1.08f;
+            float halfRad=Field.Value*.5f*Mathf.Deg2Rad;
+            TeleCamera.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(teleSpan*Mathf.Tan(halfRad))*Mathf.Rad2Deg,5f,155f);
+            TeleCamera.enabled=true;
+            lens.SetFloat("_UseLive",1f);
+            lens.SetFloat("_TeleSpan",teleSpan);
+            lens.SetTexture("_LiveTex",teleTarget);
+        }
+        else
+        {
+            if(TeleCamera!=null)TeleCamera.enabled=false;
+            if(panorama==null && !CapturePanorama())
+            {
+                Choose(-1);
+                return;
+            }
+            lens.SetFloat("_UseLive",0f);
+        }
+        lens.SetFloat("_TargetEye",Selected);
+        lens.SetFloat("_Eyepiece",EyepieceMode?1f:0f);
         lens.SetFloat("_Degrees",Field.Value);
         lens.SetMatrix("_Head",Matrix4x4.Rotate(eye.transform.rotation));
     }
@@ -263,10 +346,15 @@ public sealed class AeroSpatialLab : MonoBehaviour
     void OnDestroy()
     {
         if(hud!=null && hud.Sky!=null && hud.Sky.Route!=null)hud.Sky.Route.Changed-=OnRouteChanged;
-        ReleasePanorama();
+        if(TeleCamera!=null)Destroy(TeleCamera.gameObject);
+        ReleaseResources();
         if(lens)Destroy(lens);
     }
 #if UNITY_EDITOR
-    public void Preview(int side) => lens.SetFloat("_PreviewEye",side);
+    public void Preview(int side)
+    {
+        if(TeleCamera!=null && TeleCamera.enabled)TeleCamera.Render();
+        lens.SetFloat("_PreviewEye",side);
+    }
 #endif
 }
