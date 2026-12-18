@@ -54,6 +54,8 @@ public class AeroWindowLayout : MonoBehaviour
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
         public CanvasGroup MetricOpacity;
         public AeroTelephotoCamera Telephoto;
+        public Transform[] Detail;
+        public bool Reduced;
         public Snapshot Undo;public bool HasUndo;
     }
     Vector3 resizeStart;
@@ -89,6 +91,14 @@ public class AeroWindowLayout : MonoBehaviour
         {
             var follow=item.Root.gameObject.AddComponent<HudSoftFollow>();follow.Initialize(eye.transform);follow.ConfigureScale(.00075f/.85f,.85f);
             var panel=MakePanel(item.Root,follow,AeroWindowAnchor.Follow,false);panel.Key=item.Id;panel.Title=item.Title;panel.Interactive=item.Interactive;panel.Telephoto=item.Root.GetComponent<AeroTelephotoCamera>();
+            var secondary=new List<Transform>();
+            foreach(Transform child in item.Root)
+                if(child.name.StartsWith("TempleHint") || child.name=="FusionSignalCaption" ||
+                   child.name=="FusionSignal" || child.name=="FusionCruise" || child.name=="FusionClimb" ||
+                   child.name=="ElevationAdvance" || child.name=="ElevationNext" ||
+                   child.name=="ZoomTwo" || child.name=="ZoomFour" || child.name=="ZoomSlider")
+                    secondary.Add(child);
+            panel.Detail=secondary.ToArray();
             panel.MetricOpacity = item.Root.gameObject.AddComponent<CanvasGroup>();
             var size=((RectTransform)item.Root).sizeDelta;
             panel.Close=AeroHudView.ActionButton(item.Root,"CloseWidget_"+item.Id,"关闭",new Vector2(size.x*.5f-24f,size.y*.5f-24f),new Vector2(40,40),new Vector3(48,48,8));AeroUiIcons.Apply(panel.Close,"close",28);
@@ -727,6 +737,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         foreach (var panel in panels)
         {
             if (panel.MetricOpacity == null) continue;
+            float distance=Vector3.Distance(eye.transform.position,panel.Root.position);
+            bool reduce=!Editing && distance>(panel.Reduced ? .7f : 1.3f);
+            if(reduce!=panel.Reduced)
+            {
+                panel.Reduced=reduce;
+                foreach(var control in panel.Detail)control.gameObject.SetActive(!reduce);
+            }
             bool overlaps = show && panel.Canvas.isActiveAndEnabled &&
                 TryViewportBounds((RectTransform)panel.Root, out var widgetBounds) &&
                 catalogBounds.Overlaps(widgetBounds);

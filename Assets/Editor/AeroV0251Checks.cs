@@ -127,12 +127,26 @@ public static class AeroV0251Checks
             lab.Field.SetValueWithoutNotify(side==0?30:180);
             lab.Choose(side);
             lab.Preview(side);
-            AeroJourneyCapture.Save($"Docs/11_Releases/0.26-3a-eye{side}.png");
+            AeroJourneyCapture.Save($"Logs/Preview/0.26-3a-eye{side}.png");
             lab.Preview(1-side);
             AeroJourneyCapture.Save($"Logs/Preview/opposite{side}.png");
             Require(lab.Selected==side && camera.fieldOfView==original,"Main projection changed");
         }
         lab.Hide();
+        foreach(var id in new[]{"heart","distance","temple"})hud.Widgets.SetItemVisible(id,false);
+        zoomRoot.position=eye.position+eye.forward*1.5f;
+        hud.Layout.UpdateWidgetOcclusion();
+        Require(!zoom.ZoomSlider.gameObject.activeSelf,"Far detail");
+        zoomRoot.position=eye.position+eye.forward*.62f;
+        hud.Layout.UpdateWidgetOcclusion();
+        Require(zoom.ZoomSlider.gameObject.activeSelf,"Near detail");
+        Physics.SyncTransforms();
+        var aimControl=zoomRoot.Find("AimLock");
+        hud.DirectTouch.Sample(false,default,true,aimControl.position-aimControl.forward*.018f,.04f);
+        Require(aimControl.Find("NearGlow") && aimControl.Find("NearGlow").localPosition.z<0,"Near feedback");
+        zoom.TickForChecks(.02f);
+        zoom.ZoomCamera.Render();
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3b-detail.png");
         Require(!eye.Find("MonoLens").gameObject.activeSelf,"Lens remained enabled");
         Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
     }

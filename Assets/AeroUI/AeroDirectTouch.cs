@@ -35,6 +35,8 @@ public sealed class AeroDirectTouch : MonoBehaviour
         public Canvas Canvas;
         public Collider Collider;
         public AeroValueSlider Slider;
+        public Image Glow;
+        public float Proximity, Press;
         public bool HasPreviousPose;
         public Vector3 PreviousOrigin, PreviousNormal;
         public Matrix4x4 PreviousInverse;
@@ -104,6 +106,29 @@ public sealed class AeroDirectTouch : MonoBehaviour
         // Both fingers must compare against the same previous target frame. Cache once,
         // before callbacks can hide/move controls; ResetGates invalidates this on a UI change.
         CacheTargetPoses();
+        foreach(var t in targets)
+        {
+            if(!t.Rect || (!t.Glow && t.Proximity<=0) || t.Slider || t.Rect.GetComponent<Canvas>() || t.Rect.name=="RouteBoard")continue;
+            if(!t.Glow && t.Proximity>0)
+            {
+                t.Glow=AeroHudView.AddPanelImage(t.Rect,"NearGlow",Resources.Load<Sprite>("JetStyle/RoundedRect"),
+                    Vector2.zero,t.Rect.rect.size,AeroUiTokens.Mint);
+                t.Glow.color=Color.clear;
+                t.Glow.type=Image.Type.Sliced;
+                t.Glow.pixelsPerUnitMultiplier=10;
+                t.Glow.raycastTarget=false;
+                t.Glow.transform.SetAsFirstSibling();
+            }
+            if(!t.Glow)continue;
+            t.Press=Mathf.Max(0,t.Press-dt);
+            float lift=.004f*t.Proximity*(1-t.Press/.12f);
+            var rect=t.Glow.rectTransform;
+            rect.localPosition=Vector3.Lerp(rect.localPosition,Vector3.back*(lift/Mathf.Max(.0001f,t.Rect.lossyScale.z)),dt*25);
+            var color=AeroUiTokens.Mint;
+            color.a=Mathf.Lerp(t.Glow.color.a,.22f*t.Proximity,dt*25);
+            t.Glow.color=color;
+            t.Proximity=0;
+        }
         if(pendingButton!=null&&owner!=null)
         {
             var button=pendingButton;pendingButton=null;PressedButtonThisSample=button;
@@ -140,6 +165,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
             }
         }
         var candidate=Find(finger,tip,ignore,out float currentDepth);
+        if(candidate!=null)candidate.Proximity=Mathf.Clamp01(1-currentDepth/NearDistance);
         near=candidate!=null;hover=candidate!=null?candidate.Button:null;
         if(finger.Locked)
         {
@@ -193,6 +219,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
                 }
                 else if(left.Slider==null&&right.Slider==null)
                 {
+                    candidate.Press=.12f;
                     pendingPoint=candidate.Rect.TransformPoint(crossingLocal);
                     pendingButton=candidate.Button;
                 }
