@@ -8,8 +8,8 @@ public static class AeroUiTokens
     public const float PanelRadius = 36f;
 
     public static readonly Color Ink = Hex("F5FAF9");
-    public static readonly Color Secondary = Hex("B2C4C3");
-    public static readonly Color Tertiary = Hex("A4B8B8");
+    public static readonly Color Secondary = Hex("D4E4E2");
+    public static readonly Color Tertiary = Hex("B8CCCC");
     public static readonly Color Mint = Hex("7BE8C4");
     public static readonly Color Amber = Hex("FFB45C");
 

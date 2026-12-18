@@ -30,7 +30,7 @@ public sealed class AeroDemoCards : MonoBehaviour
         var label = button.GetComponentInChildren<TextMeshProUGUI>();
         label.font = AeroUiFonts.Interface;
         label.characterSpacing = 0;
-        label.fontSize = 19;
+        label.fontSize = 20;
         button.onClick.AddListener(() => action());
         return button;
     }
@@ -43,7 +43,7 @@ public sealed class AeroDemoCards : MonoBehaviour
         var card = root.gameObject.AddComponent<AeroDemoCards>();
         card.route = route ?? new AeroRouteDemo();
         Label(root, "ElevationTitle", "5 站赛段海拔", -188, 79, 240, 34, 26, AeroUiTokens.Ink);
-        Label(root, "ElevationDisclosure", "示意路线", 76, 79, 90, 28, 17, AeroUiTokens.Secondary);
+        Label(root, "ElevationDisclosure", "示意路线", 76, 79, 104, 28, 19, AeroUiTokens.Secondary);
         var points = new Vector2[card.route.Count];
         card.stops = new Image[points.Length];
         card.stopLabels = new TextMeshProUGUI[points.Length];
@@ -96,10 +96,10 @@ public sealed class AeroDemoCards : MonoBehaviour
     {
         var card = root.gameObject.AddComponent<AeroDemoCards>();
         Label(root, "FusionTitle", "双动脉纠偏", -188, 79, 232, 34, 26, AeroUiTokens.Ink);
-        Label(root, "FusionDisclosure", "模拟数据", 76, 79, 92, 28, 17, AeroUiTokens.Secondary);
+        Label(root, "FusionDisclosure", "模拟数据", 76, 79, 104, 28, 19, AeroUiTokens.Secondary);
         card.pulse = Label(root, "FusionPulse", "", -188, 22, 170, 52, 35, AeroUiTokens.Ink);
-        card.signal = Label(root, "FusionSignal", "", -5, 45, 192, 26, 17, AeroUiTokens.Secondary);
-        card.signalCaption = Label(root, "FusionSignalCaption", "", -5, 4, 192, 25, 17, AeroUiTokens.Mint);
+        card.signal = Label(root, "FusionSignal", "", -5, 45, 192, 26, 19, AeroUiTokens.Secondary);
+        card.signalCaption = Label(root, "FusionSignalCaption", "", -5, 4, 192, 25, 19, AeroUiTokens.Mint);
         card.status = Label(root, "FusionStatus", "", -188, -28, 198, 28, 19, AeroUiTokens.Mint);
         card.intensity = new Image[5];
         for (int i = 0; i < card.intensity.Length; i++)
@@ -153,7 +153,7 @@ public sealed class AeroDemoCards : MonoBehaviour
             float y = i < 2 ? 23 : -54;
             Action(root, "TempleGesture" + i, GestureLabel(i), new Vector2(x, y), new Vector2(178, 40),
                 () => owner?.RunTempleGesture(gesture));
-            Label(root, "TempleHint" + i, hints[i], x, y - 31, 170, 22, 16, AeroUiTokens.Secondary, true);
+            Label(root, "TempleHint" + i, hints[i], x, y - 31, 170, 26, 18, AeroUiTokens.Secondary, true);
         }
     }
 

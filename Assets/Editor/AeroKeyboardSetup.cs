@@ -29,14 +29,20 @@ public static class AeroKeyboardSetup
         var importer=AssetImporter.GetAtPath(Source) as TrueTypeFontImporter;
         if(importer!=null&&!importer.includeFontData){importer.includeFontData=true;importer.SaveAndReimport();}
         var fallback=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Asset);
+        if(fallback!=null&&fallback.faceInfo.pointSize<64)
+        {
+            AssetDatabase.DeleteAsset(Asset);
+            fallback=null;
+        }
         if(fallback==null)
         {
-            fallback=TMP_FontAsset.CreateFontAsset(source,48,5,GlyphRenderMode.SDF16,1024,1024,AtlasPopulationMode.Dynamic,false);
+            fallback=TMP_FontAsset.CreateFontAsset(source,64,7,GlyphRenderMode.SDF16,1024,1024,AtlasPopulationMode.Dynamic,false);
             fallback.name="AeroPulseCJKFallback_SDF";fallback.isMultiAtlasTexturesEnabled=true;
             AssetDatabase.CreateAsset(fallback,Asset);
             fallback.material.name="AeroPulseCJKFallback Material";AssetDatabase.AddObjectToAsset(fallback.material,fallback);
-            foreach(var atlas in fallback.atlasTextures){atlas.name="AeroPulseCJKFallback Atlas";atlas.filterMode=FilterMode.Bilinear;AssetDatabase.AddObjectToAsset(atlas,fallback);}
+            foreach(var atlas in fallback.atlasTextures){atlas.name="AeroPulseCJKFallback Atlas";atlas.filterMode=FilterMode.Bilinear;atlas.anisoLevel=4;AssetDatabase.AddObjectToAsset(atlas,fallback);}
         }
+        AeroUiSetup.TuneFontMaterial(fallback,true);
         primary.fallbackFontAssetTable=new List<TMP_FontAsset>{fallback};
         EditorUtility.SetDirty(primary);EditorUtility.SetDirty(fallback);
         Debug.Log("[AeroPulse Keyboard] OpenXR system keyboard and dynamic CJK fallback configured");

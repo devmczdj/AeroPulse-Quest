@@ -19,6 +19,11 @@ public static class AeroUiSetup
         EnsureFontAsset("Inter-Regular", "Inter-Regular_SDF");
         EnsureFontAsset("Inter-Medium", "Inter-Medium_SDF");
         EnsureFontAsset("Inter-SemiBold", "Inter-SemiBold_SDF");
+        foreach (var cjkName in new[] { "AeroPulseSC_SDF", "AeroPulseCJKFallback_SDF" })
+        {
+            var cjkFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Root + "/Fonts/" + cjkName + ".asset");
+            if (cjkFont != null) TuneFontMaterial(cjkFont, true);
+        }
         foreach (var path in Directory.GetFiles(Root + "/Textures", "*.png"))
             ConfigureTexture(path.Replace("\\", "/"));
         AssetDatabase.SaveAssets();
@@ -31,9 +36,36 @@ public static class AeroUiSetup
         var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
         if (pipeline == null) throw new InvalidOperationException("Mobile render pipeline missing");
         pipeline.msaaSampleCount = 4;
-        pipeline.renderScale = 1f;
+        pipeline.renderScale = 1.4f;
+        pipeline.supportsHDR = false;
         EditorUtility.SetDirty(pipeline);
         QualitySettings.SetQualityLevel(0, true);
+    }
+
+    public static void TuneFontMaterial(TMP_FontAsset asset, bool cjk)
+    {
+        if (asset == null) throw new ArgumentNullException(nameof(asset));
+        if (asset.material == null) throw new InvalidOperationException("Missing font material for " + asset.name);
+        var ssd = Shader.Find("TextMeshPro/Distance Field SSD");
+        if (ssd == null) throw new InvalidOperationException("Missing shader TextMeshPro/Distance Field SSD");
+        asset.material.shader = ssd;
+        asset.material.SetFloat("_Sharpness", 0.25f);
+        asset.material.SetFloat("_FaceDilate", cjk ? -0.04f : -0.02f);
+        asset.material.SetFloat("_WeightBold", cjk ? 0.30f : 0.45f);
+        asset.material.SetFloat("_OutlineWidth", 0f);
+        asset.material.SetFloat("_OutlineSoftness", 0f);
+        if (asset.atlasTextures != null)
+        {
+            foreach (var atlas in asset.atlasTextures)
+            {
+                if (atlas == null) continue;
+                atlas.filterMode = FilterMode.Bilinear;
+                atlas.anisoLevel = 4;
+                EditorUtility.SetDirty(atlas);
+            }
+        }
+        EditorUtility.SetDirty(asset.material);
+        EditorUtility.SetDirty(asset);
     }
 
     static void ConfigureFont(string name)
@@ -50,7 +82,11 @@ public static class AeroUiSetup
     {
         string assetPath = Root + "/Fonts/" + assetName + ".asset";
         var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
-        if (existing != null) return;
+        if (existing != null)
+        {
+            TuneFontMaterial(existing, false);
+            return;
+        }
         var font = AssetDatabase.LoadAssetAtPath<Font>(Root + "/Fonts/" + ttfName + ".ttf");
         if (font == null) throw new InvalidOperationException("Font import failed: " + ttfName);
         var asset = TMP_FontAsset.CreateFontAsset(font, 90, 9, GlyphRenderMode.SDFAA,
@@ -72,6 +108,7 @@ public static class AeroUiSetup
         var material = asset.material;
         material.name = assetName + " Material";
         AssetDatabase.AddObjectToAsset(material, asset);
+        TuneFontMaterial(asset, false);
         EditorUtility.SetDirty(asset);
         AssetDatabase.SaveAssets();
         AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);

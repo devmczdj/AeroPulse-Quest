@@ -4,6 +4,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 public static class AeroUiPreview
@@ -13,6 +14,9 @@ public static class AeroUiPreview
 
     public static void Check()
     {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+        var sceneCam = Camera.main != null ? Camera.main.GetComponent<UniversalAdditionalCameraData>() : null;
+        Require(sceneCam != null && !sceneCam.renderPostProcessing, "SampleScene Main Camera post-processing should be disabled");
         var camera = MakeCamera();
         var card = MakeCard(camera, true);
         try
@@ -22,7 +26,7 @@ public static class AeroUiPreview
             Require(GameObject.Find("HeartRate") != null, "HeartRate missing");
             Require(GameObject.Find("Pace") != null, "Pace missing");
             Require(GameObject.Find("Distance") != null, "Distance missing");
-            Require(GameObject.Find("Close") != null, "Close missing");
+            Require(GameObject.Find("MainClose") != null, "MainClose missing");
             Require(AeroUiSprites.Shadow != null && AeroUiSprites.Sheen != null &&
                     AeroUiSprites.Stroke != null && AeroUiSprites.Pulse != null &&
                     AeroUiSprites.Logo != null && AeroUiSprites.Dot != null &&
@@ -47,7 +51,7 @@ public static class AeroUiPreview
                     Require(char.IsWhiteSpace(c) || text.font.HasCharacter(c, true),
                             "Missing font glyph '" + c + "' in " + text.name);
             }
-            var close = card.transform.Find("Close/CloseLabel").GetComponent<TextMeshProUGUI>();
+            var close = card.transform.Find("MainClose/CloseLabel").GetComponent<TextMeshProUGUI>();
             Require(close.fontSize >= 22f && close.extraPadding, "HIDE clarity settings missing");
             foreach (var text in card.GetComponentsInChildren<TextMeshProUGUI>())
                 Require(text.fontSize >= 16f && text.extraPadding, "Small/unpadded text: " + text.name);
@@ -59,9 +63,21 @@ public static class AeroUiPreview
             }
             var mobile = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>(
                 "Assets/Settings/Mobile_RPAsset.asset");
-            Require(mobile.msaaSampleCount == 4 && Mathf.Approximately(mobile.renderScale, 1f),
+            Require(mobile.msaaSampleCount == 4 && mobile.renderScale >= 1.35f && !mobile.supportsHDR,
                     "Mobile rendering clarity settings missing");
-            Debug.Log("[AeroUI] PASS: names, fonts, text fit, HIDE >=24, labels >=16, padding, mipmaps, 4x MSAA and 1.0 render scale.");
+            var iface = AeroUiFonts.Interface;
+            Require(iface != null && iface.material != null && iface.material.shader != null &&
+                    iface.material.shader.name == "TextMeshPro/Distance Field SSD" &&
+                    iface.faceInfo.pointSize >= 72 && iface.atlasPadding >= 8 &&
+                    iface.material.GetFloat("_Sharpness") > 0f &&
+                    iface.material.GetFloat("_FaceDilate") < 0f &&
+                    iface.material.GetFloat("_WeightBold") <= 0.4f,
+                    "Interface SDF clarity settings missing");
+            foreach (var font in new[] { AeroUiFonts.Regular, AeroUiFonts.Medium, AeroUiFonts.SemiBold })
+                Require(font != null && font.material != null && font.material.shader != null &&
+                        font.material.shader.name == "TextMeshPro/Distance Field SSD",
+                        "Inter font must use Distance Field SSD: " + (font != null ? font.name : "null"));
+            Debug.Log("[AeroUI] PASS: names, fonts, text fit, HIDE >=24, labels >=16, padding, mipmaps, 4x MSAA, 1.4x render scale, SSD shader.");
         }
         finally
         {
