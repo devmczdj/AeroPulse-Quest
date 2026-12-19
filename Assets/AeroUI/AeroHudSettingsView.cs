@@ -10,17 +10,19 @@ public class AeroHudSettingsView : MonoBehaviour
     public bool LayoutPage => CurrentTab == SettingsTab.Layout;
     public bool ResetConfirmationOpen { get; private set; }
     public UnityEngine.UI.Button[] TabButtons, SkyOptions, CompactOptions, EntryOptions,
-        HeightOptions, ModeOptions, DistanceOptions, SoundOptions, GlassModeOptions, RightShortcutButtons;
+        HeightOptions, ModeOptions, SoundOptions, GlassModeOptions, RightShortcutButtons;
     TextMeshProUGUI rightShortcutCount;
     public AeroValueSlider HeightSlider { get; private set; }
-    public AeroValueSlider DistanceSlider { get; private set; }
+    public UnityEngine.UI.Button EditShortcutsButton, DoneShortcutsButton;
+    RectTransform shortcutEditor;
+    bool editingShortcuts;
+    TextMeshProUGUI[] shortcutActions;
     public UnityEngine.UI.Button[] ShortcutOptions { get; private set; }
     public AeroValueSlider GlassTransparencySlider { get; private set; }
     public UnityEngine.UI.Button WidgetLibraryButton, HelpButton, ConfirmResetButton, CancelResetButton;
     public TextMeshProUGUI CurrentModeLabel { get; private set; }
-    // Aliases keep older Editor helpers compilable; the height/distance controls are sliders.
     public UnityEngine.UI.Button LegacyButton, CompactButton, EntryButton, EditCardButton, EditSkyButton,
-        ModeButton, DistanceButton, HeightButton, RecenterButton, ResetButton;
+        ModeButton, HeightButton, RecenterButton, ResetButton;
 
     PinchHudExperiment owner;
     RectTransform[] pages;
@@ -92,6 +94,13 @@ public class AeroHudSettingsView : MonoBehaviour
             new Vector2(400,40),.05f,.60f,.22f,.01f,value=>Mathf.RoundToInt(value*100)+"%",
             value=>{if(view.owner!=null)view.owner.SetGlassTransparency(value);view.Refresh();});
 
+        view.GlassTransparencySlider.Preview=value=>{
+            if(view.owner==null||view.owner.GlassOpacity==null)return;
+            view.owner.GlassOpacity.PreviewTransparency(value);
+            if(value.HasValue){view.Select(view.GlassModeOptions,1);view.Paint();}
+            else view.Refresh();
+        };
+
         view.Heading(display,"ShortcutHeading","快捷应用",-130);
         view.ShortcutOptions=view.Options(display,"ShortcutPriority",new[]{"视觉置顶","交互优先"},-130);
         view.ShortcutOptions[0].onClick.AddListener(()=>{
@@ -118,18 +127,35 @@ public class AeroHudSettingsView : MonoBehaviour
             int index=i;
             view.EntryOptions[i].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetHandEntryMode(index);view.Refresh();});
         }
-        view.Text(input,"RightShortcutsHeading","右手快捷",new Vector2(-344,54),new Vector2(130,28),20,AeroUiTokens.Secondary);
-        view.rightShortcutCount=view.Text(input,"RightShortcutsCount","4/6",new Vector2(-344,14),new Vector2(130,26),18,AeroUiTokens.Secondary);
+        view.Heading(input,"RightShortcutsHeading","右手快捷栏",38);
+        view.EditShortcutsButton=view.Button(input,"EditRightShortcuts","编辑快捷栏",new Vector2(16,38),new Vector2(232,48));
+        AeroUiIcons.Label(view.EditShortcutsButton,"edit","编辑快捷栏",24);
+        view.EditShortcutsButton.onClick.AddListener(()=>{
+            view.editingShortcuts=true;
+            view.ApplyVisibility();
+            view.Refresh();
+            view.owner.ClearPresses();
+            Physics.SyncTransforms();
+        });
+        var editor=view.shortcutEditor=AeroHudView.NewRect("ShortcutEditor",root,new Vector2(106,-20),new Vector2(476,308));
+        view.Text(editor,"EditorTitle","右手快捷栏",new Vector2(-238,128),new Vector2(220,36),24,AeroUiTokens.Ink);
+        view.rightShortcutCount=view.Text(editor,"RightShortcutsCount","",new Vector2(-82,128),new Vector2(138,36),19,AeroUiTokens.Secondary);
+        view.DoneShortcutsButton=view.Button(editor,"DoneShortcuts","完成",new Vector2(172,128),new Vector2(132,44));
+        AeroUiIcons.Label(view.DoneShortcutsButton,"check","完成",22);
+        view.DoneShortcutsButton.onClick.AddListener(()=>view.SelectTab(SettingsTab.Input));
         view.RightShortcutButtons=new UnityEngine.UI.Button[AeroHandToolsEntry.Specs.Length];
-        for(int i=0;i<AeroHandToolsEntry.Specs.Length;i++)
+        view.shortcutActions=new TextMeshProUGUI[view.RightShortcutButtons.Length];
+        for(int i=0;i<view.RightShortcutButtons.Length;i++)
         {
             var spec=AeroHandToolsEntry.Specs[i];
             string id=spec.Id;
-            int col=i%4,row=i/4;
-            var btn=view.Button(input,"RightShortcutOpt_"+id,spec.Label,
-                new Vector2(-165+col*86,54-row*46),new Vector2(78,34),true,16);
-            AeroUiIcons.Label(btn,spec.Icon,spec.Label,16,16);
-            btn.onClick.AddListener(()=>{if(view.owner!=null)view.owner.ToggleRightShortcut(id);});
+            var btn=view.Button(editor,"RightShortcutOpt_"+id,spec.Label,
+                new Vector2(-124+i%2*248,66-i/2*62),new Vector2(228,50));
+            AeroUiIcons.Label(btn,spec.Icon,spec.Label,24);
+            ((RectTransform)btn.transform.Find("ActionIcon")).anchoredPosition=new Vector2(-84,0);
+            btn.GetComponentInChildren<TextMeshProUGUI>(true).rectTransform.anchoredPosition=new Vector2(-58,0);
+            view.shortcutActions[i]=view.Text(btn.transform,"Action","",new Vector2(52,0),new Vector2(54,32),18,AeroUiTokens.Secondary);
+            btn.onClick.AddListener(()=>view.owner.ToggleRightShortcut(id));
             view.RightShortcutButtons[i]=btn;
         }
         view.Text(input,"HeightHeading","手背高度",new Vector2(-344,-54),new Vector2(130,28),20,AeroUiTokens.Secondary);
@@ -155,14 +181,10 @@ public class AeroHudSettingsView : MonoBehaviour
             int index=i;
             view.ModeOptions[i].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetFollowMode((HudSoftFollow.FollowMode)index);view.Refresh();});
         }
-        view.Heading(layout,"DistanceHeading","面前距离",18);
-        view.DistanceSlider=AeroValueSlider.Build(layout,"PanelDistanceSlider",new Vector2(-106,-6),new Vector2(476,64),
-            0.55f,2.2f,1.8f,.01f,value=>value.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" m",
-            value=>{if(view.owner!=null)view.owner.SetPanelDistance(value);view.Refresh();});
-        view.CurrentModeLabel=view.Text(layout,"CurrentDockState","",new Vector2(-344,-48),new Vector2(476,28),18,AeroUiTokens.Secondary);
-        view.RecenterButton=view.Button(layout,"RecenterHud","移到面前",new Vector2(-228,-96),new Vector2(232,40));
+        view.CurrentModeLabel=view.Text(layout,"CurrentDockState","",new Vector2(-344,12),new Vector2(476,36),20,AeroUiTokens.Secondary);
+        view.RecenterButton=view.Button(layout,"RecenterHud","移到面前",new Vector2(-228,-70),new Vector2(232,52));
         view.RecenterButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.Recenter();view.Refresh();});
-        view.EditCardButton=view.Button(layout,"EditCard","编辑位置",new Vector2(16,-96),new Vector2(232,40));
+        view.EditCardButton=view.Button(layout,"EditCard","编辑位置",new Vector2(16,-70),new Vector2(232,52));
         view.EditCardButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.Layout.BeginEdit(false);});
 
         var reset=view.pages[3];
@@ -180,8 +202,8 @@ public class AeroHudSettingsView : MonoBehaviour
         view.ConfirmResetButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.ResetViewOptions();view.CancelReset();});
 
         view.CompactButton=view.CompactOptions[0];view.EntryButton=view.EntryOptions[0];
-        view.ModeButton=view.ModeOptions[0];view.DistanceButton=view.DistanceSlider.Button;view.HeightButton=view.HeightSlider.Button;
-        view.HeightOptions=new[]{view.HeightButton};view.DistanceOptions=new[]{view.DistanceButton};
+        view.ModeButton=view.ModeOptions[0];view.HeightButton=view.HeightSlider.Button;
+        view.HeightOptions=new[]{view.HeightButton};
         AeroUiIcons.Label(view.RecenterButton,"crosshair","召回");
         AeroUiIcons.Label(view.EditCardButton,"grip-vertical","编辑布局");
         AeroUiIcons.Label(view.ResetButton,"rotate-ccw","恢复默认",24);
@@ -220,7 +242,7 @@ public class AeroHudSettingsView : MonoBehaviour
     public void Bind(PinchHudExperiment hud) { owner=hud;Refresh(); }
     public void SelectTab(SettingsTab tab)
     {
-        CurrentTab=tab;ResetConfirmationOpen=false;ApplyVisibility();Refresh();
+        CurrentTab=tab;editingShortcuts=false;ResetConfirmationOpen=false;ApplyVisibility();Refresh();
         if(owner!=null)owner.ClearPresses();Physics.SyncTransforms();
     }
     public void TogglePage() => SelectTab(LayoutPage?SettingsTab.Display:SettingsTab.Layout);
@@ -237,11 +259,12 @@ public class AeroHudSettingsView : MonoBehaviour
     void ApplyVisibility()
     {
         if(pages==null)return;
-        for(int i=0;i<pages.Length;i++)pages[i].gameObject.SetActive(!ResetConfirmationOpen&&i==(int)CurrentTab);
+        shortcutEditor.gameObject.SetActive(editingShortcuts);
+        for(int i=0;i<pages.Length;i++)pages[i].gameObject.SetActive(!editingShortcuts&&!ResetConfirmationOpen&&i==(int)CurrentTab);
         if(resetConfirmation!=null)resetConfirmation.gameObject.SetActive(ResetConfirmationOpen);
     }
     void OnEnable() { if(pages!=null){ApplyVisibility();Refresh();} }
-    void OnDisable() { ResetConfirmationOpen=false;if(CurrentTab==SettingsTab.Reset)CurrentTab=SettingsTab.Display; }
+    void OnDisable() { editingShortcuts=false;ResetConfirmationOpen=false;if(CurrentTab==SettingsTab.Reset)CurrentTab=SettingsTab.Display; }
     void Select(UnityEngine.UI.Button[] options,int index)
     {
         for(int i=0;i<options.Length;i++)
@@ -268,9 +291,13 @@ public class AeroHudSettingsView : MonoBehaviour
             if(owner.ToolsEntry!=null&&RightShortcutButtons!=null)
             {
                 for(int i=0;i<RightShortcutButtons.Length;i++)
+                {
+                    bool pinned=owner.ToolsEntry.IsPinned(AeroHandToolsEntry.Specs[i].Id);
                     foreach(var control in controls)
-                        if(control.Button==RightShortcutButtons[i]){control.Selected=owner.ToolsEntry.IsPinned(AeroHandToolsEntry.Specs[i].Id);break;}
-                if(rightShortcutCount!=null)rightShortcutCount.text=$"{owner.ToolsEntry.PinnedShortcuts.Count}/6";
+                        if(control.Button==RightShortcutButtons[i]){control.Selected=pinned;break;}
+                    shortcutActions[i].text=pinned?"移除":"添加";
+                }
+                rightShortcutCount.text=$"已选 {owner.ToolsEntry.PinnedShortcuts.Count}/6";
             }
             HeightSlider.SetValueWithoutNotify(owner.HandEntry.HeightOffset);
             Select(SoundOptions,owner.FeedbackSoundEnabled?1:0);
@@ -282,10 +309,8 @@ public class AeroHudSettingsView : MonoBehaviour
             bool attached=owner.Layout.MainAnchor==AeroWindowAnchor.Hand||owner.Layout.MainAnchor==AeroWindowAnchor.View;
             Select(ModeOptions,attached?-1:(int)owner.Follow.Mode);
             foreach(var mode in ModeOptions)mode.interactable=!attached;
-            DistanceSlider.SetValueWithoutNotify(owner.Follow.Distance);
-            DistanceSlider.SetInteractable(!attached);
-            CurrentModeLabel.text=owner.Layout.MainAnchor==AeroWindowAnchor.Hand?"随左手：用编辑中的远近调整。":
-                owner.Layout.MainAnchor==AeroWindowAnchor.View?"随视野：用编辑中的远近调整。":"";
+            CurrentModeLabel.text=owner.Layout.MainAnchor==AeroWindowAnchor.Hand?"随左手：用编辑中的离手调整。":
+                owner.Layout.MainAnchor==AeroWindowAnchor.View?"随视野：用编辑中的远近调整。":"在编辑布局中拖动「远近」调整面板距离。";
         }
         Paint();
     }

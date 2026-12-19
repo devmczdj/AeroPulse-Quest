@@ -774,6 +774,7 @@ public static class AeroV0251Checks
             view.transform.localScale = Vector3.one * .00075f;
             AeroJourneyCapture.Save("Docs/11_Releases/0.26-8-settings-input.png");
 
+            view.SettingsView.EditShortcutsButton.onClick.Invoke();
             var optElev = view.SettingsView.RightShortcutButtons.Single(b => b.name == "RightShortcutOpt_elevation");
             var optSky = view.SettingsView.RightShortcutButtons.Single(b => b.name == "RightShortcutOpt_sky");
             optElev.onClick.Invoke();
@@ -781,6 +782,7 @@ public static class AeroV0251Checks
             Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Settings shortcut toggle failed");
             tools.ReloadShortcutsForChecks();
             Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Dock shortcuts did not persist");
+            view.SettingsView.DoneShortcutsButton.onClick.Invoke();
             if (!wasSettings) view.ToggleSettings();
             if (!wasCard) hud.CloseCardForChecks();
 

@@ -11,6 +11,7 @@ public sealed class AeroValueSlider : MonoBehaviour
     public float Value { get; private set; }
     public bool Interacting => InteractionOwner!=null;
     public string InteractionOwner { get; private set; }
+    public Action<float?> Preview { private get; set; }
     float minimum,maximum,step,startValue,width;
     Matrix4x4 capturedInverse; Plane capturedPlane;
     RectTransform thumb,fill;TextMeshProUGUI valueLabel;Func<float,string> formatter;Action<float> changed;
@@ -43,10 +44,18 @@ public sealed class AeroValueSlider : MonoBehaviour
         if(!isActiveAndEnabled||!Button.IsInteractable()||Active!=null)return false;
         Active=this;InteractionOwner=owner;startValue=Value;capturedInverse=Button.transform.worldToLocalMatrix;capturedPlane=new Plane(Button.transform.forward,Button.transform.position);return true;
     }
-    public void SetFromWorldPoint(Vector3 point){if(!Interacting)return;Value=Quantize(Mathf.Lerp(minimum,maximum,Mathf.Clamp01(capturedInverse.MultiplyPoint3x4(point).x/width+.5f)));Paint();}
+    public void SetFromWorldPoint(Vector3 point)
+    {
+        if(!Interacting)return;
+        float next=Quantize(Mathf.Lerp(minimum,maximum,capturedInverse.MultiplyPoint3x4(point).x/width+.5f));
+        if(next==Value)return;
+        Value=next;
+        Paint();
+        Preview?.Invoke(Value);
+    }
     public void SetFromRay(Ray ray){if(Interacting&&capturedPlane.Raycast(ray,out float distance)&&distance>=0&&distance<5)SetFromWorldPoint(ray.GetPoint(distance));}
-    public void EndInteraction(string owner){if(InteractionOwner!=owner)return;float value=Value;InteractionOwner=null;if(Active==this)Active=null;if(!Mathf.Approximately(value,startValue))changed?.Invoke(value);}
-    public void CancelInteraction(){if(!Interacting)return;InteractionOwner=null;if(Active==this)Active=null;Value=startValue;Paint();}
+    public void EndInteraction(string owner){if(InteractionOwner!=owner)return;float value=Value;InteractionOwner=null;if(Active==this)Active=null;if(!Mathf.Approximately(value,startValue))changed?.Invoke(value);else Preview?.Invoke(null);}
+    public void CancelInteraction(){if(!Interacting)return;InteractionOwner=null;if(Active==this)Active=null;Value=startValue;Paint();Preview?.Invoke(null);}
     void OnDisable()=>CancelInteraction();
     void OnDestroy(){if(Active==this)Active=null;}
 }

@@ -128,18 +128,31 @@ public static class AeroTouchChecks
             Finger(false,SliderPoint(height,.5f,.03f));Finger(false,SliderPoint(height,.2f,.001f));s.SelectTab(AeroHudSettingsView.SettingsTab.Display);
             Require(!height.Interacting&&Mathf.Approximately(height.Value,initial)&&Mathf.Approximately(h.HandEntry.HeightOffset,initial),"Page change committed hidden slider");Clear();
 
-            // The original far ray drives the same slider model and release contract.
+            var glass=s.GlassTransparencySlider;
+            var opacity=h.GlassOpacity;
+            h.SetGlassTransparency(.25f);
+            Finger(false,SliderPoint(glass,.2f,.03f));Finger(false,SliderPoint(glass,.2f,.001f));
+            float dark=v.GlassSurface.color.a;
+            Finger(false,SliderPoint(glass,.85f,.001f));
+            Require(glass.Interacting&&v.GlassSurface.color.a<dark-.2f&&Mathf.Approximately(opacity.ManualTransparency,.25f),"Touch preview failed or saved too early");
+            s.SelectTab(AeroHudSettingsView.SettingsTab.Layout);
+            Require(!glass.Interacting&&Mathf.Approximately(opacity.EffectiveTransparency,.25f),"Hidden preview failed to restore");
+            Require(s.transform.Find("LayoutSettings/PanelDistanceSlider")==null,"Duplicate depth slider");
             foreach(var hand in new[]{MetaAimHand.right,MetaAimHand.left})
             {
-                NativeOff();s.SelectTab(AeroHudSettingsView.SettingsTab.Layout);h.SetPanelDistance(.65f);Clear();
-                var distance=s.DistanceSlider;initial=h.Follow.Distance;
-                Ray(SliderPoint(distance,.3f),false,hand);Ray(SliderPoint(distance,.3f),true,hand);
-                Require(distance.Interacting&&distance.InteractionOwner==(hand==MetaAimHand.left?"ray-left":"ray-right"),"Ray slider did not capture");
-                Ray(SliderPoint(distance,1.2f),true,hand);Require(Mathf.Approximately(distance.Value,2.2f)&&Mathf.Approximately(h.Follow.Distance,initial),"Ray slider clamp/deferred commit failed");
-                Ray(SliderPoint(distance,1.2f),false,hand);Require(!distance.Interacting&&Mathf.Approximately(h.Follow.Distance,2.2f),"Ray slider release did not commit");
-                h.SetPanelDistance(.65f);Clear();Ray(SliderPoint(distance,.2f),false,hand);Ray(SliderPoint(distance,.2f),true,hand);Ray(SliderPoint(distance,.7f),true,hand);
+                NativeOff();s.SelectTab(AeroHudSettingsView.SettingsTab.Display);h.SetGlassTransparency(.25f);Clear();
+                Ray(SliderPoint(glass,.3f),false,hand);Ray(SliderPoint(glass,.3f),true,hand);
+                Require(glass.Interacting&&glass.InteractionOwner==(hand==MetaAimHand.left?"ray-left":"ray-right"),"Ray slider did not capture");
+                Ray(SliderPoint(glass,1.2f),true,hand);
+                Require(Mathf.Approximately(opacity.EffectiveTransparency,.6f)&&Mathf.Approximately(opacity.ManualTransparency,.25f),"Live preview or deferred save failed");
+                Ray(SliderPoint(glass,1.2f),false,hand);
+                Require(!glass.Interacting&&Mathf.Approximately(opacity.ManualTransparency,.6f),"Ray slider release did not commit");
+                h.SetGlassOpacityMode(AeroGlassOpacityMode.Auto);Clear();
+                float beforePreview=opacity.EffectiveTransparency;
+                Ray(SliderPoint(glass,.2f),false,hand);Ray(SliderPoint(glass,.2f),true,hand);Ray(SliderPoint(glass,.7f),true,hand);
+                Require(glass.Interacting&&Mathf.Approximately(opacity.EffectiveTransparency,glass.Value),"Auto preview did not follow ray");
                 AeroHandRayChecks.Set(hand,false,true,Vector3.zero,Quaternion.identity);h.ProcessInput();
-                Require(!distance.Interacting&&Mathf.Approximately(distance.Value,.65f)&&Mathf.Approximately(h.Follow.Distance,.65f),"Lost ray committed its preview");
+                Require(!glass.Interacting&&opacity.Mode==AeroGlassOpacityMode.Auto&&Mathf.Approximately(opacity.EffectiveTransparency,beforePreview),"Lost ray committed its preview");
                 NativeOff();Clear();
             }
 

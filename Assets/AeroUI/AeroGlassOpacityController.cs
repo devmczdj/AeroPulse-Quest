@@ -31,7 +31,14 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
     public bool ReadabilityPresetActive { get; private set; }
     public AeroGlassOpacityMode Mode { get; private set; }
     public float ManualTransparency { get; private set; }
-    public float EffectiveTransparency { get; private set; }
+    float? preview;
+    float appliedTransparency;
+    public float EffectiveTransparency { get=>preview??appliedTransparency; private set=>appliedTransparency=value; }
+    public void PreviewTransparency(float? value)
+    {
+        preview=value;
+        Apply();
+    }
     public float BackgroundLuminance { get; private set; } = .5f;
     public float BackgroundContrast { get; private set; } = 1f;
     public float CurrentAlphaScale => 1f - EffectiveTransparency;
@@ -65,6 +72,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
 
     public string SetReadabilityPreset(int index)
     {
+        preview=null;
         ReadabilityPreset = index;
         ReadabilityPresetActive = true;
         EffectiveTransparency = PresetTransparency[index];
@@ -74,6 +82,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
 
     public void SetMode(AeroGlassOpacityMode mode)
     {
+        preview=null;
         ReadabilityPresetActive = false;
         Mode = mode;
         PlayerPrefs.SetInt(ModeKey, (int)mode);
@@ -85,6 +94,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
 
     public void SetManualTransparency(float value)
     {
+        preview=null;
         ReadabilityPresetActive = false;
         ManualTransparency = Mathf.Clamp(value, MinimumTransparency, MaximumTransparency);
         Mode = AeroGlassOpacityMode.Manual;
@@ -98,6 +108,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
     public void ResetDefaults()
     {
         ReadabilityPreset = 1;
+        preview=null;
         ReadabilityPresetActive = false;
         ManualTransparency = DefaultManual;
         EffectiveTransparency = .2f;
@@ -111,7 +122,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
 
     void Update()
     {
-        if (ReadabilityPresetActive || Mode != AeroGlassOpacityMode.Auto || Time.unscaledTime < nextSample) return;
+        if (preview.HasValue || ReadabilityPresetActive || Mode != AeroGlassOpacityMode.Auto || Time.unscaledTime < nextSample) return;
         nextSample = Time.unscaledTime + SampleInterval;
         SampleEnvironment();
         Apply();

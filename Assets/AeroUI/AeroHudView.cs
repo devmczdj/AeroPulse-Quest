@@ -91,7 +91,12 @@ public class AeroHudView : MonoBehaviour
 
     public void ToggleSettings()
     {
-        if (IsSettingsOpen) { ShowMap(mapMode); return; }
+        if (IsSettingsOpen)
+        {
+            if(SettingsView.DoneShortcutsButton.gameObject.activeInHierarchy)SettingsView.SelectTab(AeroHudSettingsView.SettingsTab.Input);
+            else ShowMap(mapMode);
+            return;
+        }
         wordmark.text="设置";
         wordmark.rectTransform.anchoredPosition=new Vector2(-274,169);
         dataBody.gameObject.SetActive(false); MapView.gameObject.SetActive(false);

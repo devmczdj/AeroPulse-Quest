@@ -378,7 +378,7 @@ public class PinchHudExperiment : MonoBehaviour
     }
     public void ShowDetailForLayout()
     {
-        if(hudView.IsSettingsOpen)hudView.ToggleSettings();card.SetActive(true);Layout.PlaceOpenedCard();
+        if(hudView.IsSettingsOpen)hudView.ShowMap(false);card.SetActive(true);Layout.PlaceOpenedCard();
     }
     public void ToggleHandEntry()
     {
