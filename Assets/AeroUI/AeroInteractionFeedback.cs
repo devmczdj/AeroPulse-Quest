@@ -19,9 +19,9 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     const float FlashDuration = 0.14f;
     const float LostDelay = 1.2f;
     static readonly Color PressColor = new Color(0.10f, 0.42f, 0.33f, 1f);
-    const string TouchIntro = "左手手背打开 HUD，或用控制器扳机\n设置 / 布局 / 编辑布局，才会显示工具";
+    const string TouchIntro = "左手手背开 HUD、翻掌看地图；右手手背可自定义快捷键\n设置 / 布局 / 编辑布局，才显示排版工具";
     const string FrontIntro = "用手或控制器射线指向前方入口\n松开后再次按下，打开 HUD";
-    const string HelpText = "从设置 / 布局进入编辑布局\n工具默认收起，右手工具或手柄打开";
+    const string HelpText = "左翻掌标定路线，右手手背点编辑图标固定常用快捷键\n设置 / 布局可进入编辑，工具默认收起";
 
     struct Flash
     {
@@ -63,7 +63,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         var feedback = go.AddComponent<AeroInteractionFeedback>();
         feedback.feedbackCanvas = canvas;
         feedback.label = AeroHudView.Text(go.transform, "GuidanceMessage", TouchIntro,
-            Vector2.zero, new Vector2(636f, 88f), 22f, AeroUiFonts.Interface,
+            Vector2.zero, new Vector2(636f, 88f), 21f, AeroUiFonts.Interface,
             AeroUiTokens.Ink, TextAlignmentOptions.Center, 0f, 0f, true);
         var emitter = new GameObject("SpatialFeedback");
         emitter.transform.SetParent(go.transform,false);

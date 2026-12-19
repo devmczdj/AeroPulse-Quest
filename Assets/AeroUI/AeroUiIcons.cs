@@ -22,12 +22,12 @@ public static class AeroUiIcons
         else{icon=t.GetComponent<Image>();icon.sprite=Get(name);((RectTransform)t).sizeDelta=new Vector2(size,size);}
         icon.preserveAspect=true;icon.raycastTarget=false;
     }
-    public static void Label(Button button,string name,string text,float size=28)
+    public static void Label(Button button,string name,string text,float size=28,float fontSize=22f)
     {
         Apply(button,name,size);float width=((RectTransform)button.transform).rect.width;
         var icon=(RectTransform)button.transform.Find("ActionIcon");
         var label=button.GetComponentInChildren<TextMeshProUGUI>(true);label.enabled=true;label.text=text;
-        label.font=AeroUiFonts.Interface;label.fontSize=22;label.characterSpacing=0;label.alignment=TextAlignmentOptions.Left;
+        label.font=AeroUiFonts.Interface;label.fontSize=fontSize;label.characterSpacing=0;label.alignment=TextAlignmentOptions.Left;
         label.ForceMeshUpdate();
         float iconWidth=icon.rect.width;
         float textWidth=Mathf.Clamp(label.preferredWidth,32f,Mathf.Max(32f,width-iconWidth-24f));
@@ -36,6 +36,12 @@ public static class AeroUiIcons
         label.rectTransform.pivot=new Vector2(0f,.5f);
         label.rectTransform.anchoredPosition=new Vector2(start+iconWidth+gap,0);
         label.rectTransform.sizeDelta=new Vector2(textWidth,44);
+    }
+    public static void Tint(Button button,Color color)
+    {
+        if(button==null)return;
+        var t=button.transform.Find("ActionIcon");
+        if(t!=null)t.GetComponent<Image>().color=color;
     }
     public static void Set(Button button,string name)
     {var t=button.transform.Find("ActionIcon");if(t==null)Apply(button,name);else t.GetComponent<Image>().sprite=Get(name);}

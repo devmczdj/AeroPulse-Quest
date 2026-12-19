@@ -167,8 +167,10 @@ public static class AeroV025FeatureChecks
         Require(eye.transform.InverseTransformPoint(root.position).y > .2f &&
             eye.transform.InverseTransformPoint(root.position).x > .2f, "Zoom default placement blocks the footfall area");
         zoom.TickForChecks(.02f);
-        Require(camera.enabled && camera.fieldOfView == 30 && camera.targetTexture.width == 512 &&
-            camera.targetTexture.height == 320 && camera.targetTexture.antiAliasing == 1, "Live camera settings");
+        Require(camera.enabled && camera.fieldOfView == 30 && camera.targetTexture.width >= 512 &&
+            camera.targetTexture.height >= 320 &&
+            Mathf.Abs((float)camera.targetTexture.width / camera.targetTexture.height - camera.aspect) < .06f &&
+            camera.targetTexture.antiAliasing == 1, "Live camera settings");
         Poke(hud, Button(root, "ZoomFour"));
         Require(camera.fieldOfView == 15, "Direct touch did not switch to 4×");
         camera.Render();

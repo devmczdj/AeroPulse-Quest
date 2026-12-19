@@ -54,13 +54,19 @@ public static class AeroV0251Checks
         hud.HandEntry.Sample(true,palm,pose,false,default,.11f);
         Require(map.isActiveAndEnabled && !hud.HandEntry.Visible,"Palm/back conflict");
         Physics.SyncTransforms();
+        var clearBtn = map.transform.Find("ClearPoint").GetComponent<Button>();
+        Require(!clearBtn.interactable, "Clear point should be disabled without destination");
         var spot = map.Board.TransformPoint(route.StopAt(2).Position);
         hud.DirectTouch.Sample(false,default,true,spot-Vector3.forward*.035f,.02f);
         hud.DirectTouch.Sample(false,default,true,spot+Vector3.forward*.002f,.02f);
         Require(route.Destination == route.StopAt(2).Position, "Palm touch");
+        Require(clearBtn.interactable && map.PickedLabel != null &&
+            map.PickedLabel.text.Contains("km") && map.PickedLabel.text.Contains("m"),
+            "Compact palm map did not show distance and elevation");
         AeroJourneyCapture.Save("Logs/Preview/0.26-1b-palm.png");
-        hud.ActivateButton(map.transform.Find("ClearPoint").GetComponent<Button>());
-        Require(!route.Destination.HasValue && Visible()==0,"Clear point");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-palm-map.png");
+        hud.ActivateButton(clearBtn);
+        Require(!route.Destination.HasValue && Visible()==0 && !clearBtn.interactable,"Clear point");
         hud.HandEntry.Sample(false,palm,pose,false,default,.01f);
         hud.DirectTouch.Sample(false,default,false,default,.02f);
         Require(!map.isActiveAndEnabled,"Tracking lost");
@@ -93,7 +99,9 @@ public static class AeroV0251Checks
         freeze.onClick.Invoke();
         zoom.TickForChecks(.02f);
         zoom.ZoomCamera.Render();
+        Require(zoom.ZoomCamera.targetTexture.width >= 900, "Dynamic telephoto RT width below 900");
         Save("zoom-live");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-zoom-card.png");
         freeze.onClick.Invoke();
         Require(zoom.Frozen, "Could not freeze an aimed landmark for capture");
         Save("zoom-frozen");
@@ -132,6 +140,7 @@ public static class AeroV0251Checks
             label.ForceMeshUpdate();
             Require(!label.isTextOverflowing,"Spatial lab text overflows: "+label.name);
         }
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-lab-controls.png");
         float original=camera.fieldOfView;
         lab.SetEyepiece(false);
         foreach(int side in new[]{0,1})
@@ -167,8 +176,15 @@ public static class AeroV0251Checks
         lab.Field.SetFromWorldPoint(lab.Field.transform.position);
         lab.Field.EndInteraction("test");
         Require(lab.Selected==2,"Field interaction cleared binocular selection");
+        lab.CollapseButton.onClick.Invoke();
+        Require(lab.CollapsedPill.gameObject.activeSelf && !lab.Panel.gameObject.activeSelf && lab.Selected==2,
+            "Lab collapse did not keep eyepiece active");
+        lab.ExpandButton.onClick.Invoke();
+        Require(lab.Panel.gameObject.activeSelf && !lab.CollapsedPill.gameObject.activeSelf,
+            "Lab expand did not restore controls");
         lab.Hide();
         Require(!eye.Find("MonoLens").gameObject.activeSelf && (lab.TeleCamera==null || !lab.TeleCamera.enabled),"Lab hide kept lens active");
+        CheckRightDock(hud, tools, eye);
         foreach(var id in new[]{"heart","distance","temple"})hud.Widgets.SetItemVisible(id,false);
         zoomRoot.position=eye.position+eye.forward*1.5f;
         hud.Layout.UpdateWidgetOcclusion();
@@ -414,6 +430,8 @@ public static class AeroV0251Checks
         zoom.Resize(new Vector2(460,340));
         Stale();
         Require(Mathf.Abs(camera.aspect-406f/210)<.001f,"Aspect");
+        Require(Mathf.Abs((float)camera.targetTexture.width/camera.targetTexture.height - camera.aspect) < .05f,
+            "Dynamic RT aspect mismatch after resize");
         var slider=zoom.ZoomSlider;
         Require(slider.BeginInteraction("test"),"Slider capture");
         slider.SetFromWorldPoint(slider.transform.position);
@@ -477,6 +495,95 @@ public static class AeroV0251Checks
         freeze.onClick.Invoke();
         Require(zoom.Frozen && !camera.enabled, "Fresh frame could not be frozen after reopening");
         return ratio;
+    }
+
+    static void CheckRightDock(PinchHudExperiment hud, AeroHandToolsEntry tools, Transform eye)
+    {
+        bool hadPref = PlayerPrefs.HasKey(AeroHandToolsEntry.ShortcutsPreferenceKey);
+        string savedPref = PlayerPrefs.GetString(AeroHandToolsEntry.ShortcutsPreferenceKey, "");
+        bool oldSky = hud.Sky.Visible;
+        bool oldCard = hud.IsCardOpen;
+        bool oldElev = hud.Layout.WidgetRoot("elevation").gameObject.activeSelf;
+        bool dirtyBefore = hud.Profiles.IsDirty;
+        if (MetaAimHand.left == null) MetaAimHand.left = MetaAimHand.CreateHand(InputDeviceCharacteristics.Left);
+        if (MetaAimHand.right == null) MetaAimHand.right = MetaAimHand.CreateHand(InputDeviceCharacteristics.Right);
+        var leftLine = GameObject.Find("LeftHandRay").GetComponent<LineRenderer>();
+        var rightLine = GameObject.Find("RightHandRay").GetComponent<LineRenderer>();
+        var palm = eye.position + eye.forward * .48f + eye.right * .16f - eye.up * .12f;
+        try
+        {
+            tools.ResetShortcuts();
+            tools.Sample(true, palm, Quaternion.Euler(-90, 0, 0), false, default, .02f);
+            Require(tools.HasDailyShortcuts && !tools.Visible && !tools.Button.IsInteractable(),
+                "Right dock not active in daily mode or exposed edit button");
+            Require(tools.PinnedShortcuts.Count == 4 && tools.IsPinned("box") && tools.IsPinned("fov") &&
+                tools.IsPinned("hud") && tools.IsPinned("sky"), "Unexpected default right-dock shortcuts");
+            bool oldZoomVis = hud.Layout.WidgetRoot("zoom").gameObject.activeSelf;
+            hud.Widgets.SetItemVisible("zoom", false);
+            hud.Widgets.SetItemVisible("temple", false);
+            if (hud.IsCardOpen) hud.CloseCardForChecks();
+            AeroHandRayChecks.Frame(MetaAimHand.left, eye.position, Quaternion.LookRotation(tools.Root.position - eye.position), false, eye.parent);
+            AeroHandRayChecks.Frame(MetaAimHand.right, eye.position, Quaternion.LookRotation(eye.forward), false, eye.parent);
+            hud.ProcessInput();
+            Require(leftLine.enabled, "Left hand ray disabled with daily right dock visible");
+            Require(!rightLine.enabled, "Right hand ray enabled for daily right dock only");
+            AeroHandRayChecks.Set(MetaAimHand.left, false, false, Vector3.zero, Quaternion.identity);
+            AeroHandRayChecks.Set(MetaAimHand.right, false, false, Vector3.zero, Quaternion.identity);
+            hud.Widgets.SetItemVisible("zoom", oldZoomVis);
+
+            tools.DockButton("sky").onClick.Invoke();
+            Require(hud.Sky.Visible != oldSky, "Sky dock shortcut failed to toggle sky");
+            tools.DockButton("sky").onClick.Invoke();
+            Require(hud.Sky.Visible == oldSky, "Sky dock shortcut failed to restore sky");
+
+            tools.DockButton("hud").onClick.Invoke();
+            Require(hud.IsCardOpen != oldCard, "HUD dock shortcut failed to toggle main HUD");
+            tools.DockButton("hud").onClick.Invoke();
+            Require(hud.IsCardOpen == oldCard, "HUD dock shortcut failed to restore main HUD");
+
+            tools.ToggleDockEditor();
+            Require(tools.DockEditing, "Right dock editor did not open");
+            var savedRot = eye.rotation;
+            eye.rotation = Quaternion.LookRotation(tools.Root.position + tools.Root.up * .09f - eye.position);
+            AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-right-dock.png");
+            eye.rotation = savedRot;
+
+            Require(tools.EditorTileButton("elevation") != null && tools.EditorTileButton("sky") != null,
+                "Missing dock editor tiles");
+            tools.EditorTileButton("elevation").onClick.Invoke();
+            tools.EditorTileButton("sky").onClick.Invoke();
+            Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Dock pin toggle failed");
+            tools.ReloadShortcutsForChecks();
+            Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Dock shortcuts did not persist");
+
+            tools.DockButton("elevation").onClick.Invoke();
+            Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,
+                "Elevation dock shortcut failed to open cleanly");
+            tools.DockButton("elevation").onClick.Invoke();
+            Require(!hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,
+                "Elevation dock shortcut failed to close cleanly");
+
+            foreach (var label in tools.Root.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
+            {
+                label.ForceMeshUpdate();
+                Require(!label.isTextOverflowing, "Right dock text overflows: " + label.name);
+                foreach (char ch in label.text)
+                    if (ch >= '\u3400' && ch <= '\u9fff')
+                        Require(AeroUiFonts.Interface.HasCharacter(ch), "Static font lacks " + ch + " in " + label.name);
+            }
+        }
+        finally
+        {
+            hud.Widgets.SetItemVisible("elevation", oldElev);
+            tools.ResetShortcuts();
+            if (hadPref) PlayerPrefs.SetString(AeroHandToolsEntry.ShortcutsPreferenceKey, savedPref);
+            else PlayerPrefs.DeleteKey(AeroHandToolsEntry.ShortcutsPreferenceKey);
+            PlayerPrefs.Save();
+            tools.ReloadShortcutsForChecks();
+            tools.Sample(false, Vector3.zero, Quaternion.identity, false, Vector3.zero, .02f);
+            AeroHandRayChecks.Set(MetaAimHand.left, false, false, Vector3.zero, Quaternion.identity);
+            AeroHandRayChecks.Set(MetaAimHand.right, false, false, Vector3.zero, Quaternion.identity);
+        }
     }
 
     static void Save(string name) => AeroJourneyCapture.Save(Path.Combine("Logs", "Preview", "0.26-" + name + ".png"));

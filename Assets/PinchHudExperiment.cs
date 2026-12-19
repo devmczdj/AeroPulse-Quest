@@ -185,11 +185,21 @@ public class PinchHudExperiment : MonoBehaviour
         if (rightPointer.target != null) rightPointer.target.SetGazed(true);
         if (hudView != null) hudView.SetHover(DirectTouch.HoverLeft??leftPointer.button, DirectTouch.HoverRight??rightPointer.button);
 
+        var hoverL = DirectTouch.HoverLeft ?? leftPointer.button;
+        var hoverR = DirectTouch.HoverRight ?? rightPointer.button;
         Near.PaintRays(leftPointer.handle,rightPointer.handle);
-        Layout.SetHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
-        Profiles.SetHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
-        HandEntry.SetShortcutHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
-        ToolsEntry.SetHover(DirectTouch.HoverLeft??leftPointer.button,DirectTouch.HoverRight??rightPointer.button);
+        Layout.SetHover(hoverL, hoverR);
+        Profiles.SetHover(hoverL, hoverR);
+        HandEntry.SetShortcutHover(hoverL, hoverR);
+        if (HandEntry.PalmMap != null) HandEntry.PalmMap.SetHover(hoverL, hoverR);
+        ToolsEntry.SetHover(hoverL, hoverR);
+        if (ToolsEntry.Lab != null) ToolsEntry.Lab.SetHover(hoverL, hoverR);
+        var zoomCard = Layout.WidgetRoot("zoom");
+        if (zoomCard != null)
+        {
+            var tele = zoomCard.GetComponent<AeroTelephotoCamera>();
+            if (tele != null) tele.SetHover(hoverL, hoverR);
+        }
         if(keyboard)
         {
             if(leftSelect)Select(leftPointer,"left");
@@ -318,11 +328,21 @@ public class PinchHudExperiment : MonoBehaviour
         Physics.SyncTransforms();
         if(Feedback!=null)Feedback.Notify("设置面板已回到面前");
     }
+    public void ToggleDailyWidget(string id)
+    {
+        if (Layout == null || Widgets == null) return;
+        bool opened = Layout.ToggleDailyWidget(id);
+        string title = id;
+        foreach (var item in Widgets.Items) if (item.Id == id) { title = item.Title; break; }
+        if (Feedback != null) Feedback.Notify(title + (opened ? "已打开" : "已关闭"));
+    }
+
     public void ToggleSkyMap() => SetSkyVisible(!Sky.Visible);
     public void ResetViewOptions()
     {
         HandEntry.ResetHeight();HandEntry.EnabledForEntry=true;HandEntry.ShortcutsEnabled=false;HandEntry.SetTempleShortcuts(false);legacyEntry=false;entry.gameObject.SetActive(false);
         Compact.SetPlacement(AeroCompactHud.Placement.Hidden);Layout.ResetAll();
+        if(ToolsEntry!=null)ToolsEntry.ResetShortcuts();
         if(Feedback!=null)Feedback.SetSoundEnabled(true);
         if(GlassOpacity!=null)GlassOpacity.ResetDefaults();
         Physics.SyncTransforms();RefreshSettings("HUD默认设置已恢复，天空状态保持");
@@ -423,7 +443,7 @@ public class PinchHudExperiment : MonoBehaviour
                       " flags=" + (hand != null ? hand.aimFlags.ReadValue().ToString() : "none"));
             pointer.wasValid = valid;
         }
-        bool showRay = ToolsEntry.Lab.Panel.gameObject.activeSelf || ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.BoxTool.isActiveAndEnabled) || HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
+        bool showRay = ToolsEntry.Lab.HasVisibleUi || ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.HasDailyShortcuts) || HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
         pointer.line.enabled = valid && showRay;
         pointer.tip.gameObject.SetActive(false);
         pointer.target = null;
@@ -475,7 +495,7 @@ public class PinchHudExperiment : MonoBehaviour
         pointer.hitDistance=hitSomething?hit.distance:maxDistance;
         if (hitSomething)
         {
-            pointer.overCard = hit.collider.transform.IsChildOf(ToolsEntry.Lab.Panel) || Layout.Owns(hit.collider.transform) || (pointer == rightPointer && hit.collider.transform.IsChildOf(HandEntry.PalmMap.transform));
+            pointer.overCard = ToolsEntry.Lab.Owns(hit.collider.transform) || Layout.Owns(hit.collider.transform) || (pointer == rightPointer && hit.collider.transform.IsChildOf(HandEntry.PalmMap.transform));
             if(keyboardEscape)
             {
                 var button = hit.collider.GetComponent<UnityEngine.UI.Button>();

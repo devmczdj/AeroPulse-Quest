@@ -11,6 +11,11 @@ public sealed class AeroSpatialLab : MonoBehaviour
     RenderTexture panorama, teleTarget;
     RectTransform screen;
     public RectTransform Panel { get; private set; }
+    public RectTransform CollapsedPill { get; private set; }
+    public Button CollapseButton { get; private set; }
+    public Button ExpandButton { get; private set; }
+    public bool HasVisibleUi => (Panel != null && Panel.gameObject.activeSelf) || (CollapsedPill != null && CollapsedPill.gameObject.activeSelf);
+    public bool Owns(Transform t) => t != null && ((Panel != null && t.IsChildOf(Panel)) || (CollapsedPill != null && t.IsChildOf(CollapsedPill)));
     public Button Tool { get; private set; }
     public int Selected { get; private set; } = -1;
     public bool EyepieceMode { get; private set; } = true;
@@ -24,8 +29,9 @@ public sealed class AeroSpatialLab : MonoBehaviour
     TextMeshProUGUI bearing;
     RectTransform arrow;
     public bool Moving { get; private set; }
-    Button movement;
-    bool aligned;
+    Button movement, fadeButton, exitButton;
+    Button hoverLeft, hoverRight;
+    bool aligned, zoomYielded;
     AeroTelephotoCamera zoom;
     int zoomStep;
     float nextSound;
@@ -33,7 +39,8 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void SetMoving(bool moving)
     {
         Moving=moving;
-        movement.GetComponentInChildren<TextMeshProUGUI>().text=moving?"模拟行进":"静止";
+        movement.GetComponentInChildren<TextMeshProUGUI>(true).text=moving?"模拟行进":"静止";
+        AeroUiIcons.Label(movement,"steps",moving?"模拟行进":"静止",20,20);
         hud.ToolsEntry.CancelBox();
         Choose(-1);
         zoom.SetMoving(moving);
@@ -41,8 +48,10 @@ public sealed class AeroSpatialLab : MonoBehaviour
         if(moving)
         {
             Panel.gameObject.SetActive(false);
+            if(CollapsedPill)CollapsedPill.gameObject.SetActive(false);
             hud.Feedback.Notify("模拟行进 · 已暂停放大");
         }
+        RefreshButtons();
         hud.ClearPresses();
     }
 
@@ -97,30 +106,48 @@ public sealed class AeroSpatialLab : MonoBehaviour
         arrow=AeroHudView.AddPanelImage(Guide,"Arrow",AeroUiIcons.Get("arrow-right"),new Vector2(-98,0),Vector2.one*26,AeroUiTokens.Mint).rectTransform;
         bearing=AeroDemoCards.Label(Guide,"Bearing","",16,0,194,38,21,AeroUiTokens.Ink,true);
         Guide.gameObject.SetActive(false);
-        Tool = AeroDemoCards.Action(hand,"MonoTool","视场变焦",new Vector2(0,-54),new Vector2(134,44),Toggle);
-        Panel = CanvasAt("LabControls",new Vector2(640,316),.0008f);
+        Tool = AeroDemoCards.Action(hand,"MonoTool","视场",Vector2.zero,new Vector2(52,46),Toggle);
+        Tool.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
+        AeroUiIcons.Apply(Tool,"binoculars",24);
+        Panel = CanvasAt("LabControls",new Vector2(640,308),.0008f);
+        Panel.GetComponent<Canvas>().sortingOrder=20;
         Panel.localPosition=new Vector3(0,-.25f,.85f);
         var back=AeroHudView.AddPanelImage(Panel,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero,Panel.sizeDelta,AeroUiTokens.ToolPanelFill);
         back.type=Image.Type.Sliced;
         back.pixelsPerUnitMultiplier=3;
         back.gameObject.AddComponent<AeroGlassSurface>().Initialize(back.color);
-        AeroDemoCards.Label(Panel,"Warning","人眼视场实验 · 支持单筒/双筒目镜，仅限静止短时体验",0,124,620,40,21,AeroUiTokens.Ink,true);
+        AeroDemoCards.Label(Panel,"Warning","人眼视场实验 · 单/双筒目镜，仅限静止短时体验",-298,122,496,36,20,AeroUiTokens.Ink);
+        CollapseButton=AeroDemoCards.Action(Panel,"Collapse","收起",new Vector2(232,122),new Vector2(42,40),Collapse);
+        CollapseButton.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
+        AeroUiIcons.Apply(CollapseButton,"chevron-down",22);
+        exitButton=AeroDemoCards.Action(Panel,"Exit","退出",new Vector2(284,122),new Vector2(42,40),Hide);
+        exitButton.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
+        AeroUiIcons.Apply(exitButton,"close",22);
         for(int i=0;i<4;i++)
         {
             int side=i-1;
             eyeButtons[i]=AeroDemoCards.Action(Panel,"Eye"+i,new[]{"关闭","左眼","右眼","双眼"}[i],
-                new Vector2(-216+i*144,66),new Vector2(128,44),()=>Choose(side));
+                new Vector2(-216+i*144,64),new Vector2(128,44),()=>Choose(side));
         }
-        formButtons[0]=AeroDemoCards.Action(Panel,"Form0","全视野",new Vector2(-96,10),new Vector2(172,42),()=>SetEyepiece(false));
-        formButtons[1]=AeroDemoCards.Action(Panel,"Form1","目镜",new Vector2(96,10),new Vector2(172,42),()=>SetEyepiece(true));
-        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-58),new Vector2(440,40),30,180,60,1,
-            x=>x.ToString("0")+"°",v=>{if(Selected>=0)remaining=TimeoutSeconds;Refresh();});
-        movement=AeroDemoCards.Action(Panel,"Motion","静止",new Vector2(0,-124),new Vector2(144,40),()=>SetMoving(!Moving));
-        var fade=AeroDemoCards.Action(Panel,"SkyFade","抬头渐显",new Vector2(-164,-124),new Vector2(144,40),
-            ()=>hud.Sky.FadeOnLookUp=!hud.Sky.FadeOnLookUp);
-        fade.onClick.AddListener(()=>fade.GetComponent<Image>().color=hud.Sky.FadeOnLookUp?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill);
-        AeroDemoCards.Action(Panel,"Exit","退出",new Vector2(164,-124),new Vector2(110,40),Hide);
+        AeroUiIcons.Label(eyeButtons[0],"eye-off","关闭",20,20);
+        formButtons[0]=AeroDemoCards.Action(Panel,"Form0","全视野",new Vector2(-96,8),new Vector2(176,42),()=>SetEyepiece(false));
+        AeroUiIcons.Label(formButtons[0],"maximize","全视野",20,20);
+        formButtons[1]=AeroDemoCards.Action(Panel,"Form1","目镜",new Vector2(96,8),new Vector2(176,42),()=>SetEyepiece(true));
+        AeroUiIcons.Label(formButtons[1],"eyepiece-field-of-view","目镜",20,20);
+        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-58),new Vector2(480,40),30,180,60,1,
+            x=>x.ToString("0")+"°",v=>{if(Selected>=0)remaining=TimeoutSeconds;UpdateCollapsedLabel();Refresh();});
+        fadeButton=AeroDemoCards.Action(Panel,"SkyFade","抬头渐显",new Vector2(-112,-118),new Vector2(188,42),
+            ()=>{hud.Sky.FadeOnLookUp=!hud.Sky.FadeOnLookUp;RefreshButtons();});
+        AeroUiIcons.Label(fadeButton,"globe","抬头渐显",20,20);
+        movement=AeroDemoCards.Action(Panel,"Motion","静止",new Vector2(112,-118),new Vector2(188,42),()=>SetMoving(!Moving));
+        AeroUiIcons.Label(movement,"steps","静止",20,20);
+        CollapsedPill=CanvasAt("LabCollapsed",new Vector2(118,44),.0008f);
+        CollapsedPill.GetComponent<Canvas>().sortingOrder=20;
+        CollapsedPill.localPosition=new Vector3(.26f,-.26f,.85f);
+        ExpandButton=AeroDemoCards.Action(CollapsedPill,"ExpandLab","60°",Vector2.zero,new Vector2(118,44),Expand);
+        AeroUiIcons.Label(ExpandButton,"sliders","60°",20,20);
+        CollapsedPill.gameObject.SetActive(false);
         hud.Sky.Route.Changed+=OnRouteChanged;
         RefreshButtons();
         Panel.gameObject.SetActive(false);
@@ -137,9 +164,43 @@ public sealed class AeroSpatialLab : MonoBehaviour
         return root;
     }
 
+    void UpdateCollapsedLabel()
+    {
+        if(ExpandButton==null || Field==null)return;
+        AeroUiIcons.Label(ExpandButton,"sliders",Field.Value.ToString("0")+"°",20,20);
+    }
+
+    public void Collapse()
+    {
+        if(Panel==null || CollapsedPill==null)return;
+        UpdateCollapsedLabel();
+        Panel.gameObject.SetActive(false);
+        CollapsedPill.gameObject.SetActive(true);
+        hud.ClearPresses();
+        Physics.SyncTransforms();
+    }
+
+    public void Expand()
+    {
+        if(Panel==null || CollapsedPill==null)return;
+        CollapsedPill.gameObject.SetActive(false);
+        Panel.gameObject.SetActive(true);
+        RefreshButtons();
+        hud.ClearPresses();
+        Physics.SyncTransforms();
+    }
+
+    public void SetHover(Button left,Button right)
+    {
+        if(hoverLeft==left && hoverRight==right)return;
+        hoverLeft=left;hoverRight=right;
+        RefreshButtons();
+    }
+
     public void Toggle()
     {
         if(Panel.gameObject.activeSelf) Hide();
+        else if(CollapsedPill!=null && CollapsedPill.gameObject.activeSelf) Expand();
         else Panel.gameObject.SetActive(true);
     }
 
@@ -148,6 +209,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         Choose(-1);
         ReleaseResources();
         Panel.gameObject.SetActive(false);
+        if(CollapsedPill)CollapsedPill.gameObject.SetActive(false);
     }
 
     public void SetEyepiece(bool value)
@@ -164,13 +226,24 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void Choose(int side)
     {
         if(Moving && side>=0){hud.Feedback.Notify("先切回静止");return;}
+        int prev=Selected;
         Selected=Mathf.Clamp(side,-1,2);
         if(Selected<0)
         {
             if(screen)screen.gameObject.SetActive(false);
             if(TeleCamera)TeleCamera.enabled=false;
+            if(prev>=0 && zoomYielded)
+            {
+                zoomYielded=false;
+                if(zoom!=null && !zoom.gameObject.activeSelf)zoom.gameObject.SetActive(true);
+            }
             RefreshButtons();
             return;
+        }
+        if(prev<0 && zoom!=null && zoom.gameObject.activeSelf)
+        {
+            zoomYielded=true;
+            zoom.gameObject.SetActive(false);
         }
         if(!screen)
         {
@@ -281,16 +354,35 @@ public sealed class AeroSpatialLab : MonoBehaviour
     void RefreshButtons()
     {
         for(int i=0;i<eyeButtons.Length;i++)
-            PaintOption(eyeButtons[i],i-1==Selected);
-        PaintOption(formButtons[0],!EyepieceMode);
-        PaintOption(formButtons[1],EyepieceMode);
+            PaintOption(eyeButtons[i],i-1==Selected,eyeButtons[i]==hoverLeft||eyeButtons[i]==hoverRight);
+        PaintOption(formButtons[0],!EyepieceMode,formButtons[0]==hoverLeft||formButtons[0]==hoverRight);
+        PaintOption(formButtons[1],EyepieceMode,formButtons[1]==hoverLeft||formButtons[1]==hoverRight);
+        if(fadeButton!=null)
+            PaintOption(fadeButton,hud!=null && hud.Sky!=null && hud.Sky.FadeOnLookUp,fadeButton==hoverLeft||fadeButton==hoverRight);
+        if(movement!=null)
+        {
+            bool hover=movement==hoverLeft||movement==hoverRight;
+            movement.GetComponent<Image>().color=hover?AeroUiTokens.ButtonHover:Moving?new Color(.34f,.24f,.10f,1f):AeroUiTokens.ButtonFill;
+            var tint=Moving?AeroUiTokens.Amber:AeroUiTokens.Ink;
+            var label=movement.GetComponentInChildren<TextMeshProUGUI>(true);
+            if(label)label.color=tint;
+            AeroUiIcons.Tint(movement,tint);
+        }
+        if(CollapseButton!=null)
+            CollapseButton.GetComponent<Image>().color=CollapseButton==hoverLeft||CollapseButton==hoverRight?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
+        if(exitButton!=null)
+            exitButton.GetComponent<Image>().color=exitButton==hoverLeft||exitButton==hoverRight?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
+        if(ExpandButton!=null)
+            ExpandButton.GetComponent<Image>().color=ExpandButton==hoverLeft||ExpandButton==hoverRight?AeroUiTokens.ButtonHover:new Color(.20f,.31f,.28f,1f);
     }
 
-    static void PaintOption(Button button,bool active)
+    static void PaintOption(Button button,bool active,bool hover)
     {
         if(button==null)return;
-        button.GetComponent<Image>().color=active?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
-        button.GetComponentInChildren<TextMeshProUGUI>().color=active?AeroUiTokens.Mint:AeroUiTokens.Ink;
+        button.GetComponent<Image>().color=hover?AeroUiTokens.ButtonHover:active?new Color(.20f,.31f,.28f,1f):AeroUiTokens.ButtonFill;
+        var tint=active?AeroUiTokens.Mint:AeroUiTokens.Ink;
+        button.GetComponentInChildren<TextMeshProUGUI>(true).color=tint;
+        AeroUiIcons.Tint(button,tint);
     }
 
     void Refresh()

@@ -43,8 +43,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
                 case "Backing": part.sizeDelta = size; break;
                 case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
                 case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
-                case "AimLock": case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
-                case "CloseWidget_zoom": part.anchoredPosition += delta; break;
+                case "AimLock": case "CloseWidget_zoom": part.anchoredPosition += delta; break;
+                case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
                 case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
                 case "ZoomWaiting": break;
                 default: part.anchoredPosition -= Vector2.up * delta.y; break;
@@ -53,11 +53,48 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         frozenFrame.GetChild(0).GetComponent<RectTransform>().sizeDelta = frozenFrame.sizeDelta;
         var aperture = viewfinder.rectTransform.sizeDelta;
         ZoomCamera.aspect = aperture.x / aperture.y;
+        if (target != null) EnsureTarget();
         MarkFrameStale();
         CalibrateProjection();
     }
 
     float turnedFor;
+    Button hoverLeft, hoverRight;
+
+    public void SetHover(Button left, Button right)
+    {
+        if (hoverLeft == left && hoverRight == right) return;
+        hoverLeft = left;
+        hoverRight = right;
+        if (canvas != null) RefreshState();
+    }
+
+    void EnsureTarget()
+    {
+        var aperture = viewfinder.rectTransform.sizeDelta;
+        float aspect = Mathf.Max(.25f, aperture.x / Mathf.Max(1f, aperture.y));
+        int w = aspect >= 1f ? 1024 : Mathf.Clamp(Mathf.RoundToInt(1024f * aspect), 256, 1024);
+        int h = aspect >= 1f ? Mathf.Clamp(Mathf.RoundToInt(1024f / aspect), 256, 1024) : 1024;
+        w = (w + 3) & ~3;
+        h = (h + 3) & ~3;
+        if (target != null && target.width == w && target.height == h) return;
+        var next = new RenderTexture(w, h, 16, RenderTextureFormat.ARGB32)
+            { name = "AeroTelephotoFrame", antiAliasing = 1, useMipMap = false, filterMode = FilterMode.Bilinear };
+        if (!next.Create())
+        {
+            Destroy(next);
+            return;
+        }
+        if (target != null)
+        {
+            if (target.IsCreated()) Graphics.Blit(target, next);
+            target.Release();
+            Destroy(target);
+        }
+        target = next;
+        ZoomCamera.targetTexture = target;
+        viewfinder.texture = target;
+    }
 
     internal static void Build(RectTransform root, Camera camera)
     {
@@ -94,10 +131,12 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             new Vector2(0, -76), new Vector2(192, 22), AeroUiTokens.ButtonFill);
         status = AeroDemoCards.Label(transform, "ZoomStatus", "", 0, -76, 238, 24, 18, AeroUiTokens.Amber, true);
 
-        two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-168, -115), new Vector2(46, 38), () => SetMagnification(2));
-        four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-110, -115), new Vector2(46, 38), () => SetMagnification(4));
-        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(161, -115), new Vector2(66, 38), ToggleFrozen);
+        two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-170, -115), new Vector2(44, 38), () => SetMagnification(2));
+        four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-120, -115), new Vector2(44, 38), () => SetMagnification(4));
+        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(168, -115), new Vector2(44, 38), ToggleFrozen);
         caption = freeze.GetComponentInChildren<TextMeshProUGUI>();
+        caption.fontSize = 15;
+        AeroUiIcons.Apply(freeze, "pause", 22);
 
         var cameraObject = new GameObject("AeroTelephotoCamera");
         if (eye != null) cameraObject.transform.SetParent(eye.transform, false);
@@ -117,16 +156,20 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.allowXRRendering = false;
         data.renderShadows = false;
         data.renderPostProcessing = false;
-        lockButton=AeroDemoCards.Action(transform,"AimLock","随头",new Vector2(100,113),new Vector2(86,38),()=>{
+        lockButton=AeroDemoCards.Action(transform,"AimLock","随头",new Vector2(132,116),new Vector2(44,38),()=>{
             if(Locked){Locked=false;MarkFrameStale();}
             else Lock(eye.transform.forward,Magnification);
         });
-        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(0,-109),new Vector2(150,40),
+        lockButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
+        AeroUiIcons.Apply(lockButton, "crosshair", 22);
+        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(-6,-109),new Vector2(154,40),
             1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
         var value = (RectTransform)ZoomSlider.transform.Find("Value");
-        value.sizeDelta = new Vector2(62,30);
-        value.anchoredPosition = new Vector2(61,-6);
-        value.GetComponent<TextMeshProUGUI>().fontSize = 17;
+        value.sizeDelta = new Vector2(58,32);
+        value.anchoredPosition = new Vector2(82,-6);
+        var valueText = value.GetComponent<TextMeshProUGUI>();
+        valueText.alignment = TextAlignmentOptions.Left;
+        valueText.fontSize = 20;
         SetMagnification(2);
     }
 
@@ -211,12 +254,32 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         caption.text = Frozen ? "实时" : "定格";
         caption.color = Frozen ? AeroUiTokens.Amber : AeroUiTokens.Ink;
         freeze.interactable = Frozen || (hasFrame && frameFresh);
+        AeroUiIcons.Set(freeze, Frozen ? "play" : "pause");
+        bool freezeHover = freeze.interactable && (freeze == hoverLeft || freeze == hoverRight);
+        freeze.GetComponent<Image>().color = !freeze.interactable ? new Color(.08f, .11f, .12f, .45f)
+            : freezeHover ? AeroUiTokens.ButtonHover
+            : Frozen ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
+        AeroUiIcons.Tint(freeze, Frozen ? AeroUiTokens.Amber : (freeze.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
         lockButton.interactable=!Frozen && !moving;
-        lockButton.GetComponentInChildren<TextMeshProUGUI>().text=Locked?"锁定":"随头";
+        lockButton.GetComponentInChildren<TextMeshProUGUI>(true).text=Locked?"锁定":"随头";
+        AeroUiIcons.Set(lockButton, Locked ? "pushpin" : "crosshair");
+        bool lockHover = lockButton.interactable && (lockButton == hoverLeft || lockButton == hoverRight);
+        lockButton.GetComponent<Image>().color = !lockButton.interactable ? new Color(.08f, .11f, .12f, .45f)
+            : lockHover ? AeroUiTokens.ButtonHover
+            : Locked ? new Color(.20f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
+        AeroUiIcons.Tint(lockButton, Locked ? AeroUiTokens.Mint : (lockButton.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
         ZoomSlider.SetInteractable(!Frozen && !moving);
         two.interactable = four.interactable = !Frozen && !moving;
-        two.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 2 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
-        four.GetComponentInChildren<TextMeshProUGUI>().color = Magnification == 4 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        bool twoSelected = Mathf.Approximately(Magnification, 2f);
+        bool fourSelected = Mathf.Approximately(Magnification, 4f);
+        two.GetComponent<Image>().color = !two.interactable ? new Color(.08f, .11f, .12f, .45f)
+            : two == hoverLeft || two == hoverRight ? AeroUiTokens.ButtonHover
+            : twoSelected ? new Color(.20f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
+        four.GetComponent<Image>().color = !four.interactable ? new Color(.08f, .11f, .12f, .45f)
+            : four == hoverLeft || four == hoverRight ? AeroUiTokens.ButtonHover
+            : fourSelected ? new Color(.20f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
+        two.GetComponentInChildren<TextMeshProUGUI>().color = twoSelected ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        four.GetComponentInChildren<TextMeshProUGUI>().color = fourSelected ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
     }
 
     bool moving;
@@ -268,13 +331,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         if (moving || Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
         ZoomCamera.transform.rotation=Locked?lockedRotation:eye.transform.rotation;
-        if (target == null)
-        {
-            target = new RenderTexture(512, 320, 16, RenderTextureFormat.ARGB32)
-                { name = "AeroTelephotoFrame", antiAliasing = 1, useMipMap = false, filterMode = FilterMode.Bilinear };
-            ZoomCamera.targetTexture = target;
-            viewfinder.texture = target;
-        }
+        EnsureTarget();
+        if (target == null) return;
         if (!target.IsCreated())
         {
             InvalidateFrame();

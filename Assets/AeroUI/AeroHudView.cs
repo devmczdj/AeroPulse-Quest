@@ -50,7 +50,7 @@ public class AeroHudView : MonoBehaviour
         bool hover = left == MapButton || right == MapButton;
         MapButton.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
         mapButtonLabel.color = hover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
-        MapView.SetHover(left == MapView.AdvanceButton || right == MapView.AdvanceButton);
+        MapView.SetHover(left, right);
         bool settingsHover = left == SettingsButton || right == SettingsButton;
         SettingsButton.GetComponent<Image>().color = settingsHover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
         settingsLabel.color = settingsHover ? AeroUiTokens.Mint : AeroUiTokens.Ink;

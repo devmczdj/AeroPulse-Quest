@@ -894,9 +894,41 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
         finally{suppressChanges=false;}
     }
+    public bool ToggleDailyWidget(string key)
+    {
+        var p = FindPanel(key);
+        if (p == null || p == main || p == small || Editing || Dragging) return false;
+        if (p.Root.gameObject.activeSelf)
+        {
+            if (p.Key == "zoom") transientZoom = false;
+            owner.Widgets.SetItemVisible(key, false);
+            SetEditUI(false);
+            owner.ClearPresses();
+            Physics.SyncTransforms();
+            return false;
+        }
+        bool needsPlace = !p.Placed || NeedsRecallFor(p) || (p.Anchor == AeroWindowAnchor.Hand && !owner.HandEntry.AnchorTracked);
+        if (needsPlace)
+        {
+            if (!TryWidgetPosition(p, AeroWindowAnchor.Follow, out var pos))
+                pos = eye.transform.TransformPoint(PreferredWidgetPosition(p));
+            p.Anchor = AeroWindowAnchor.Follow;
+            p.Pinned = false;
+            p.Follow.SetMode(p.Speed);
+            PlaceWidget(p, pos);
+        }
+        owner.Widgets.SetItemVisible(key, true);
+        SetRendering(p, !paused);
+        if (p.Key == "zoom") transientZoom = true;
+        SetEditUI(false);
+        owner.ClearPresses();
+        Physics.SyncTransforms();
+        return true;
+    }
+
     public bool CanInteract(Transform t)
     {
-        if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing || t==owner.ToolsEntry.BoxTool.transform || t==owner.ToolsEntry.Lab.Tool.transform;
+        if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing ? t==owner.ToolsEntry.Button.transform : owner.ToolsEntry.IsDailyControl(t);
         if(t.IsChildOf(owner.Widgets.CatalogRoot))return Editing;
         foreach(var p in panels)if(t.IsChildOf(p.Root))return p.Canvas.enabled;
         return true;

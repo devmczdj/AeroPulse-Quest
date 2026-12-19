@@ -43,17 +43,17 @@ public class HandBackHudEntry : MonoBehaviour
 
     public void BuildPalm(AeroRouteDemo route)
     {
-        var root = AeroHudView.NewRect("PalmTerrain", null, Vector2.zero, new Vector2(760,390));
+        var root = AeroHudView.NewRect("PalmTerrain", null, Vector2.zero, new Vector2(540,340));
         var canvas = root.gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.worldCamera = eye;
-        root.localScale = Vector3.one * .00036f;
+        root.localScale = Vector3.one * .00046f;
         var glass = AeroHudView.AddPanelImage(root,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero,root.sizeDelta,AeroUiTokens.ToolPanelFill);
         glass.type = UnityEngine.UI.Image.Type.Sliced;
         glass.pixelsPerUnitMultiplier = 3;
         glass.gameObject.AddComponent<AeroGlassSurface>().Initialize(glass.color);
-        PalmMap = AeroMapView.Build(root,route);
+        PalmMap = AeroMapView.Build(root,route,true);
         root.gameObject.SetActive(false);
     }
 
@@ -80,18 +80,23 @@ public class HandBackHudEntry : MonoBehaviour
         DataShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandData","DATA",new Vector2(92,48),new Vector2(96,38),new Vector3(100,44,8));
         SkyShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandSky","SKY",new Vector2(92,0),new Vector2(96,38),new Vector3(100,44,8));
         RecallShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandRecall","RECALL",new Vector2(92,-48),new Vector2(96,38),new Vector3(100,44,8));
-        var mapShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandMap","MAP",new Vector2(-76,0),new Vector2(70,42),new Vector3(74,46,8));
+        var mapShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandMap","MAP",new Vector2(-76,0),new Vector2(58,42),new Vector3(62,46,8));
+        mapShortcut.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
         mapShortcut.onClick.AddListener(hud.ShowMapDetail);
+        AeroUiIcons.Apply(mapShortcut,"map",24);
         AeroUiIcons.Apply(DataShortcut,"heart-pulse",24);AeroUiIcons.Apply(SkyShortcut,"globe",24);AeroUiIcons.Apply(RecallShortcut,"crosshair",24);
         templeGroup=AeroHudView.NewRect("HandTempleShortcuts",ShortcutRoot,Vector2.zero,new Vector2(280,180));
         TempleButtons=new UnityEngine.UI.Button[4];
+        string[] templeIcons={"browser","eye-off","sun","rotate-ccw"};
         for(int i=0;i<TempleButtons.Length;i++)
         {
             int gesture=i;
             TempleButtons[i]=AeroDemoCards.Action(templeGroup,"HandTempleGesture"+i,AeroDemoCards.GestureLabel(i),
                 new Vector2(70+i%2*57,27-i/2*49),new Vector2(52,42),()=>hud.RunTempleGesture(gesture));
+            TempleButtons[i].GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
+            AeroUiIcons.Apply(TempleButtons[i],templeIcons[i],22);
         }
-        shortcutButtons=new[]{DataShortcut,SkyShortcut,RecallShortcut,TempleButtons[0],TempleButtons[1],TempleButtons[2],TempleButtons[3]};
+        shortcutButtons=new[]{DataShortcut,SkyShortcut,RecallShortcut,mapShortcut,TempleButtons[0],TempleButtons[1],TempleButtons[2],TempleButtons[3]};
         SetTempleShortcuts(false);
         shortcutFills=new UnityEngine.UI.Image[shortcutButtons.Length];
         for(int i=0;i<shortcutButtons.Length;i++)shortcutFills[i]=shortcutButtons[i].GetComponent<UnityEngine.UI.Image>();

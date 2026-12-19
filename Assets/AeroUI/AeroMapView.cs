@@ -4,19 +4,25 @@ using UnityEngine;
 public class AeroMapView : MonoBehaviour
 {
     public UnityEngine.UI.Button AdvanceButton { get; private set; }
+    public UnityEngine.UI.Button ClearButton { get; private set; }
     public RectTransform CurrentMarker { get; private set; }
     public RectTransform NextMarker { get; private set; }
     public TextMeshProUGUI CurrentLabel { get; private set; }
     public TextMeshProUGUI NextLabel { get; private set; }
+    public TextMeshProUGUI PickedLabel { get; private set; }
     TextMeshProUGUI stepLabel;
     TextMeshProUGUI advanceLabel;
     AeroRouteDemo route;
+    bool compactMode;
+    UnityEngine.UI.Button hoverLeft, hoverRight;
 
-    public static AeroMapView Build(Transform parent, AeroRouteDemo route)
+    public static AeroMapView Build(Transform parent, AeroRouteDemo route, bool compact = false)
     {
-        var root = AeroHudView.NewRect("MapContent", parent, Vector2.zero, new Vector2(760, 430));
+        var size = compact ? new Vector2(540, 340) : new Vector2(760, 430);
+        var root = AeroHudView.NewRect("MapContent", parent, Vector2.zero, size);
         var view = root.gameObject.AddComponent<AeroMapView>();
         view.route = route;
+        view.compactMode = compact;
         view.Create();
         route.Changed += view.Refresh;
         view.Refresh();
@@ -71,10 +77,12 @@ public class AeroMapView : MonoBehaviour
 
     void Create()
     {
-        var board = AeroHudView.NewRect("RouteBoard", transform, new Vector2(-128, -6), new Vector2(432, 232));
+        var boardPos = compactMode ? new Vector2(0, 14) : new Vector2(-128, -6);
+        var boardSize = compactMode ? new Vector2(492, 236) : new Vector2(432, 232);
+        var board = AeroHudView.NewRect("RouteBoard", transform, boardPos, boardSize);
         Board = board;
         board.gameObject.AddComponent<UnityEngine.UI.Button>();
-        board.gameObject.AddComponent<BoxCollider>().size = new Vector3(432,232,8);
+        board.gameObject.AddComponent<BoxCollider>().size = new Vector3(boardSize.x, boardSize.y, 8);
         Contours(board);
         for (int i = 1; i < route.Count; i++)
             Line(board, "RouteSegment" + i, route.StopAt(i - 1).Position, route.StopAt(i).Position,
@@ -96,43 +104,129 @@ public class AeroMapView : MonoBehaviour
         NextMarker.localRotation = Quaternion.Euler(0, 0, 45);
         target = AeroHudView.AddPanelImage(board, "Picked", AeroUiSprites.Dot, Vector2.zero,
             new Vector2(20,20), AeroUiTokens.Amber).rectTransform;
-        Label(transform, "MapOrientation", AeroRouteDemo.Disclosure, new Vector2(-336, 104),
-              new Vector2(220, 26), 18, AeroUiTokens.Secondary);
-        Label(transform, "CurrentHeading", "当前位置", new Vector2(112, 88),
-              new Vector2(240, 28), 18, AeroUiTokens.Mint);
-        CurrentLabel = Label(transform, "MapCurrent", "", new Vector2(112, 55),
-                             new Vector2(240, 36), 22, AeroUiTokens.Ink);
-        Label(transform, "NextHeading", "下一站", new Vector2(112, 12),
-              new Vector2(240, 28), 18, AeroUiTokens.Amber);
-        NextLabel = Label(transform, "MapNext", "", new Vector2(112, -20),
-                          new Vector2(240, 36), 22, AeroUiTokens.Ink);
-        stepLabel = Label(transform, "DemoPosition", "", new Vector2(112, -55),
-                          new Vector2(240, 28), 18, AeroUiTokens.Secondary);
-        AdvanceButton = AeroHudView.ActionButton(transform, "AdvanceDemo", "ADVANCE",
-            new Vector2(244, -94), new Vector2(208, 52), new Vector3(216, 56, 8));
-        advanceLabel = AdvanceButton.GetComponentInChildren<TextMeshProUGUI>();advanceLabel.font=AeroUiFonts.Interface;
-        AdvanceButton.onClick.AddListener(route.Advance);
-        AeroDemoCards.Action(transform, "ClearPoint", "清除标定", new Vector2(244,-152),
-            new Vector2(208,42), () => route.SetDestination(null));
+        if (compactMode)
+        {
+            Label(transform, "MapOrientation", AeroRouteDemo.Disclosure, new Vector2(-246, 148),
+                  new Vector2(210, 26), 17, AeroUiTokens.Secondary);
+            PickedLabel = AeroHudView.Text(transform, "PickedInfo", "", new Vector2(246, 148),
+                  new Vector2(276, 28), 19, AeroUiFonts.Interface, AeroUiTokens.Secondary, TextAlignmentOptions.Right, 0, 0);
+            PickedLabel.rectTransform.pivot = new Vector2(1f, .5f);
+            CurrentLabel = Label(transform, "MapCurrent", "", new Vector2(-246, -134),
+                                 new Vector2(340, 30), 19, AeroUiTokens.Ink);
+            NextLabel = Label(transform, "MapNext", "", Vector2.zero, new Vector2(10, 10), 16, AeroUiTokens.Ink);
+            NextLabel.enabled = false;
+            stepLabel = Label(transform, "DemoPosition", "", Vector2.zero, new Vector2(10, 10), 16, AeroUiTokens.Secondary);
+            stepLabel.enabled = false;
+            AdvanceButton = AeroHudView.ActionButton(transform, "AdvanceDemo", "下一站",
+                new Vector2(154, -134), new Vector2(64, 44), new Vector3(68, 48, 8));
+            advanceLabel = AdvanceButton.GetComponentInChildren<TextMeshProUGUI>();
+            advanceLabel.font = AeroUiFonts.Interface;
+            advanceLabel.fontSize = 15;
+            AeroUiIcons.Apply(AdvanceButton, "arrow-right", 24);
+            AdvanceButton.onClick.AddListener(route.Advance);
+            ClearButton = AeroDemoCards.Action(transform, "ClearPoint", "清除", new Vector2(226, -134),
+                new Vector2(52, 44), () => route.SetDestination(null));
+            ClearButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
+            AeroUiIcons.Apply(ClearButton, "trash", 22);
+        }
+        else
+        {
+            Label(transform, "MapOrientation", AeroRouteDemo.Disclosure, new Vector2(-336, 104),
+                  new Vector2(220, 26), 18, AeroUiTokens.Secondary);
+            Label(transform, "CurrentHeading", "当前位置", new Vector2(112, 88),
+                  new Vector2(240, 28), 18, AeroUiTokens.Mint);
+            CurrentLabel = Label(transform, "MapCurrent", "", new Vector2(112, 55),
+                                 new Vector2(240, 36), 22, AeroUiTokens.Ink);
+            Label(transform, "NextHeading", "下一站", new Vector2(112, 12),
+                  new Vector2(240, 28), 18, AeroUiTokens.Amber);
+            NextLabel = Label(transform, "MapNext", "", new Vector2(112, -20),
+                              new Vector2(240, 36), 22, AeroUiTokens.Ink);
+            stepLabel = Label(transform, "DemoPosition", "", new Vector2(112, -55),
+                              new Vector2(240, 28), 18, AeroUiTokens.Secondary);
+            AdvanceButton = AeroHudView.ActionButton(transform, "AdvanceDemo", "ADVANCE",
+                new Vector2(244, -94), new Vector2(208, 52), new Vector3(216, 56, 8));
+            advanceLabel = AdvanceButton.GetComponentInChildren<TextMeshProUGUI>();advanceLabel.font=AeroUiFonts.Interface;
+            AdvanceButton.onClick.AddListener(route.Advance);
+            ClearButton = AeroDemoCards.Action(transform, "ClearPoint", "清除标定", new Vector2(244,-152),
+                new Vector2(208,42), () => route.SetDestination(null));
+            AeroUiIcons.Label(ClearButton, "trash", "清除标定", 20, 20);
+        }
     }
 
     void Refresh()
     {
-        target.gameObject.SetActive(route.Destination.HasValue);
-        if (route.Destination.HasValue) target.anchoredPosition = route.Destination.Value;
+        bool hasDest = route.Destination.HasValue;
+        target.gameObject.SetActive(hasDest);
+        if (hasDest) target.anchoredPosition = route.Destination.Value;
         CurrentMarker.anchoredPosition = route.Current.Position;
         NextMarker.gameObject.SetActive(route.NextIndex >= 0);
         if (route.NextIndex >= 0) NextMarker.anchoredPosition = route.StopAt(route.NextIndex).Position;
-        CurrentLabel.text = route.Current.Name;
-        NextLabel.text = route.NextName;
-        stepLabel.text = "演示 " + (route.CurrentIndex + 1) + " / " + route.Count;
+        if (compactMode)
+        {
+            CurrentLabel.text = route.Current.DisplayName + " → " +
+                (route.NextIndex >= 0 ? route.StopAt(route.NextIndex).DisplayName : "终点");
+            if (PickedLabel != null)
+            {
+                if (hasDest)
+                {
+                    var p = route.Destination.Value;
+                    PickedLabel.text = $"{route.PlaceName(p)} · {route.DistanceKm(p):0.0}km · {route.Elevation(p)}m";
+                    PickedLabel.color = AeroUiTokens.Amber;
+                }
+                else
+                {
+                    PickedLabel.text = "点按地图标定目的地";
+                    PickedLabel.color = AeroUiTokens.Secondary;
+                }
+            }
+            AeroUiIcons.Set(AdvanceButton, route.NextIndex < 0 ? "rotate-ccw" : "arrow-right");
+        }
+        else
+        {
+            CurrentLabel.text = route.Current.Name;
+            NextLabel.text = route.NextName;
+            stepLabel.text = "演示 " + (route.CurrentIndex + 1) + " / " + route.Count;
+        }
         advanceLabel.text = route.NextIndex < 0 ? "重新开始" : "下一站";
+        if (ClearButton != null) ClearButton.interactable = hasDest;
+        PaintButtons();
     }
 
     public void SetHover(bool hover)
     {
-        AdvanceButton.GetComponent<UnityEngine.UI.Image>().color = hover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
-        advanceLabel.color = hover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
+        hoverLeft = hover ? AdvanceButton : null;
+        hoverRight = null;
+        PaintButtons();
+    }
+
+    public void SetHover(UnityEngine.UI.Button left, UnityEngine.UI.Button right)
+    {
+        if (hoverLeft == left && hoverRight == right) return;
+        hoverLeft = left;
+        hoverRight = right;
+        PaintButtons();
+    }
+
+    void PaintButtons()
+    {
+        if (AdvanceButton != null)
+        {
+            bool advHover = AdvanceButton == hoverLeft || AdvanceButton == hoverRight;
+            AdvanceButton.GetComponent<UnityEngine.UI.Image>().color = advHover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
+            advanceLabel.color = advHover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
+            AeroUiIcons.Tint(AdvanceButton, advHover ? AeroUiTokens.Mint : AeroUiTokens.Ink);
+        }
+        if (ClearButton != null)
+        {
+            bool enabled = ClearButton.interactable;
+            bool clrHover = enabled && (ClearButton == hoverLeft || ClearButton == hoverRight);
+            ClearButton.GetComponent<UnityEngine.UI.Image>().color = !enabled ? new Color(.08f, .11f, .12f, .45f)
+                : clrHover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
+            var tint = !enabled ? AeroUiTokens.Tertiary : clrHover ? AeroUiTokens.Amber : AeroUiTokens.Ink;
+            var label = ClearButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (label != null) label.color = tint;
+            AeroUiIcons.Tint(ClearButton, tint);
+        }
     }
 
     static void Line(Transform parent, string name, Vector2 a, Vector2 b, float width, Color color)
