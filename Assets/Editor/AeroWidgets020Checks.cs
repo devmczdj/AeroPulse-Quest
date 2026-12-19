@@ -168,13 +168,18 @@ public static class AeroWidgets020Checks
             var heartCard = l.WidgetRoot("heart");
             heartCard.position = eye.transform.TransformPoint(new Vector3(-.1f,0,.7f));
             heartCard.GetComponent<HudSoftFollow>().CaptureOffset();
+            var expectedHeartOffset = eye.transform.InverseTransformPoint(heartCard.position);
             eye.transform.rotation *= Quaternion.Euler(0,30,0);
             l.AddWidget("next");
             next.position = eye.transform.TransformPoint(new Vector3(.3f,0,2.05f));
             next.GetComponent<HudSoftFollow>().CaptureOffset();
             var spacing = Vector3.Distance(next.position,heartCard.position);
             var snapshot = l.CaptureLayout();
+            var savedHeart = Array.Find(snapshot.panels,p=>p.id=="heart");
+            var saveError=Vector3.Distance(savedHeart.position,expectedHeartOffset);
+            eye.transform.rotation *= Quaternion.Euler(0,25,0);
             l.EndEdit();
+            var exitError=Vector3.Distance(heartCard.GetComponent<HudSoftFollow>().Offset.position,expectedHeartOffset);
             for(int run=0;run<2;run++)
             {
                 if(run==1)Require(l.ApplyLayout(snapshot),"Cannot reload paired widgets");
@@ -188,6 +193,29 @@ public static class AeroWidgets020Checks
                 Require(Vector3.Distance(start,next.position)>1f,"Followers never turned");
             }
             eye.transform.rotation = initial;
+            f.Reset();
+            f.Main.ToggleSettings();
+            f.Main.SettingsView.SelectTab(AeroHudSettingsView.SettingsTab.Display);
+            var slider=f.Main.SettingsView.GlassTransparencySlider;
+            Require(slider.BeginInteraction("right"),"Cannot suspend follow for slider test");
+            var card=h.Follow.transform;
+            var held=card.position;
+            eye.transform.position+=Vector3.right*.22f;
+            l.PrepareFrame(); l.Tick(.02f,false);
+            Require(Vector3.Distance(held,card.position)<.001f,"Slider moved during capture");
+            slider.CancelInteraction();
+            eye.transform.rotation*=Quaternion.Euler(0,40,0);
+            float maxStep=0;
+            for(int frame=0;frame<60;frame++)
+            {
+                var previous=card.position;
+                l.Tick(.02f,false);
+                maxStep=Mathf.Max(maxStep,Vector3.Distance(previous,card.position));
+            }
+            Debug.Log($"Follow check save={saveError:F4} exit={exitError:F4} largest step={maxStep:F4} m");
+            Require(maxStep<.04f && saveError<.001f && exitError<.001f,"Follow jumped or edit heading drifted");
+            Require(Vector3.Distance(held,card.position)>.1f,"Follow failed to resume");
+            eye.transform.rotation=initial;
 
             // Both the main card and a metric use the same orientation/placement contract.
             foreach (var key in new[] { "main", "heart" })
