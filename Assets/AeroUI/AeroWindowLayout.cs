@@ -6,6 +6,7 @@ using UnityEngine.UI;
 // Placement owns the reference frame; a manipulation only edits its pose/size.
 public class AeroWindowLayout : MonoBehaviour
 {
+    Quaternion editHeading;
     public bool Editing {get;private set;}
     public int LayerMask {get;private set;} = 7;
     bool LayerEnabled(AeroEditLayer layer)=>(LayerMask&(1<<(int)layer))!=0;
@@ -271,7 +272,9 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(isSky){owner.RecenterSky();return;}if(Dragging)CancelDrag("");
         if(!Editing&&owner.IsCardOpen){owner.ShowDetailForLayout();selected=main;}
         ResetTransientChrome();transientZoom=false;
-        bool entered=!Editing;Editing=true;ClearShortcuts();toolsRequested=false;EnsureSelection();SetEditUI(true);RefreshTools(true);owner.ClearPresses();
+        bool entered=!Editing;
+        if(entered)editHeading=main.Follow.ViewRotation();
+        Editing=true;ClearShortcuts();toolsRequested=false;EnsureSelection();SetEditUI(true);RefreshTools(true);owner.ClearPresses();
         if(owner.Widgets!=null)owner.Widgets.SetOpen(false);
         if(entered&&owner.Widgets!=null)owner.Widgets.SetKeepOpen(false);
         if(entered&&owner.Feedback!=null)owner.Feedback.Notify("组件工具已收起\n左手手背轻触设置，右手抬起后打开",6f);
@@ -281,10 +284,10 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         ResetTransientChrome();
         transientZoom=false;
         if(Dragging)CancelDrag("");
-        // Editing freezes motion. Rebase visible followers together, even if placed on different headings.
+        // Looking at the Done button must not redefine the layout heading.
         if(Editing)
             foreach(var p in panels)
-                if(p.Anchor==AeroWindowAnchor.Follow && p.Root.gameObject.activeSelf)Remember(p);
+                if(p.Anchor==AeroWindowAnchor.Follow && p.Root.gameObject.activeSelf)Remember(p,editHeading);
         Editing=false;
         toolsRequested=false;
         if(owner.Profiles!=null)owner.Profiles.EndEditing();
@@ -647,7 +650,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     Pose Reference(Panel p)=>p.Anchor==AeroWindowAnchor.Hand?owner.HandEntry.ContactSurface:new Pose(eye.transform.position,eye.transform.rotation);
     static Pose ToLocal(Pose basis,Transform t)=>new Pose(Quaternion.Inverse(basis.rotation)*(t.position-basis.position),Quaternion.Inverse(basis.rotation)*t.rotation);
     void ApplyAttached(Panel p){var basis=Reference(p);p.Root.SetPositionAndRotation(basis.position+basis.rotation*p.Local.position,Facing(p));}
-    void Remember(Panel p){p.Follow.CaptureOffset();if(p.Anchor==AeroWindowAnchor.Hand||p.Anchor==AeroWindowAnchor.View)p.Local=ToLocal(Reference(p),p.Root);p.Saved[(int)p.Anchor]=p.Anchor==AeroWindowAnchor.World?new Pose(p.Root.position,p.Root.rotation):p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset:p.Local;p.HasSaved[(int)p.Anchor]=true;}
+    void Remember(Panel p,Quaternion? heading=null){p.Follow.CaptureOffset(heading??p.Follow.ViewRotation());if(p.Anchor==AeroWindowAnchor.Hand||p.Anchor==AeroWindowAnchor.View)p.Local=ToLocal(Reference(p),p.Root);p.Saved[(int)p.Anchor]=p.Anchor==AeroWindowAnchor.World?new Pose(p.Root.position,p.Root.rotation):p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset:p.Local;p.HasSaved[(int)p.Anchor]=true;}
     Snapshot Capture(Panel p)=>new Snapshot{Frame=p.Telephoto?p.Telephoto.FrameSize:default,World=new Pose(p.Root.position,p.Root.rotation),Local=p.Local,Offset=p.Follow.Offset,Scale=p.Root.localScale,Anchor=p.Anchor,Distance=p.Follow.Distance,Size=p.Follow.UserScale,Mode=p.Follow.Mode,Speed=p.Speed,Pinned=p.Pinned,Placed=p.Placed,Saved=(Pose[])p.Saved.Clone(),HasSaved=(bool[])p.HasSaved.Clone()};
     void Restore(Panel p,Snapshot s){if(p.Telephoto)p.Telephoto.Resize(s.Frame);p.Anchor=s.Anchor;p.Local=s.Local;p.Pinned=s.Pinned;p.Placed=s.Placed;p.Speed=s.Speed;p.Saved=(Pose[])s.Saved.Clone();p.HasSaved=(bool[])s.HasSaved.Clone();p.Follow.RestoreOptions(s.Distance,s.Size,s.Offset,s.Mode,s.Scale.x);p.Root.SetPositionAndRotation(s.World.position,s.World.rotation);p.Root.localScale=s.Scale;p.Follow.SyncView();SetRendering(p,p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked);Face(p);}
     void SaveUndo(Panel p){p.Undo=Capture(p);p.HasUndo=true;}
@@ -903,14 +906,23 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                     if(relevant){owner.ClearPresses();if(Dragging&&p==selected)CancelDrag("");if(!tracked&&owner.Feedback!=null&&(owner.Profiles==null||!owner.Profiles.ModalOpen))owner.Feedback.Notify("请抬起左手，恢复手部组件");}
                 }
             }
-            if((Dragging&&p==selected)||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null){p.Follow.SyncView();if(Dragging&&p==selected&&!resizing)Face(p);continue;}
+            if((Dragging&&p==selected)||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null){if(Dragging&&p==selected&&!resizing)Face(p);continue;}
             if((p.Anchor==AeroWindowAnchor.Hand&&owner.HandEntry.AnchorTracked)||p.Anchor==AeroWindowAnchor.View)ApplyAttached(p);
             Face(p);
         }
         if(Editing)RefreshEditor();
     }
     public void Tick(float dt,bool interacting)
-    {foreach(var p in panels)if(p.Anchor==AeroWindowAnchor.Follow){if(Editing||Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null)p.Follow.SyncView();else p.Follow.Tick(dt,interacting);}}
+    {
+        bool held=Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null;
+        foreach(var p in panels)
+        {
+            if(p.Anchor!=AeroWindowAnchor.Follow)continue;
+            if(Editing)p.Follow.SyncView();
+            else if(held)p.Follow.SuspendMotion();
+            else p.Follow.Tick(dt,interacting);
+        }
+    }
     public bool Raycast(Ray ray,float distance,out RaycastHit hit,Transform ignoreRoot=null)
     {
         if((!ShortcutInput||shortcuts.Count==0)&&!Editing&&!Dragging&&ignoreRoot==null&&(owner.ToolsEntry==null||!owner.ToolsEntry.Visible))return Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
@@ -1060,7 +1072,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             if(p==small)continue;
             Vector3 position=p.Anchor==AeroWindowAnchor.Follow
-                ? (Editing && p.Root.gameObject.activeSelf ? p.Follow.CurrentViewOffset() : p.Follow.Offset.position)
+                ? (Editing && p.Root.gameObject.activeSelf ? p.Follow.OffsetFrom(editHeading) : p.Follow.Offset.position)
                 :p.Anchor==AeroWindowAnchor.World?eye.transform.InverseTransformPoint(p.Root.position):p.Local.position;
             states.Add(new AeroPanelState{frame=p.Telephoto?p.Telephoto.FrameSize:default,id=p.Key,visible=p==main?owner.PreferredMainVisibility:p.Root.gameObject.activeSelf,placed=p.Placed,
                 anchor=(int)p.Anchor,position=position,physicalScale=p.Root.localScale.x,userScale=p.Follow.UserScale,
@@ -1074,6 +1086,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         ResetTransientChrome();transientZoom=false;
         ClearShortcuts();
         state=AeroLayoutProfileStore.ExpandLegacy(state);
+        if(Editing)editHeading=main.Follow.ViewRotation();
         if(Dragging)CancelDrag("");owner.ClearPresses();
         suppressChanges=true;
         try

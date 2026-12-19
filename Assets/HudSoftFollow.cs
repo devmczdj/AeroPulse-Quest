@@ -25,17 +25,18 @@ public class HudSoftFollow : MonoBehaviour
     public void SetUserScale(float value){UserScale=Mathf.Clamp(value,MinScale,MaxScale);ApplyScale();}
     public void ApplyScale()=>transform.localScale=Vector3.one*(scalePerMeter*Distance*UserScale);
     public void SyncView(){if(view!=null)previousViewPosition=view.position;}
-    Quaternion ViewRotation()
+    public Quaternion ViewRotation()
     {
         if(view==null)return Quaternion.identity;
         var f=view.forward;float pitch=Mathf.Clamp(Mathf.Asin(Mathf.Clamp(f.y,-1,1))*Mathf.Rad2Deg,-20,20);
         return Quaternion.Euler(-pitch,Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg,0);
     }
-    public Vector3 CurrentViewOffset() => Quaternion.Inverse(ViewRotation())*(transform.position-view.position);
-    public void CaptureOffset()
+    public Vector3 OffsetFrom(Quaternion heading) => Quaternion.Inverse(heading)*(transform.position-view.position);
+    public void CaptureOffset() => CaptureOffset(ViewRotation());
+    public void CaptureOffset(Quaternion heading)
     {
-        referenceRotation=ViewRotation();
-        Offset=new Pose(Quaternion.Inverse(referenceRotation)*(transform.position-view.position),Quaternion.identity);
+        referenceRotation=heading;
+        Offset=new Pose(OffsetFrom(heading),Quaternion.identity);
         Distance=Mathf.Max(.01f,Offset.position.magnitude);scalePerMeter=transform.localScale.x/(Distance*UserScale);
         outsideTime=pressFreezeTime=0;moving=false;SyncView();
     }
@@ -48,6 +49,11 @@ public class HudSoftFollow : MonoBehaviour
         ApplyOffset();outsideTime=pressFreezeTime=0;moving=false;SyncView();ApplyScale();
     }
     public void ApplyOffset(){transform.SetPositionAndRotation(view.position+referenceRotation*Offset.position,view.rotation);SyncView();}
+    // Keep the held panel stationary while the user leans, without losing its delayed heading.
+    public void SuspendMotion()
+    {
+        if (view.position!=previousViewPosition) CaptureOffset(referenceRotation);
+    }
     public void Tick(float delta,bool interacting)
     {
         if(view==null)return;
