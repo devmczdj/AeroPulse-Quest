@@ -270,7 +270,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             : freezeHover ? AeroUiTokens.ButtonHover
             : Frozen ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
         AeroUiIcons.Tint(freeze, Frozen ? AeroUiTokens.Amber : (freeze.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
-        lockButton.interactable=!Frozen && !moving;
+        lockButton.interactable=!Frozen;
         lockButton.GetComponentInChildren<TextMeshProUGUI>(true).text=Locked?"锁定":"随镜";
         AeroUiIcons.Set(lockButton, Locked ? "pushpin" : "crosshair");
         bool lockHover = lockButton.interactable && (lockButton == hoverLeft || lockButton == hoverRight);
@@ -278,8 +278,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             : lockHover ? AeroUiTokens.ButtonHover
             : Locked ? new Color(.20f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
         AeroUiIcons.Tint(lockButton, Locked ? AeroUiTokens.Mint : (lockButton.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
-        ZoomSlider.SetInteractable(!Frozen && !moving);
-        two.interactable = four.interactable = !Frozen && !moving;
+        ZoomSlider.SetInteractable(!Frozen);
+        two.interactable = four.interactable = !Frozen;
         bool twoSelected = Mathf.Approximately(Magnification, 2f);
         bool fourSelected = Mathf.Approximately(Magnification, 4f);
         two.GetComponent<Image>().color = !two.interactable ? new Color(.08f, .11f, .12f, .45f)
@@ -290,23 +290,6 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             : fourSelected ? new Color(.20f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
         two.GetComponentInChildren<TextMeshProUGUI>().color = twoSelected ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
         four.GetComponentInChildren<TextMeshProUGUI>().color = fourSelected ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
-    }
-
-    bool moving;
-    public void SetMoving(bool value)
-    {
-        moving=value;
-        if(value)
-        {
-            SetCanvasVisible(false);
-            InvalidateFrame();
-        }
-        foreach(var control in new[]{two,four,freeze,lockButton})
-            control.gameObject.SetActive(!value);
-        ZoomSlider.gameObject.SetActive(!value);
-        waiting.text=value?"模拟行进 · 暂停":"等待取景";
-        two.interactable=four.interactable=lockButton.interactable=!value;
-        ZoomSlider.SetInteractable(!value);
     }
 
     void LateUpdate() => Tick(Time.unscaledDeltaTime);
@@ -322,7 +305,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void Tick(float dt)
     {
-        if (moving || eye == null || !canvas.enabled)
+        if (eye == null || !canvas.enabled)
         {
             SetCanvasVisible(false);
             return;
@@ -339,7 +322,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void SyncCamera()
     {
-        if (moving || Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
+        if (Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
         ZoomCamera.transform.rotation = Locked ? lockedRotation : Quaternion.LookRotation(AimDirection, eye.transform.up);
         EnsureTarget();
         if (target == null) return;

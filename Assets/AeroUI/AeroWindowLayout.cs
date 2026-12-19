@@ -765,8 +765,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             if (panel.MetricOpacity == null) continue;
             float distance=Vector3.Distance(eye.transform.position,panel.Root.position);
-            bool reduce=panel.Telephoto && owner.ToolsEntry && owner.ToolsEntry.Lab.Moving ||
-                !Editing && distance>(panel.Reduced ? .7f : 1.3f);
+            bool reduce = !Editing && distance > (panel.Reduced ? .7f : 1.3f);
             if(reduce!=panel.Reduced)
             {
                 panel.Reduced=reduce;

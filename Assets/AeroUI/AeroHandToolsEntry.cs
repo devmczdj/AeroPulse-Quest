@@ -253,7 +253,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
 
     public void BeginBox()
     {
-        if (Lab.Moving || owner.Layout.Editing || unavailable) return;
+        if (owner.Layout.Editing || unavailable) return;
         Selecting=true;
         ready=drawing=false;
         elapsed=0;
@@ -415,7 +415,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
             for(int i=0;i<Specs.Length;i++)
                 if(dockButtons[i]!=null)
                     dockButtons[i].gameObject.SetActive(daily && pinned.Contains(Specs[i].Id));
-            if(BoxTool!=null) BoxTool.interactable = daily && !Lab.Moving;
+            if(BoxTool!=null) BoxTool.interactable = daily;
         }
         if(owner.Layout.Editing && Lab.HasVisibleUi)Lab.Hide();
         if(show||daily)Root.SetPositionAndRotation(Surface.position,Surface.rotation);

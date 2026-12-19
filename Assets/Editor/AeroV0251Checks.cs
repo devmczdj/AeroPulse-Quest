@@ -242,28 +242,9 @@ public static class AeroV0251Checks
         eye.rotation=Quaternion.LookRotation(GameObject.Find("Trail Junction").transform.position-eye.position);
         lab.UpdateGuide();
         Require(!lab.Guide.gameObject.activeSelf,"Guide obscures target");
-        hud.Sky.Show();
-        hud.Sky.FadeOnLookUp=true;
-        for(int i=0;i<10;i++)hud.Sky.Tick(.05f);
-        Require(hud.Sky.Alpha<.01f,"Sky at horizon");
-        eye.rotation=Quaternion.Euler(-30,0,0);
-        for(int i=0;i<10;i++)hud.Sky.Tick(.05f);
-        Require(hud.Sky.Alpha>.99f,"Sky looking up");
-        hud.Sky.Hide();
         eye.rotation=Quaternion.identity;
-        lab.Toggle();
-        lab.Choose(0);
-        lab.SetMoving(true);
-        zoom.TickForChecks(.02f);
-        Require(!zoom.ZoomCamera.enabled && lab.Selected<0 && !lab.AnyTeleCameraEnabled && !zoom.ZoomSlider.Button.interactable,"Motion safety");
+        Require(lab.Panel.Find("SkyFade")==null && lab.Panel.Find("Motion")==null,"Removed lab toggles still present");
         Require(hud.Feedback.GetComponentInChildren<AudioSource>().spatialBlend==1,"Spatial sound");
-        lab.Choose(1);
-        Require(lab.Selected<0,"Motion rearmed lens");
-        lab.Toggle();
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-3b-motion.png");
-        lab.SetMoving(false);
-        zoom.TickForChecks(.02f);
-        Require(zoom.ZoomCamera.enabled && lab.Selected<0,"Stationary recovery");
         Debug.Log($"[AeroPulse V0251] PASS default layouts, aim rays and fresh-frame gate; 4× projected ratio {four:F2}");
     }
 
