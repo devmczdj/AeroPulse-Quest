@@ -8,7 +8,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     const float TimeoutSeconds = 30f;
     Camera eye;
     Material lens;
-    RenderTexture panorama, teleTarget;
+    RenderTexture panoramaLeft, panoramaRight, teleTargetLeft, teleTargetRight;
     RectTransform screen;
     public RectTransform Panel { get; private set; }
     public RectTransform CollapsedPill { get; private set; }
@@ -20,6 +20,8 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public int Selected { get; private set; } = -1;
     public bool EyepieceMode { get; private set; } = true;
     public Camera TeleCamera { get; private set; }
+    public Camera TeleCameraRight { get; private set; }
+    public bool AnyTeleCameraEnabled => (TeleCamera != null && TeleCamera.enabled) || (TeleCameraRight != null && TeleCameraRight.enabled);
     public AeroValueSlider Field;
     readonly Button[] eyeButtons = new Button[4];
     readonly Button[] formButtons = new Button[2];
@@ -135,8 +137,9 @@ public sealed class AeroSpatialLab : MonoBehaviour
         AeroUiIcons.Label(formButtons[0],"maximize","全视野",20,20);
         formButtons[1]=AeroDemoCards.Action(Panel,"Form1","目镜",new Vector2(96,8),new Vector2(176,42),()=>SetEyepiece(true));
         AeroUiIcons.Label(formButtons[1],"eyepiece-field-of-view","目镜",20,20);
-        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-58),new Vector2(480,40),30,180,60,1,
-            x=>x.ToString("0")+"°",v=>{if(Selected>=0)remaining=TimeoutSeconds;UpdateCollapsedLabel();Refresh();});
+        Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-58),new Vector2(480,40),30,180,45,1,
+            x=>x<=90.5f?$"{x:0}° · {1f/Mathf.Tan(x*.5f*Mathf.Deg2Rad):0.0}×":$"{x:0}° 广角",
+            v=>{if(Selected>=0)remaining=TimeoutSeconds;UpdateCollapsedLabel();Refresh();});
         fadeButton=AeroDemoCards.Action(Panel,"SkyFade","抬头渐显",new Vector2(-112,-118),new Vector2(188,42),
             ()=>{hud.Sky.FadeOnLookUp=!hud.Sky.FadeOnLookUp;RefreshButtons();});
         AeroUiIcons.Label(fadeButton,"globe","抬头渐显",20,20);
@@ -145,8 +148,8 @@ public sealed class AeroSpatialLab : MonoBehaviour
         CollapsedPill=CanvasAt("LabCollapsed",new Vector2(118,44),.0008f);
         CollapsedPill.GetComponent<Canvas>().sortingOrder=20;
         CollapsedPill.localPosition=new Vector3(.26f,-.26f,.85f);
-        ExpandButton=AeroDemoCards.Action(CollapsedPill,"ExpandLab","60°",Vector2.zero,new Vector2(118,44),Expand);
-        AeroUiIcons.Label(ExpandButton,"sliders","60°",20,20);
+        ExpandButton=AeroDemoCards.Action(CollapsedPill,"ExpandLab","45°",Vector2.zero,new Vector2(118,44),Expand);
+        AeroUiIcons.Label(ExpandButton,"sliders","45°",20,20);
         CollapsedPill.gameObject.SetActive(false);
         hud.Sky.Route.Changed+=OnRouteChanged;
         RefreshButtons();
@@ -232,6 +235,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         {
             if(screen)screen.gameObject.SetActive(false);
             if(TeleCamera)TeleCamera.enabled=false;
+            if(TeleCameraRight)TeleCameraRight.enabled=false;
             if(prev>=0 && zoomYielded)
             {
                 zoomYielded=false;
@@ -264,47 +268,64 @@ public sealed class AeroSpatialLab : MonoBehaviour
     void OnRouteChanged()
     {
         if(Selected>=0 && Field!=null && Field.Value>90.5f && screen && screen.gameObject.activeSelf)
-            CapturePanorama();
+            CapturePanoramas();
     }
 
-    void EnsureTeleCamera()
+    void GetEyeLocalOffsets(out Vector3 leftLocal, out Vector3 rightLocal)
     {
-        if(TeleCamera==null)
+        if(eye!=null && eye.stereoEnabled)
         {
-            var go=new GameObject("AeroLabTelephoto");
+            Vector3 leftWS=eye.GetStereoViewMatrix(Camera.StereoscopicEye.Left).inverse.GetColumn(3);
+            Vector3 rightWS=eye.GetStereoViewMatrix(Camera.StereoscopicEye.Right).inverse.GetColumn(3);
+            leftLocal=eye.transform.InverseTransformPoint(leftWS);
+            rightLocal=eye.transform.InverseTransformPoint(rightWS);
+            float sepSq=(rightLocal-leftLocal).sqrMagnitude;
+            if(sepSq>.0004f && sepSq<.02f) return;
+        }
+        float halfIpd=Mathf.Clamp(eye!=null?eye.stereoSeparation*.5f:.032f,.025f,.040f);
+        leftLocal=new Vector3(-halfIpd,0f,0f);
+        rightLocal=new Vector3(halfIpd,0f,0f);
+    }
+
+    Camera EnsureEyeTeleCamera(ref Camera cam, ref RenderTexture target, string camName, string rtName)
+    {
+        if(cam==null)
+        {
+            var go=new GameObject(camName);
             go.transform.SetParent(eye.transform,false);
-            TeleCamera=go.AddComponent<Camera>();
-            TeleCamera.enabled=false;
-            TeleCamera.stereoTargetEye=StereoTargetEyeMask.None;
-            TeleCamera.clearFlags=CameraClearFlags.Skybox;
-            TeleCamera.cullingMask=LayerMask.GetMask(AeroTelephotoCamera.LandmarkLayer);
-            TeleCamera.nearClipPlane=.25f;
-            TeleCamera.farClipPlane=200f;
-            TeleCamera.aspect=1f;
-            TeleCamera.depth=eye.depth-2;
-            TeleCamera.allowHDR=false;
-            TeleCamera.allowMSAA=false;
-            TeleCamera.useOcclusionCulling=false;
-            var data=TeleCamera.GetUniversalAdditionalCameraData();
+            cam=go.AddComponent<Camera>();
+            cam.enabled=false;
+            cam.stereoTargetEye=StereoTargetEyeMask.None;
+            cam.clearFlags=CameraClearFlags.Skybox;
+            cam.cullingMask=LayerMask.GetMask(AeroTelephotoCamera.LandmarkLayer);
+            cam.nearClipPlane=.25f;
+            cam.farClipPlane=200f;
+            cam.aspect=1f;
+            cam.depth=eye.depth-2;
+            cam.allowHDR=false;
+            cam.allowMSAA=false;
+            cam.useOcclusionCulling=false;
+            var data=cam.GetUniversalAdditionalCameraData();
             data.allowXRRendering=false;
             data.renderShadows=false;
             data.renderPostProcessing=false;
         }
-        if(teleTarget==null)
-            teleTarget=new RenderTexture(1280,1280,16,RenderTextureFormat.ARGB32)
-                { name="AeroLabTeleFrame", filterMode=FilterMode.Bilinear, antiAliasing=1, useMipMap=false };
-        if(!teleTarget.IsCreated()) teleTarget.Create();
-        TeleCamera.targetTexture=teleTarget;
+        if(target==null)
+            target=new RenderTexture(1024,1024,16,RenderTextureFormat.ARGB32)
+                { name=rtName, filterMode=FilterMode.Bilinear, antiAliasing=1, useMipMap=false };
+        if(!target.IsCreated()) target.Create();
+        cam.targetTexture=target;
+        return cam;
     }
 
-    bool CapturePanorama()
+    bool CaptureEyePanorama(ref RenderTexture target, Vector3 localOffset, string shaderProp)
     {
         if(eye==null || lens==null) return false;
-        if(panorama==null)
-            panorama=new RenderTexture(2048,2048,16)
+        if(target==null)
+            target=new RenderTexture(1024,1024,16)
                 { dimension=UnityEngine.Rendering.TextureDimension.Cube, filterMode=FilterMode.Bilinear };
         var capture=new GameObject("LabSkyCapture").AddComponent<Camera>();
-        capture.transform.position=eye.transform.position;
+        capture.transform.position=eye.transform.TransformPoint(localOffset);
         capture.enabled=false;
         capture.stereoTargetEye=StereoTargetEyeMask.None;
         capture.cullingMask=LayerMask.GetMask(AeroTelephotoCamera.LandmarkLayer);
@@ -318,10 +339,22 @@ public sealed class AeroSpatialLab : MonoBehaviour
         data.allowXRRendering=false;
         data.renderShadows=false;
         data.renderPostProcessing=false;
-        bool captured=capture.RenderToCubemap(panorama);
+        bool captured=capture.RenderToCubemap(target);
         Destroy(capture.gameObject);
         if(!captured) return false;
-        lens.SetTexture("_Sky",panorama);
+        lens.SetTexture(shaderProp,target);
+        return true;
+    }
+
+    bool CapturePanoramas()
+    {
+        GetEyeLocalOffsets(out var leftLocal, out var rightLocal);
+        bool needLeft=Selected==0 || Selected==2;
+        bool needRight=Selected==1 || Selected==2;
+        if(needLeft && !CaptureEyePanorama(ref panoramaLeft,leftLocal,"_SkyL")) return false;
+        if(needRight && !CaptureEyePanorama(ref panoramaRight,rightLocal,"_SkyR")) return false;
+        if(!needLeft && panoramaRight!=null) lens.SetTexture("_SkyL",panoramaRight);
+        if(!needRight && panoramaLeft!=null) lens.SetTexture("_SkyR",panoramaLeft);
         return true;
     }
 
@@ -332,23 +365,30 @@ public sealed class AeroSpatialLab : MonoBehaviour
             TeleCamera.enabled=false;
             TeleCamera.targetTexture=null;
         }
+        if(TeleCameraRight!=null)
+        {
+            TeleCameraRight.enabled=false;
+            TeleCameraRight.targetTexture=null;
+        }
         if(lens!=null)
         {
-            lens.SetTexture("_Sky",null);
-            lens.SetTexture("_LiveTex",null);
+            lens.SetTexture("_SkyL",null);
+            lens.SetTexture("_SkyR",null);
+            lens.SetTexture("_LiveTexL",null);
+            lens.SetTexture("_LiveTexR",null);
         }
-        if(teleTarget!=null)
-        {
-            teleTarget.Release();
-            Destroy(teleTarget);
-            teleTarget=null;
-        }
-        if(panorama!=null)
-        {
-            panorama.Release();
-            Destroy(panorama);
-            panorama=null;
-        }
+        ReleaseRT(ref teleTargetLeft);
+        ReleaseRT(ref teleTargetRight);
+        ReleaseRT(ref panoramaLeft);
+        ReleaseRT(ref panoramaRight);
+    }
+
+    static void ReleaseRT(ref RenderTexture rt)
+    {
+        if(rt==null) return;
+        rt.Release();
+        Destroy(rt);
+        rt=null;
     }
 
     void RefreshButtons()
@@ -388,34 +428,74 @@ public sealed class AeroSpatialLab : MonoBehaviour
     void Refresh()
     {
         if(Selected<0 || lens==null || eye==null)return;
+        GetEyeLocalOffsets(out var leftLocal, out var rightLocal);
+        float baseHalfTan=eye.stereoEnabled
+            ?1f/Mathf.Max(.25f,eye.GetStereoProjectionMatrix(Camera.StereoscopicEye.Left).m11)
+            :Mathf.Tan(eye.fieldOfView*.5f*Mathf.Deg2Rad);
+        float eyepieceTanR=baseHalfTan*.56f;
+        float magnification=1f/Mathf.Max(.1f,Mathf.Tan(Mathf.Clamp(Field.Value,15f,90f)*.5f*Mathf.Deg2Rad));
+        float halfIpd=Mathf.Max(.025f,(rightLocal-leftLocal).magnitude*.5f);
         bool useLive=Field.Value<=90.5f;
+        bool needLeft=Selected==0 || Selected==2;
+        bool needRight=Selected==1 || Selected==2;
         if(useLive)
         {
-            EnsureTeleCamera();
-            float invAspect=1f/Mathf.Max(.25f,eye.aspect);
-            float teleSpan=EyepieceMode?Mathf.Min(1f,invAspect)*.72f:Mathf.Max(1f,invAspect)*1.08f;
-            float halfRad=Field.Value*.5f*Mathf.Deg2Rad;
-            TeleCamera.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(teleSpan*Mathf.Tan(halfRad))*Mathf.Rad2Deg,5f,155f);
-            TeleCamera.enabled=true;
+            float spanTan=EyepieceMode?eyepieceTanR*1.12f:Mathf.Max(baseHalfTan*1.32f,baseHalfTan*eye.aspect*1.08f);
+            float teleHalfTan=Mathf.Clamp(spanTan/magnification,.04f,4.5f);
+            float teleFov=Mathf.Clamp(2f*Mathf.Atan(teleHalfTan)*Mathf.Rad2Deg,4f,155f);
+            if(needLeft)
+            {
+                var leftCam=EnsureEyeTeleCamera(ref _teleLeft,ref teleTargetLeft,"AeroLabTelephotoLeft","AeroLabTeleFrameLeft");
+                TeleCamera=leftCam;
+                leftCam.transform.localPosition=leftLocal;
+                leftCam.transform.localRotation=Quaternion.identity;
+                leftCam.fieldOfView=teleFov;
+                leftCam.enabled=true;
+            }
+            else if(TeleCamera!=null) TeleCamera.enabled=false;
+            if(needRight)
+            {
+                var rightCam=EnsureEyeTeleCamera(ref _teleRight,ref teleTargetRight,"AeroLabTelephotoRight","AeroLabTeleFrameRight");
+                TeleCameraRight=rightCam;
+                rightCam.transform.localPosition=rightLocal;
+                rightCam.transform.localRotation=Quaternion.identity;
+                rightCam.fieldOfView=teleFov;
+                rightCam.enabled=true;
+            }
+            else if(TeleCameraRight!=null) TeleCameraRight.enabled=false;
             lens.SetFloat("_UseLive",1f);
-            lens.SetFloat("_TeleSpan",teleSpan);
-            lens.SetTexture("_LiveTex",teleTarget);
+            lens.SetFloat("_Magnification",magnification);
+            lens.SetFloat("_TeleHalfTan",teleHalfTan);
+            lens.SetTexture("_LiveTexL",needLeft?teleTargetLeft:teleTargetRight);
+            lens.SetTexture("_LiveTexR",needRight?teleTargetRight:teleTargetLeft);
         }
         else
         {
             if(TeleCamera!=null)TeleCamera.enabled=false;
-            if(panorama==null && !CapturePanorama())
+            if(TeleCameraRight!=null)TeleCameraRight.enabled=false;
+            if((needLeft && panoramaLeft==null) || (needRight && panoramaRight==null))
             {
-                Choose(-1);
-                return;
+                if(!CapturePanoramas())
+                {
+                    Choose(-1);
+                    return;
+                }
             }
+            lens.SetTexture("_SkyL",needLeft?panoramaLeft:panoramaRight);
+            lens.SetTexture("_SkyR",needRight?panoramaRight:panoramaLeft);
             lens.SetFloat("_UseLive",0f);
         }
         lens.SetFloat("_TargetEye",Selected);
         lens.SetFloat("_Eyepiece",EyepieceMode?1f:0f);
         lens.SetFloat("_Degrees",Field.Value);
+        lens.SetFloat("_BaseHalfTan",baseHalfTan);
+        lens.SetFloat("_EyepieceTanR",eyepieceTanR);
+        lens.SetFloat("_HalfIpd",halfIpd);
+        lens.SetVector("_HeadPos",eye.transform.position);
         lens.SetMatrix("_Head",Matrix4x4.Rotate(eye.transform.rotation));
+        lens.SetMatrix("_HeadInv",Matrix4x4.Rotate(Quaternion.Inverse(eye.transform.rotation)));
     }
+    Camera _teleLeft, _teleRight;
 
     void LateUpdate()
     {
@@ -439,6 +519,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     {
         if(hud!=null && hud.Sky!=null && hud.Sky.Route!=null)hud.Sky.Route.Changed-=OnRouteChanged;
         if(TeleCamera!=null)Destroy(TeleCamera.gameObject);
+        if(TeleCameraRight!=null)Destroy(TeleCameraRight.gameObject);
         ReleaseResources();
         if(lens)Destroy(lens);
     }
@@ -446,6 +527,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void Preview(int side)
     {
         if(TeleCamera!=null && TeleCamera.enabled)TeleCamera.Render();
+        if(TeleCameraRight!=null && TeleCameraRight.enabled)TeleCameraRight.Render();
         lens.SetFloat("_PreviewEye",side);
     }
 #endif

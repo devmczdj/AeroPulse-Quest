@@ -164,11 +164,24 @@ public static class AeroV0251Checks
         Require(lab.EyepieceMode && lab.TeleCamera!=null && lab.TeleCamera.enabled,"Monocular eyepiece inactive");
         lab.Preview(0);
         AeroJourneyCapture.Save("Docs/11_Releases/0.26-3a-monocular-eyepiece.png");
+        lab.Choose(1);
+        Require(lab.Selected==1 && (lab.TeleCamera==null || !lab.TeleCamera.enabled) &&
+            lab.TeleCameraRight!=null && lab.TeleCameraRight.enabled, "Right monocular eyepiece inactive");
         lab.Choose(2);
-        Require(lab.Selected==2 && lab.TeleCamera.enabled,"Binocular eyepiece inactive");
+        Require(lab.Selected==2 && lab.TeleCamera!=null && lab.TeleCamera.enabled &&
+            lab.TeleCameraRight!=null && lab.TeleCameraRight.enabled,"Binocular eyepiece inactive");
+        Require(lab.TeleCamera.transform.localPosition.x < -.02f &&
+            lab.TeleCameraRight.transform.localPosition.x > .02f,"Missing opposite IPD eye offsets");
+        var prevEyeRot=eye.rotation;
+        eye.rotation=Quaternion.LookRotation(GameObject.Find("Elevation Marker").transform.position-eye.position);
         lab.Preview(0);
-        lab.Preview(1);
         AeroJourneyCapture.Save("Docs/11_Releases/0.26-3a-binocular-eyepiece.png");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-6-bino-left.png");
+        lab.Preview(1);
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-6-bino-right.png");
+        Require(StereoDisparity(lab.TeleCamera.targetTexture,lab.TeleCameraRight.targetTexture)>0,
+            "Binocular left and right eyes rendered identical frames");
+        eye.rotation=prevEyeRot;
         zoomRoot.gameObject.SetActive(true);
         hud.Layout.OpenSelection(eye.forward,new Vector2(380,200),3);
         zoom.TickForChecks(.02f);
@@ -183,7 +196,7 @@ public static class AeroV0251Checks
         Require(lab.Panel.gameObject.activeSelf && !lab.CollapsedPill.gameObject.activeSelf,
             "Lab expand did not restore controls");
         lab.Hide();
-        Require(!eye.Find("MonoLens").gameObject.activeSelf && (lab.TeleCamera==null || !lab.TeleCamera.enabled),"Lab hide kept lens active");
+        Require(!eye.Find("MonoLens").gameObject.activeSelf && !lab.AnyTeleCameraEnabled,"Lab hide kept lens active");
         CheckRightDock(hud, tools, eye);
         foreach(var id in new[]{"heart","distance","temple"})hud.Widgets.SetItemVisible(id,false);
         zoomRoot.position=eye.position+eye.forward*1.5f;
@@ -221,7 +234,7 @@ public static class AeroV0251Checks
         lab.Choose(0);
         lab.SetMoving(true);
         zoom.TickForChecks(.02f);
-        Require(!zoom.ZoomCamera.enabled && lab.Selected<0 && (lab.TeleCamera==null || !lab.TeleCamera.enabled) && !zoom.ZoomSlider.Button.interactable,"Motion safety");
+        Require(!zoom.ZoomCamera.enabled && lab.Selected<0 && !lab.AnyTeleCameraEnabled && !zoom.ZoomSlider.Button.interactable,"Motion safety");
         Require(hud.Feedback.GetComponentInChildren<AudioSource>().spatialBlend==1,"Spatial sound");
         lab.Choose(1);
         Require(lab.Selected<0,"Motion rearmed lens");
@@ -583,6 +596,35 @@ public static class AeroV0251Checks
             tools.Sample(false, Vector3.zero, Quaternion.identity, false, Vector3.zero, .02f);
             AeroHandRayChecks.Set(MetaAimHand.left, false, false, Vector3.zero, Quaternion.identity);
             AeroHandRayChecks.Set(MetaAimHand.right, false, false, Vector3.zero, Quaternion.identity);
+        }
+    }
+
+    static int StereoDisparity(RenderTexture left, RenderTexture right)
+    {
+        var prev = RenderTexture.active;
+        var texL = new Texture2D(256, 256, TextureFormat.RGB24, false);
+        var texR = new Texture2D(256, 256, TextureFormat.RGB24, false);
+        try
+        {
+            RenderTexture.active = left;
+            texL.ReadPixels(new Rect((left.width - 256) / 2, (left.height - 256) / 2, 256, 256), 0, 0);
+            texL.Apply();
+            RenderTexture.active = right;
+            texR.ReadPixels(new Rect((right.width - 256) / 2, (right.height - 256) / 2, 256, 256), 0, 0);
+            texR.Apply();
+            var pxL = texL.GetPixels32();
+            var pxR = texR.GetPixels32();
+            int diff = 0;
+            for (int i = 0; i < pxL.Length; i++)
+                if (Mathf.Abs(pxL[i].r - pxR[i].r) + Mathf.Abs(pxL[i].g - pxR[i].g) + Mathf.Abs(pxL[i].b - pxR[i].b) > 12)
+                    diff++;
+            return diff;
+        }
+        finally
+        {
+            RenderTexture.active = prev;
+            UnityEngine.Object.DestroyImmediate(texL);
+            UnityEngine.Object.DestroyImmediate(texR);
         }
     }
 
