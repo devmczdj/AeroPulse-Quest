@@ -342,35 +342,27 @@ public static class AeroV0251Checks
         var layout=hud.Layout;
         var root=zoom.transform;
         var close=layout.WidgetClose("zoom");
+        var chromeBar=root.Find("ChromeBar");
+        var orbitHandle=root.Find("OrbitHandle");
+        var depthHandle=root.Find("DepthHandle");
+        var resizeHandle=root.Find("ResizeHandle");
+        var barTag=orbitHandle.Find("BarTag").GetComponent<TMPro.TextMeshProUGUI>();
         Require(!layout.Editing && layout.HasDailyDraggable && !hud.Profiles.IsDirty &&
                 !root.GetComponent<Collider>().enabled && !root.GetComponent<Button>().interactable,
                 "Selection exposed body or dirtied profile");
-        foreach(var name in new[]{"OrbitHandle","DepthHandle","ResizeHandle","CloseWidget_zoom"})
-        {
-            var control=root.Find(name);
-            Require(control.gameObject.activeInHierarchy && control.GetComponent<Collider>().enabled,name+" unavailable");
-        }
-        var orbitHandle = root.Find("OrbitHandle");
-        var depthHandle = root.Find("DepthHandle");
+        Require(!layout.TransientChromeExpanded && chromeBar.gameObject.activeInHierarchy &&
+                orbitHandle.gameObject.activeInHierarchy && orbitHandle.GetComponent<Collider>().enabled &&
+                !depthHandle.gameObject.activeInHierarchy && !resizeHandle.gameObject.activeInHierarchy &&
+                !close.gameObject.activeInHierarchy && !barTag.enabled,
+                "Daily transient chrome should start collapsed to the grab bar");
         Require(orbitHandle.GetComponent<Image>().type == Image.Type.Sliced &&
-            depthHandle.GetComponent<Image>().type == Image.Type.Sliced,
-            "Card handles should use smooth 9-sliced corners");
-        var orbitCaption = orbitHandle.Find("Caption").GetComponent<TMPro.TextMeshProUGUI>();
-        Require(!orbitCaption.enabled && !depthHandle.Find("Caption").GetComponent<TMPro.TextMeshProUGUI>().enabled,
-            "Card handles should be icon-only");
+            depthHandle.GetComponent<Image>().type == Image.Type.Sliced &&
+            chromeBar.GetComponent<Image>().type == Image.Type.Sliced,
+            "Chrome bar and handles should use smooth 9-sliced corners");
         Require(!layout.WidgetClose("heart").gameObject.activeInHierarchy &&
             !layout.CanDragHandle(layout.WidgetRoot("heart").Find("OrbitHandle").GetComponent<AeroDragHandle>()),"Metric unlocked");
         zoom.ZoomCamera.Render();
-        hud.Feedback.gameObject.SetActive(true);
-        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
-        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
-        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
-        Require(hud.Feedback.TooltipVisible && hud.Feedback.TooltipText == "环绕",
-            "Orbit handle tooltip did not show expected text");
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26.1-daily.png");
-        AeroJourneyCapture.Save("Docs/11_Releases/0.26-10-handles.png");
-        hud.Feedback.ClearTooltip();
-        hud.Feedback.gameObject.SetActive(false);
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-11-chrome-idle.png");
 
         void Aim(Vector3 origin,Vector3 direction,bool pressed)
         {
@@ -378,6 +370,33 @@ public static class AeroV0251Checks
             hud.ProcessInput();
         }
         layout.DeltaForChecks=.05f;
+        Physics.SyncTransforms();
+        Aim(eye.position,orbitHandle.position-eye.position,false);
+        Require(layout.TransientChromeExpanded && barTag.enabled, "Hovering grab bar did not expand chrome bar");
+        foreach(var name in new[]{"ChromeBar","OrbitHandle","DepthHandle","ResizeHandle","CloseWidget_zoom"})
+        {
+            var control=root.Find(name);
+            Require(control.gameObject.activeInHierarchy,name+" unavailable when expanded");
+            if(name!="ChromeBar")Require(control.GetComponent<Collider>().enabled,name+" collider disabled when expanded");
+        }
+        Require(!depthHandle.Find("Caption").GetComponent<TMPro.TextMeshProUGUI>().enabled,
+            "Depth handle should be icon-only");
+        hud.Feedback.gameObject.SetActive(true);
+        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
+        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
+        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
+        Require(!hud.Feedback.TooltipVisible, "Visible bar tag should not trigger redundant tooltip");
+        hud.Feedback.UpdateTooltip(depthHandle.GetComponent<AeroDragHandle>(), .25f);
+        hud.Feedback.UpdateTooltip(depthHandle.GetComponent<AeroDragHandle>(), .25f);
+        hud.Feedback.UpdateTooltip(depthHandle.GetComponent<AeroDragHandle>(), .25f);
+        Require(hud.Feedback.TooltipVisible && hud.Feedback.TooltipText == "远近",
+            "Depth handle tooltip did not show expected text");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-11-chrome-expanded.png");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26.1-daily.png");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-10-handles.png");
+        hud.Feedback.ClearTooltip();
+        hud.Feedback.gameObject.SetActive(false);
+
         void Drag(string name,Vector3 delta)
         {
             var handle=root.Find(name).GetComponent<AeroDragHandle>();
@@ -415,10 +434,19 @@ public static class AeroV0251Checks
         Pinch(corner,.01f);
         Pinch(corner,.06f);
         Require(!layout.Dragging && Vector2.Distance(zoom.FrameSize,size+new Vector2(21,16))<1,"Near resize jumped");
-        layout.DeltaForChecks=0;
         hud.DirectTouch.Sample(false,default,false,default,.02f);
         hud.Near.Sample(false,default,default,false,default,default,.02f);
+        layout.UpdateTransientChrome(null,null,null,null,.2f);
+        Require(layout.TransientChromeExpanded,"Chrome bar collapsed before 0.35s hysteresis");
+        layout.UpdateTransientChrome(null,null,null,null,.25f);
+        Require(!layout.TransientChromeExpanded && !depthHandle.gameObject.activeInHierarchy &&
+            !resizeHandle.gameObject.activeInHierarchy && !close.gameObject.activeInHierarchy,
+            "Chrome bar did not collapse after 0.35s");
         Physics.SyncTransforms();
+        Aim(eye.position,orbitHandle.position-eye.position,false);
+        Require(layout.TransientChromeExpanded && close.gameObject.activeInHierarchy,
+            "Chrome bar did not re-expand on hover");
+        layout.DeltaForChecks=0;
         var direction=close.transform.position-eye.position;
         Aim(eye.position,direction,false);
         Aim(eye.position,direction,true);

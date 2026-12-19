@@ -28,7 +28,11 @@ public class AeroWindowLayout : MonoBehaviour
     }
     public bool SurfacesAvailable {get{if(owner==null||owner.Widgets==null||owner.Widgets.CatalogRoot==null||panels==null)return false;foreach(var p in panels)if(p.Root==null||p.Canvas==null)return false;return true;}}
     // Scene teardown may destroy independent canvases before the owner is disabled.
-    bool transientZoom;
+    bool transientZoom,transientExpanded;
+    float transientCollapseTimer,transientBlend;
+    const float CollapseDelay=.35f;
+    public bool TransientChromeExpanded=>transientExpanded;
+    float BarWidth(Panel p)=>Mathf.Clamp(((RectTransform)p.Root).rect.width*.72f,240f,300f);
     bool IsTransientZoom(Panel p) => transientZoom && !Editing && p != null && p.Telephoto && p.Root.gameObject.activeSelf;
     public bool HasDailyDraggable => transientZoom && IsTransientZoom(FindPanel("zoom"));
     public bool CanDragHandle(AeroDragHandle handle)
@@ -40,7 +44,7 @@ public class AeroWindowLayout : MonoBehaviour
         return IsTransientZoom(panel) && (handle == panel.Move || handle == panel.Depth || handle == panel.Resize);
     }
 
-    public void AbandonForTeardown(){transientZoom=false;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
+    public void AbandonForTeardown(){transientZoom=transientExpanded=false;transientCollapseTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
     public Transform WidgetRoot(string key)=>FindPanel(key)?.Root;
     public Button WidgetClose(string key)=>FindPanel(key)?.Close;
     public AeroWindowAnchor MainAnchor=>main.Anchor;
@@ -64,6 +68,7 @@ public class AeroWindowLayout : MonoBehaviour
         public Pose Local;public bool Pinned,Tracked=true;public HudSoftFollow.FollowMode Speed=HudSoftFollow.FollowMode.Soft;
         public Pose[] Saved=new Pose[4];public bool[] HasSaved=new bool[4];
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
+        public RectTransform ChromeBar;public Image ChromeBarImage;public TextMeshProUGUI BarTag;
         public CanvasGroup MetricOpacity;
         public AeroTelephotoCamera Telephoto;
         public Transform[] Detail;
@@ -117,7 +122,7 @@ public class AeroWindowLayout : MonoBehaviour
             string key=item.Id;panel.Close.onClick.AddListener(()=>CloseWidget(key));all.Add(panel);
         }
         panels=all.ToArray();
-        foreach(var panel in panels){panel.Move.PanelId=panel.Depth.PanelId=panel.Resize.PanelId=panel.Key;}
+        foreach(var panel in panels){panel.Move.PanelId=panel.Depth.PanelId=panel.Resize.PanelId=panel.Key;if(panel.BarTag!=null)panel.BarTag.text=panel.Title;}
         main.Close=main.Root.GetComponent<AeroHudView>().CloseButton;
         var mainClose=(RectTransform)main.Close.transform;mainClose.anchoredPosition=new Vector2(348,184);mainClose.sizeDelta=new Vector2(44,44);main.Close.GetComponent<BoxCollider>().size=new Vector3(52,52,8);AeroUiIcons.Apply(main.Close,"close",28);
         owner.Widgets.Requested=AddWidget;owner.Widgets.Finished=EndEdit;
@@ -145,9 +150,20 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         p.Body=t.gameObject.AddComponent<Button>();p.Body.transition=Selectable.Transition.None;
         var bodyCollider=t.GetComponent<BoxCollider>();if(bodyCollider==null)bodyCollider=t.gameObject.AddComponent<BoxCollider>();
         bodyCollider.size=new Vector3(size.x,size.y,3);p.Body.onClick.AddListener(()=>SelectWidget(p.Key));
-        p.Move=Handle(t,"OrbitHandle",new Vector2(-36,size.y/2+34),new Vector2(56,48),"grip-vertical",compact,false,"环绕");
-        p.Depth=Handle(t,"DepthHandle",new Vector2(36,size.y/2+34),new Vector2(56,48),"crosshair",compact,false,"远近");p.Depth.Depth=true;
-        p.Resize=Handle(t,"ResizeHandle",new Vector2(size.x/2+32,-size.y/2-32),new Vector2(52,52),"move-diagonal",compact,true,"缩放");
+        float barW=BarWidth(p),barY=-size.y*.5f-36f;
+        var barImg=AeroHudView.AddPanelImage(t,"ChromeBar",Resources.Load<Sprite>("JetStyle/RoundedRect"),new Vector2(0,barY),new Vector2(barW,44f),new Color(.04f,.07f,.08f,.92f));
+        barImg.type=Image.Type.Sliced;barImg.pixelsPerUnitMultiplier=3f;barImg.raycastTarget=false;barImg.gameObject.SetActive(false);
+        p.ChromeBar=barImg.rectTransform;p.ChromeBarImage=barImg;
+        p.Move=Handle(t,"OrbitHandle",new Vector2(0,barY),new Vector2(barW-104f,38f),null,compact,false,null);
+        p.Move.GetComponent<Image>().color=Color.clear;
+        p.BarTag=AeroHudView.Text(p.Move.transform,"BarTag","",Vector2.zero,new Vector2(barW-112f,34f),19,AeroUiFonts.Interface,AeroUiTokens.Ink,TextAlignmentOptions.Center,0,0,true);
+        p.BarTag.raycastTarget=false;
+        p.Depth=Handle(t,"DepthHandle",new Vector2(-barW*.5f+26f,barY),new Vector2(40f,36f),"crosshair",compact,false,"远近");
+        p.Depth.Depth=true;p.Depth.GetComponent<Image>().color=Color.clear;
+        ((RectTransform)p.Depth.transform.Find("Icon")).sizeDelta=new Vector2(20,20);
+        p.Resize=Handle(t,"ResizeHandle",new Vector2(size.x*.5f+26f,-size.y*.5f-26f),new Vector2(44f,44f),"move-diagonal",compact,true,"缩放");
+        p.Resize.GetComponent<Image>().pixelsPerUnitMultiplier=3f;
+        ((RectTransform)p.Resize.transform.Find("Icon")).sizeDelta=new Vector2(22,22);
         return p;
     }
     AeroDragHandle Handle(Transform parent,string name,Vector2 position,Vector2 size,string icon,bool compact,bool resize,string caption)
@@ -155,9 +171,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         var image=AeroHudView.AddPanelImage(parent,name,Resources.Load<Sprite>("JetStyle/RoundedRect"),position,size,AeroUiTokens.ButtonFill);
         image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=4f;
         image.gameObject.AddComponent<BoxCollider>().size=new Vector3(size.x+8,size.y+8,8);
-        AeroHudView.AddPanelImage(image.transform,"Icon",AeroUiIcons.Get(icon),Vector2.zero,new Vector2(28,28),AeroUiTokens.Ink);
-        var label=AeroHudView.Text(image.transform,"Caption",caption,Vector2.zero,new Vector2(64,30),18,AeroUiFonts.Interface,AeroUiTokens.Ink,TextAlignmentOptions.Center,0,0,true);
-        label.enabled=false;
+        if(!string.IsNullOrEmpty(icon))
+            AeroHudView.AddPanelImage(image.transform,"Icon",AeroUiIcons.Get(icon),Vector2.zero,new Vector2(28,28),AeroUiTokens.Ink);
+        if(!string.IsNullOrEmpty(caption))
+        {
+            var label=AeroHudView.Text(image.transform,"Caption",caption,Vector2.zero,new Vector2(64,30),18,AeroUiFonts.Interface,AeroUiTokens.Ink,TextAlignmentOptions.Center,0,0,true);
+            label.enabled=false;
+        }
         var h=image.gameObject.AddComponent<AeroDragHandle>();h.Compact=compact;h.Resize=resize;h.gameObject.SetActive(false);return h;
     }
     AeroDockZone LegacyZone(AeroWindowAnchor anchor){var go=new GameObject("Legacy"+anchor);var z=go.AddComponent<AeroDockZone>();z.Anchor=anchor;go.SetActive(false);return z;}
@@ -194,13 +214,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(isSky){owner.RecenterSky();return;}if(Dragging)CancelDrag("");
         if(!Editing&&owner.IsCardOpen){owner.ShowDetailForLayout();selected=main;}
-        transientZoom=false;
+        ResetTransientChrome();transientZoom=false;
         bool entered=!Editing;Editing=true;toolsRequested=false;EnsureSelection();SetEditUI(true);RefreshTools(true);owner.ClearPresses();
         if(owner.Widgets!=null)owner.Widgets.SetOpen(false);
         if(entered&&owner.Widgets!=null)owner.Widgets.SetKeepOpen(false);
         if(entered&&owner.Feedback!=null)owner.Feedback.Notify("组件工具已收起\n左手手背轻触设置，右手抬起后打开",6f);
     }
-    public void EndEdit(){transientZoom=false;if(Dragging)CancelDrag("");Editing=false;toolsRequested=false;if(owner.Profiles!=null)owner.Profiles.EndEditing();RefreshTools();SetEditUI(false);owner.ClearPresses();owner.RefreshSettings();}
+    public void EndEdit(){ResetTransientChrome();transientZoom=false;if(Dragging)CancelDrag("");Editing=false;toolsRequested=false;if(owner.Profiles!=null)owner.Profiles.EndEditing();RefreshTools();SetEditUI(false);owner.ClearPresses();owner.RefreshSettings();}
     void ToggleLayer(AeroEditLayer layer){if(!Editing)return;SetLayerMask(LayerMask^(1<<(int)layer));}
     public void SetLayerMask(int mask)
     {
@@ -363,7 +383,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         bool temporary=IsTransientZoom(p);
         if(!Editing && !temporary)return;
         if(Dragging&&selected==p)CancelDrag("");
-        if(temporary)transientZoom=false;
+        if(temporary){transientZoom=false;ResetTransientChrome();}
         if(p==main){main.Close.onClick.Invoke();return;}
         owner.Widgets.SetItemVisible(key,false);
         if(temporary||selected==p){EnsureSelection();SetEditUI(Editing);}
@@ -379,6 +399,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         panel.Telephoto.Resize(extent+new Vector2(54,130));
         panel.Telephoto.Lock(aim,power);
         PlaceWidget(panel,eye.transform.position+aim.normalized*.95f);
+        ResetTransientChrome();
         transientZoom=!Editing;
         SetEditUI(Editing);
         if(Editing)Changed();
@@ -401,27 +422,120 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {if(!Editing)return;if(Dragging&&selected==main)CancelDrag("");EnsureSelection();SetEditUI(true);}
     public void SetPaused(bool value)
     {paused=value;RefreshTools();foreach(var p in panels)SetRendering(p,!value&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));}
+    void ResetTransientChrome(){transientExpanded=false;transientCollapseTimer=transientBlend=0;}
+    bool DockedClose(Panel p)=>p!=main&&p!=small&&(IsTransientZoom(p)||(Editing&&p==selected));
+    void DockClose(Panel p,bool docked)
+    {
+        if(p==main||p==small||p.Close==null)return;
+        var rt=(RectTransform)p.Close.transform;
+        var col=p.Close.GetComponent<BoxCollider>();
+        var img=p.Close.GetComponent<Image>();
+        if(docked)
+        {
+            float barW=BarWidth(p),barY=-((RectTransform)p.Root).rect.height*.5f-36f;
+            rt.anchoredPosition=new Vector2(barW*.5f-26f,barY);
+            rt.sizeDelta=new Vector2(40f,36f);
+            col.size=new Vector3(46f,44f,8f);
+            AeroUiIcons.Apply(p.Close,"close",20);
+            if(p.Close!=hoverLeft&&p.Close!=hoverRight)img.color=Color.clear;
+        }
+        else
+        {
+            var size=((RectTransform)p.Root).rect.size;
+            rt.anchoredPosition=new Vector2(size.x*.5f-24f,size.y*.5f-24f);
+            rt.sizeDelta=new Vector2(40f,40f);
+            col.size=new Vector3(48f,48f,8f);
+            AeroUiIcons.Apply(p.Close,"close",28);
+            if(p.Close!=hoverLeft&&p.Close!=hoverRight)img.color=AeroUiTokens.ButtonFill;
+        }
+    }
+    void LerpChromeVisual(Panel p,float t)
+    {
+        p.ChromeBar.sizeDelta=Vector2.Lerp(new Vector2(76f,6f),new Vector2(BarWidth(p),44f),t);
+        p.ChromeBarImage.color=Color.Lerp(new Color(1f,1f,1f,.84f),new Color(.04f,.07f,.08f,.92f),t);
+    }
+    void ApplyChromeControls(Panel p,bool expanded)
+    {
+        float barW=BarWidth(p);
+        p.Move.gameObject.SetActive(true);
+        ((RectTransform)p.Move.transform).sizeDelta=expanded?new Vector2(barW-104f,38f):new Vector2(110f,38f);
+        p.Move.GetComponent<BoxCollider>().size=expanded?new Vector3(barW-100f,46f,8f):new Vector3(118f,44f,8f);
+        if(p.BarTag!=null)p.BarTag.enabled=expanded;
+        p.Depth.gameObject.SetActive(expanded);
+        p.Resize.gameObject.SetActive(expanded);
+        if(p!=main&&p!=small&&p.Close!=null)
+        {
+            DockClose(p,true);
+            p.Close.interactable=expanded;
+            p.Close.gameObject.SetActive(expanded);
+        }
+    }
+    bool IsChromeTarget(Panel p,AeroDragHandle h)=>h!=null&&(h==p.Move||h==p.Depth||h==p.Resize);
+    public void UpdateTransientChrome(AeroDragHandle rayL,AeroDragHandle rayR,Button btnL,Button btnR,float dt)
+    {
+        if(!transientZoom||Editing)return;
+        var p=FindPanel("zoom");
+        if(!IsTransientZoom(p)||p.ChromeBar==null)return;
+        bool nearL=owner.Near!=null&&IsChromeTarget(p,owner.Near.HoverLeft);
+        bool nearR=owner.Near!=null&&IsChromeTarget(p,owner.Near.HoverRight);
+        bool hovered=Dragging||nearL||nearR||IsChromeTarget(p,rayL)||IsChromeTarget(p,rayR)||btnL==p.Close||btnR==p.Close;
+        bool prevExpanded=transientExpanded;
+        if(hovered){transientExpanded=true;transientCollapseTimer=CollapseDelay;}
+        else if(transientExpanded)
+        {
+            transientCollapseTimer-=Mathf.Clamp(dt,0f,.25f);
+            if(transientCollapseTimer<=0f)transientExpanded=false;
+        }
+        float target=transientExpanded?1f:0f;
+        float step=Mathf.Clamp01(dt*10f);
+#if UNITY_EDITOR
+        if(DeltaForChecks>0f)step=1f;
+#endif
+        if(prevExpanded!=transientExpanded)
+        {
+            ApplyChromeControls(p,transientExpanded);
+            Physics.SyncTransforms();
+        }
+        if(!Mathf.Approximately(transientBlend,target))
+        {
+            transientBlend=Mathf.MoveTowards(transientBlend,target,step);
+            LerpChromeVisual(p,transientBlend);
+        }
+    }
     void SetEditUI(bool visible)
     {
         foreach(var p in panels)
         {
             SetRendering(p,!paused&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));
-            bool edit=IsTransientZoom(p)||(visible&&p==selected&&ActiveInScope(p)&&p.Key!="legacy");
+            bool isTransient=IsTransientZoom(p);
+            bool edit=isTransient||(visible&&p==selected&&ActiveInScope(p)&&p.Key!="legacy");
             p.Canvas.sortingOrder=edit?10:0;
-            p.Move.gameObject.SetActive(edit);p.Body.interactable=visible&&p.Key!="legacy";
-            p.Depth.gameObject.SetActive(edit);p.Resize.gameObject.SetActive(edit);
-            p.Move.GetComponentInChildren<TextMeshProUGUI>(true).text=p.Anchor==AeroWindowAnchor.Hand?"平移":"环绕";
-            p.Depth.GetComponentInChildren<TextMeshProUGUI>(true).text=p.Anchor==AeroWindowAnchor.Hand?"离手":"远近";
+            p.Body.interactable=visible&&p.Key!="legacy";
+            if(p.ChromeBar!=null)p.ChromeBar.gameObject.SetActive(edit);
+            if(edit)
+            {
+                bool expanded=!isTransient||transientExpanded;
+                ApplyChromeControls(p,expanded);
+                LerpChromeVisual(p,isTransient?transientBlend:1f);
+            }
+            else
+            {
+                p.Move.gameObject.SetActive(false);p.Depth.gameObject.SetActive(false);p.Resize.gameObject.SetActive(false);
+                if(p.BarTag!=null)p.BarTag.enabled=false;
+            }
+            var depthCaption=p.Depth.GetComponentInChildren<TextMeshProUGUI>(true);
+            if(depthCaption!=null)depthCaption.text=p.Anchor==AeroWindowAnchor.Hand?"离手":"远近";
         }
-        toolbar.SetParent(selected.Root,false);toolbar.anchoredPosition=new Vector2(0,-((RectTransform)selected.Root).rect.height/2-112);
+        toolbar.SetParent(selected.Root,false);toolbar.anchoredPosition=new Vector2(0,-((RectTransform)selected.Root).rect.height*.5f-106f);
         sizeLabel.transform.SetParent(selected.Root,false);sizeLabel.rectTransform.anchoredPosition=new Vector2(((RectTransform)selected.Root).rect.width/2-140,-((RectTransform)selected.Root).rect.height/2-32);
         toolbar.gameObject.SetActive(visible&&ActiveInScope(selected));SetToolbarRendering(!paused&&selected.Canvas.enabled);sizeLabel.gameObject.SetActive(false);
         main.Root.GetComponent<AeroHudView>().SetLayoutEditing(visible);var group=main.Close.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;
         foreach (var p in panels)
         {
-            if (p.Close != null)
+            if (p.Close != null && !IsTransientZoom(p))
             {
-                bool showClose = p == main || visible || IsTransientZoom(p);
+                if (p != main && p != small && !(visible && p == selected)) DockClose(p, false);
+                bool showClose = p == main || visible;
                 p.Close.interactable = showClose;
                 p.Close.gameObject.SetActive(showClose);
             }
@@ -850,7 +964,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public bool ApplyLayout(AeroLayoutState state)
     {
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
-        transientZoom=false;
+        ResetTransientChrome();transientZoom=false;
         state=AeroLayoutProfileStore.ExpandLegacy(state);
         if(Dragging)CancelDrag("");owner.ClearPresses();
         suppressChanges=true;
@@ -895,7 +1009,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if (p == null || p == main || p == small || Editing || Dragging) return false;
         if (p.Root.gameObject.activeSelf)
         {
-            if (p.Key == "zoom") transientZoom = false;
+            if (p.Key == "zoom") { transientZoom = false; ResetTransientChrome(); }
             owner.Widgets.SetItemVisible(key, false);
             SetEditUI(false);
             owner.ClearPresses();
@@ -914,7 +1028,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
         owner.Widgets.SetItemVisible(key, true);
         SetRendering(p, !paused);
-        if (p.Key == "zoom") transientZoom = true;
+        if (p.Key == "zoom") { ResetTransientChrome(); transientZoom = true; }
         SetEditUI(false);
         owner.ClearPresses();
         Physics.SyncTransforms();
@@ -948,7 +1062,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void SetHover(Button left,Button right)
     {
         if(hoverLeft==left&&hoverRight==right)return;hoverLeft=left;hoverRight=right;if(Editing)RefreshEditor();
-        foreach(var p in panels)if(p.Close!=null)p.Close.GetComponent<Image>().color=p.Close==left||p.Close==right?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
+        foreach(var p in panels)if(p.Close!=null)p.Close.GetComponent<Image>().color=p.Close==left||p.Close==right?AeroUiTokens.ButtonHover:DockedClose(p)?Color.clear:AeroUiTokens.ButtonFill;
         foreach(var item in owner.Widgets.Items)item.EntryButton.GetComponent<Image>().color=item.EntryButton==left||item.EntryButton==right?AeroUiTokens.ButtonHover:item.Id==selected.Key?new Color(.2f,.31f,.28f,1):AeroUiTokens.ButtonFill;
     }
     void OnDestroy(){foreach(var z in new[]{WorldZone,ViewZone,HandZone})if(z!=null)Destroy(z.gameObject);}

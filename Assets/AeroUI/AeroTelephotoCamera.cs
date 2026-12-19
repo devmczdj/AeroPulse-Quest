@@ -53,8 +53,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
                 case "Backing": part.sizeDelta = size; break;
                 case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
                 case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
-                case "ZoomFreeze": case "AimLock": case "CloseWidget_zoom": part.anchoredPosition += delta; break;
-                case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
+                case "ZoomFreeze": case "AimLock": part.anchoredPosition += delta; break;
                 case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
                 case "ZoomWaiting": break;
                 default: part.anchoredPosition -= Vector2.up * delta.y; break;
