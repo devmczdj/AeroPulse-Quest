@@ -16,13 +16,24 @@ public static class AeroSettingsChecks
         void Click(UnityEngine.UI.Button b){Point(b.transform,false);Point(b.transform,true);}
         void Fit(Transform root)
         {Canvas.ForceUpdateCanvases();foreach(var t in root.GetComponentsInChildren<TextMeshProUGUI>()){t.ForceMeshUpdate();Require(!t.isTextOverflowing,"Text overflow: "+t.name);foreach(char x in t.GetParsedText())Require(char.IsWhiteSpace(x)||t.font.HasCharacter(x,true),"Missing UI glyph in "+t.name+": "+x);}}
+        void Preview(string name)
+        {
+            AeroHandRayChecks.Set(MetaAimHand.right,false,false,Vector3.zero,Quaternion.identity);
+            h.ProcessInput();
+            h.Feedback.Tick(true,true,true,true,.25f);
+            v.GetComponent<CanvasGroup>().alpha=1f;
+            AeroJourneyCapture.Save("Logs/Preview/settings-"+name+".png");
+        }
         Click(v.MapButton);int route=v.Route.CurrentIndex;Click(v.SettingsButton);
         Require(v.IsSettingsOpen&&!v.MapButton.gameObject.activeInHierarchy&&!v.SkyButton.gameObject.activeInHierarchy,"Settings reused sky/map controls");
         bool sky=h.Sky.Visible;
-        for(int i=0;i<3;i++)
+        Require(s.TabButtons.Length==4&&v.SettingsButton.transform.localPosition.y>140,"Missing reset tab or header back button");
+        for(int i=0;i<s.TabButtons.Length;i++)
         {
             Click(s.TabButtons[i]);Require((int)s.CurrentTab==i&&h.Sky.Visible==sky&&v.Route.CurrentIndex==route,"Tab changed product state");
             foreach(var tab in s.TabButtons)Require(tab.gameObject.activeInHierarchy,"Navigation tab disappeared");Fit(s.transform);
+            Require(s.ResetButton.gameObject.activeInHierarchy==(i==3),"Reset action outside its page");
+            Preview(s.CurrentTab.ToString());
         }
         Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route,"Return lost previous route page");Click(v.SettingsButton);
         Click(s.TabButtons[0]);Click(s.SkyOptions[0]);Click(s.SkyOptions[0]);Require(!h.Sky.Visible&&h.IsCardOpen,"Explicit sky off cycled");
@@ -73,11 +84,11 @@ public static class AeroSettingsChecks
         h.SetPanelDistance(h.Follow.Distance);Require(Vector3.Distance(fixedPosition,v.transform.position)<.001f&&h.Layout.MainAnchor==AeroWindowAnchor.World,"Same distance silently recalled fixed window");
         Click(s.ModeOptions[1]);h.SetPanelDistance(2.2f);Require(h.Follow.Mode==HudSoftFollow.FollowMode.Quick&&Mathf.Approximately(h.Follow.Distance,2.2f),"Explicit follow/distance not applied");
         // Reset is scoped and cancellable; switching categories is also an explicit cancel.
-        h.SetSkyVisible(false);route=v.Route.CurrentIndex;Click(s.ResetButton);Require(s.ResetConfirmationOpen,"Reset scope confirmation missing");Fit(s.transform);
+        h.SetSkyVisible(false);route=v.Route.CurrentIndex;Click(s.TabButtons[3]);Click(s.ResetButton);Require(s.ResetConfirmationOpen,"Reset scope confirmation missing");Fit(s.transform);Preview("Confirm");
         Require(!s.ModeOptions[0].gameObject.activeInHierarchy,"Reset dialog leaks underlying input");Click(s.CancelResetButton);
         Require(h.Follow.Mode==HudSoftFollow.FollowMode.Quick&&!h.HandEntry.EnabledForEntry&&!h.Sky.Visible,"Cancel reset altered settings");
         Click(s.ResetButton);Click(s.TabButtons[0]);Require(!s.ResetConfirmationOpen&&h.Follow.Mode==HudSoftFollow.FollowMode.Quick,"Tab cancel unexpectedly reset");
-        Click(s.ResetButton);Click(s.ConfirmResetButton);
+        Click(s.TabButtons[3]);Click(s.ResetButton);Click(s.ConfirmResetButton);
         Require(h.Follow.Mode==HudSoftFollow.FollowMode.Soft&&Mathf.Approximately(h.Follow.Distance,.65f)&&h.HandEntry.EnabledForEntry&&Mathf.Approximately(h.HandEntry.HeightOffset,.035f)&&h.FeedbackSoundEnabled&&h.Compact.Side==AeroCompactHud.Placement.Hidden&&h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Reset failed to restore declared scope");
         Require(!h.Sky.Visible&&v.Route.CurrentIndex==route,"HUD reset changed independent sky/route");
         // Place onto hand through actual ray. Hidden targets become visible only after hold threshold.

@@ -76,13 +76,26 @@ public class AeroHudView : MonoBehaviour
             var group=button.GetComponent<CanvasGroup>();if(group==null)group=button.gameObject.AddComponent<CanvasGroup>();group.alpha=editing?.25f:1;
         }
     }
+    void SetSettingsButton(bool back)
+    {
+        var rect=(RectTransform)SettingsButton.transform;
+        rect.anchoredPosition=back?new Vector2(-224,169):new Vector2(-232,-172);
+        rect.sizeDelta=back?new Vector2(52,52):new Vector2(224,64);
+        SettingsButton.GetComponent<BoxCollider>().size=back?new Vector3(64,64,8):new Vector3(224,82,8);
+        var image=SettingsButton.GetComponent<Image>();
+        image.sprite=back?AeroUiSprites.Dot:Resources.Load<Sprite>("JetStyle/RoundedRect");
+        image.type=back?Image.Type.Simple:Image.Type.Sliced;
+        settingsLabel.text=back?"返回":"设置";
+        AeroUiIcons.Apply(SettingsButton,back?"undo":"settings",back?30:40);
+    }
+
     public void ToggleSettings()
     {
         if (IsSettingsOpen) { ShowMap(mapMode); return; }
         transform.Find("Content/Wordmark").GetComponent<TextMeshProUGUI>().text="设置";
         dataBody.gameObject.SetActive(false); MapView.gameObject.SetActive(false);
         SettingsView.gameObject.SetActive(true); SettingsView.Refresh();
-        sourceLabel.text = "本次设置"; settingsLabel.text = "返回主卡";AeroUiIcons.Set(SettingsButton,"undo");subline.text="界面设置";
+        sourceLabel.text = "";SetSettingsButton(true);subline.text="界面设置";
         SkyButton.gameObject.SetActive(false);MapButton.gameObject.SetActive(false);hoverInitialized=false;
         Physics.SyncTransforms();
     }
@@ -93,7 +106,7 @@ public class AeroHudView : MonoBehaviour
         transform.Find("Content/Wordmark").GetComponent<TextMeshProUGUI>().text=show?"路线":"运动数据";
         RefreshSkyButton(skyVisible);SkyButton.gameObject.SetActive(true);MapButton.gameObject.SetActive(true);hoverInitialized=false;
         SettingsView.gameObject.SetActive(false);
-        settingsLabel.text = "设置";AeroUiIcons.Set(SettingsButton,"settings");
+        SetSettingsButton(false);
         dataBody.gameObject.SetActive(!show);
         MapView.gameObject.SetActive(show);
         sourceLabel.text = show ? "示意路线" : "模拟数据";

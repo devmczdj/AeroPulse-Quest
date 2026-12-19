@@ -2,7 +2,7 @@
 
 AeroPulse Ultra 课程概念的 Meta Quest 2 交互原型：左手手背轻触呼出平视运动 HUD、查看独立天空示意路线与多组件布局，并在模拟户外场景中验证 XR 手势交互。
 
-**当前实验分支 `v0.26.15-exp`（Android `versionCode 72`）** 支持在「设置 → 显示 → 快捷应用」调整视觉置顶与交互优先。
+**当前实验分支 `v0.26.16-exp`（Android `versionCode 73`）** 设置页从标题旁返回，左侧「重置」单独说明恢复范围，确认后生效。
 
 **历史版本 `v0.26.2`（Android `versionCode 59`）**提升 VR 文字与渲染清晰度：1.4× 渲染倍率、关闭 Bloom/HDR、72pt 静态中文字库与 SSD 锐利字体着色。[操作与构建](Docs/01_运行与验证.md) · [设计约定](DESIGN.md) · [协作规则](AGENTS.md)
 
