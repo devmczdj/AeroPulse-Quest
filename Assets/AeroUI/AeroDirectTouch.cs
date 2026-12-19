@@ -60,6 +60,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
     readonly Finger left = new Finger("poke-left"), right = new Finger("poke-right");
     PinchHudExperiment owner;
     Button pendingButton;
+    Finger profileFinger;
     Vector3 pendingPoint;
     bool resetting;
 
@@ -89,7 +90,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
         resetting=true;
         try
         {
-            Reset(left);Reset(right);pendingButton=null;
+            Reset(left);Reset(right);pendingButton=null;profileFinger=null;
             foreach(var target in targets)target.HasPreviousPose=false;
             NearLeft=NearRight=false;HoverLeft=HoverRight=null;
         }
@@ -135,6 +136,12 @@ public sealed class AeroDirectTouch : MonoBehaviour
             color.a=Mathf.Lerp(t.Glow.color.a,.22f*t.Proximity,dt*25);
             t.Glow.color=color;
             t.Proximity=0;
+        }
+        if(profileFinger!=null && owner!=null)
+        {
+            var valid=profileFinger==left?leftValid:rightValid;
+            if(owner.StepProfileHold(valid,profileFinger.Locked,dt))profileFinger=null;
+            pendingButton=null;
         }
         if(pendingButton!=null&&owner!=null)
         {
@@ -251,7 +258,9 @@ public sealed class AeroDirectTouch : MonoBehaviour
                 {
                     candidate.Press=.12f;
                     pendingPoint=candidate.Rect.TransformPoint(crossingLocal);
-                    pendingButton=candidate.Button;
+                    if(owner!=null && owner.ToolsEntry!=null && candidate.Button==owner.ToolsEntry.DockButton("profiles"))
+                        profileFinger=finger;
+                    else pendingButton=candidate.Button;
                 }
             }
         }

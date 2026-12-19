@@ -814,6 +814,15 @@ public static class AeroV0251Checks
                 Require(tools.IsPinned("profiles"),"Lost profile shortcut after reload");
                 tools.DockButton("profiles").onClick.Invoke();
                 Require(!hud.Layout.Editing && profiles.Store.Data.activeId==a.id,"Dock failed to cycle profiles");
+                hud.StepProfileHold(true,true,.1f);
+                Require(hud.StepProfileHold(false,false,.02f)&&profiles.Store.Data.activeId==a.id&&!hud.Layout.Editing,"Tracking loss switched layout");
+                for(int i=0;i<5;i++)Require(!hud.StepProfileHold(true,true,.1f),"Early picker");
+                Require(hud.StepProfileHold(true,true,.1f)&&profiles.Picking,"Picker failed");
+                AeroJourneyCapture.Save("Logs/Preview/settings-Picker.png");
+                hud.ActivateButton(profiles.ActiveModalRoot.Find("ProfileRow1").GetComponent<UnityEngine.UI.Button>());
+                Require(!hud.Layout.Editing && profiles.Store.Data.activeId==b.id,"Picker failed to select and return");
+                hud.StepProfileHold(true,false,.02f);
+                Require(profiles.Store.Data.activeId==a.id,"Short tap failed");
                 profiles.MarkChanged();
                 tools.DockButton("profiles").onClick.Invoke();
                 Require(profiles.ModalOpen && profiles.Store.Data.activeId==a.id,"Dirty layout silently replaced");

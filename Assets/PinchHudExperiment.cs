@@ -42,6 +42,21 @@ public class PinchHudExperiment : MonoBehaviour
     AeroHudView hudView;
     UnityEngine.UI.Button closeButton;
     HandPointer leftPointer, rightPointer;
+    HandPointer profileRay;
+    float profileTime;
+
+    public bool StepProfileHold(bool valid,bool held,float dt)
+    {
+        if(!valid || Layout.Editing || !ToolsEntry.DockButton("profiles").gameObject.activeInHierarchy)
+        {profileTime=0;return true;}
+        profileTime+=Mathf.Clamp(dt,0,.1f);
+        if(held && profileTime<.6f)return false;
+        bool pick=profileTime>=.6f;
+        profileTime=0;
+        if(pick)Profiles.OpenPicker();
+        else ActivateButton(ToolsEntry.DockButton("profiles"));
+        return true;
+    }
     float diagnosticsUntil;
     XRHandSubsystem handSubsystem;
     readonly List<XRHandSubsystem> handSubsystems = new List<XRHandSubsystem>();
@@ -177,6 +192,12 @@ public class PinchHudExperiment : MonoBehaviour
         ClearHover(rightPointer);
         bool leftSelect = UpdatePointer(leftPointer, MetaAimHand.left, out bool leftValid);
         bool rightSelect = UpdatePointer(rightPointer, MetaAimHand.right, out bool rightValid);
+        if(profileRay!=null)
+        {
+            bool valid=profileRay==leftPointer?leftValid:rightValid;
+            if(StepProfileHold(valid,profileRay.pressed,Time.unscaledDeltaTime))profileRay=null;
+            TickFeedback();return;
+        }
         if(ToolsEntry.Selecting)
         {
             ToolsEntry.StepBox(rightValid,rightPointer.pressed,rightPointer.ray);
@@ -269,7 +290,7 @@ public class PinchHudExperiment : MonoBehaviour
     public bool FollowPaused => (IsCardOpen || Layout.HasVisibleWidgets) &&
         ((DirectTouch!=null&&DirectTouch.AnyNear) || AeroTelephotoCamera.ActivePan!=null || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
 
-    public void ClearPresses(){ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();if(AeroTelephotoCamera.ActivePan!=null)AeroTelephotoCamera.ActivePan.EndPan();}
+    public void ClearPresses(){profileRay=null;profileTime=0;ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();if(AeroTelephotoCamera.ActivePan!=null)AeroTelephotoCamera.ActivePan.EndPan();}
     public void ActivateButton(UnityEngine.UI.Button button, Vector3? point = null)
     {
         if(button==null||!button.isActiveAndEnabled||!button.IsInteractable()||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null||Layout.Dragging)return;
@@ -585,6 +606,11 @@ public class PinchHudExperiment : MonoBehaviour
         Debug.Log("[AeroPulse Hands] SELECT " + hand + " target=" +
                   (pointer.button != null ? pointer.button.name : pointer.target != null ? pointer.target.label : "none"));
         if(Layout.CanDragHandle(pointer.handle))Layout.StartDrag(hand,pointer.handle,pointer.ray,pointer.hitDistance);
+        else if(pointer.button!=null && pointer.button==ToolsEntry.DockButton("profiles"))
+        {
+            profileTime=0;
+            profileRay=pointer;
+        }
         else if (pointer.button != null)
         {
             Layout.FocusShortcut(pointer.button.transform);

@@ -9,13 +9,13 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 {
     public bool IsDirty { get; private set; }
     public string ActiveName => Store.Find(Store.Data.activeId)?.name ?? "尚未保存";
-    public bool ModalOpen => naming || confirming;
+    public bool ModalOpen => naming || confirming || Picking;
     public bool BlocksLayoutEdits => ModalOpen;
     public bool KeyboardInputActive { get; private set; }
     public bool KeyboardOpening { get; private set; }
     public bool KeyboardEscapeMode => KeyboardInputActive || KeyboardOpening;
     public AeroLayoutProfileStore Store { get; private set; }
-    public Transform ActiveModalRoot => naming ? namePanel : confirming ? confirmPanel : null;
+    public Transform ActiveModalRoot => naming ? namePanel : confirming ? confirmPanel : Picking ? listPanel : null;
 
     PinchHudExperiment owner;
     AeroWidgetCatalog catalog;
@@ -26,7 +26,10 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     readonly TextMeshProUGUI[] rowNames = new TextMeshProUGUI[4], rowStates = new TextMeshProUGUI[4];
     UnityEngine.UI.Button saveButton, newButton, renameButton, previousButton, nextButton, nameSaveButton;
     UnityEngine.UI.Button hoverLeft, hoverRight;
+    UnityEngine.UI.Image pickerGlass;
     bool quickPrompt;
+    public bool Picking { get; private set; }
+    UnityEngine.UI.Button manage, dismiss;
     string pendingId, draftName = "", message = "";
     int page;
     bool naming, confirming, renaming, applying, restoreAttempted, appFocused = true;
@@ -52,6 +55,11 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     void Create()
     {
         listPanel = AeroHudView.NewRect("ProfileList", catalog.ProfilesPage, Vector2.zero, new Vector2(460, 320));
+        pickerGlass=AeroHudView.AddPanelImage(listPanel,"PickerGlass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
+            Vector2.zero,new Vector2(486,388),new Color(.025f,.055f,.06f,.92f));
+        pickerGlass.type=UnityEngine.UI.Image.Type.Sliced;
+        pickerGlass.pixelsPerUnitMultiplier=8;
+        pickerGlass.enabled=false;
         activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 132), new Vector2(448, 32), 23);
         stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 100), new Vector2(448, 30), 19);
         for (int i = 0; i < rows.Length; i++)
@@ -69,6 +77,10 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         previousButton = Button(listPanel, "PreviousProfilePage", "上一页", new Vector2(-124, -150), new Vector2(132, 38), () => { page--; Refresh(); });
         nextButton = Button(listPanel, "NextProfilePage", "下一页", new Vector2(124, -150), new Vector2(132, 38), () => { page++; Refresh(); });
         pageLabel = Label(listPanel, "ProfilePageNumber", "", new Vector2(0, -150), new Vector2(100, 36), 20);
+        manage=Button(listPanel,"ManageProfiles","管理档案",new Vector2(-112,-108),new Vector2(210,42),()=>SetPicker(false));
+        dismiss=Button(listPanel,"DismissPicker","取消",new Vector2(112,-108),new Vector2(210,42),()=>owner.Layout.EndEdit());
+        manage.gameObject.SetActive(false);
+        dismiss.gameObject.SetActive(false);
         CreateNaming();
         CreateConfirmation();
     }
@@ -165,6 +177,28 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         message = "名称已更新"; Refresh(); CompleteToolAction(); return true;
     }
 
+    public void OpenPicker()
+    {
+        if(owner.Layout.Editing || owner.Layout.Dragging || ModalOpen)return;
+        owner.OpenLayoutProfiles();
+        page=Math.Max(0,Array.FindIndex(Store.Data.profiles,p=>p.id==Store.Data.activeId))/rows.Length;
+        SetPicker(true);
+    }
+
+    void SetPicker(bool value)
+    {
+        Picking=value;
+        pickerGlass.enabled=value;
+        listPanel.anchoredPosition=value?new Vector2(0,55):Vector2.zero;
+        manage.gameObject.SetActive(value);
+        dismiss.gameObject.SetActive(value);
+        saveButton.gameObject.SetActive(!value);
+        newButton.gameObject.SetActive(!value);
+        renameButton.gameObject.SetActive(!value);
+        SetModalState();
+        Refresh();
+    }
+
     public void QuickSwitch()
     {
         if (owner.Layout.Editing || ModalOpen || owner.Layout.Dragging) return;
@@ -244,7 +278,17 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     void ActivateRow(int row)
     {
         int index = page * rows.Length + row;
-        if (index < Store.Data.profiles.Length) RequestActivate(Store.Data.profiles[index].id);
+        if(index>=Store.Data.profiles.Length)return;
+        var id=Store.Data.profiles[index].id;
+        if(!Picking){RequestActivate(id);return;}
+        if(!IsDirty)
+        {
+            if(Activate(id))owner.Layout.EndEdit();
+            return;
+        }
+        SetPicker(false);
+        quickPrompt=true;
+        RequestActivate(id);
     }
 
     void OpenName(bool rename, bool keepPending = false)
@@ -288,6 +332,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     public void EndEditing()
     {
+        if(Picking)SetPicker(false);
         quickPrompt = false;
         CancelModal();
     }
@@ -300,7 +345,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     void SetModalState()
     {
-        listPanel.gameObject.SetActive(!ModalOpen);
+        listPanel.gameObject.SetActive(Picking || !ModalOpen);
         namePanel.gameObject.SetActive(naming);
         confirmPanel.gameObject.SetActive(confirming);
         catalog.SetModal(ModalOpen);
