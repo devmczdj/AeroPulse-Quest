@@ -91,7 +91,6 @@ public sealed class AeroSpatialLab : MonoBehaviour
         Tool.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
         AeroUiIcons.Apply(Tool,"binoculars",24);
         Panel = CanvasAt("LabControls",new Vector2(640,248),.0008f);
-        Panel.GetComponent<Canvas>().sortingOrder=20;
         Panel.localPosition=new Vector3(0,-.23f,.85f);
         Panel.gameObject.AddComponent<BoxCollider>().size=new Vector3(640,248,3);
         var back=AeroHudView.AddPanelImage(Panel,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
@@ -121,7 +120,6 @@ public sealed class AeroSpatialLab : MonoBehaviour
             x=>x<=90.5f?$"{x:0}° · {1f/Mathf.Tan(x*.5f*Mathf.Deg2Rad):0.0}×":$"{x:0}° 广角",
             v=>{if(Selected>=0)remaining=TimeoutSeconds;UpdateCollapsedLabel();Refresh();});
         CollapsedPill=CanvasAt("LabCollapsed",new Vector2(118,44),.0008f);
-        CollapsedPill.GetComponent<Canvas>().sortingOrder=20;
         CollapsedPill.localPosition=new Vector3(.26f,-.26f,.85f);
         ExpandButton=AeroDemoCards.Action(CollapsedPill,"ExpandLab","45°",Vector2.zero,new Vector2(118,44),Expand);
         AeroUiIcons.Label(ExpandButton,"sliders","45°",20,20);
@@ -152,8 +150,10 @@ public sealed class AeroSpatialLab : MonoBehaviour
     {
         if(Panel==null || CollapsedPill==null)return;
         UpdateCollapsedLabel();
+        hud.Layout.CloseShortcut(Panel.GetComponent<Canvas>());
         Panel.gameObject.SetActive(false);
         CollapsedPill.gameObject.SetActive(true);
+        hud.Layout.OpenShortcut(CollapsedPill.GetComponent<Canvas>());
         hud.ClearPresses();
         Physics.SyncTransforms();
     }
@@ -161,8 +161,10 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void Expand()
     {
         if(Panel==null || CollapsedPill==null)return;
+        hud.Layout.CloseShortcut(CollapsedPill.GetComponent<Canvas>());
         CollapsedPill.gameObject.SetActive(false);
         Panel.gameObject.SetActive(true);
+        hud.Layout.OpenShortcut(Panel.GetComponent<Canvas>());
         RefreshButtons();
         hud.ClearPresses();
         Physics.SyncTransforms();
@@ -179,13 +181,15 @@ public sealed class AeroSpatialLab : MonoBehaviour
     {
         if(Panel.gameObject.activeSelf) Hide();
         else if(CollapsedPill!=null && CollapsedPill.gameObject.activeSelf) Expand();
-        else Panel.gameObject.SetActive(true);
+        else Expand();
     }
 
     public void Hide()
     {
         Choose(-1);
         ReleaseResources();
+        hud.Layout.CloseShortcut(Panel.GetComponent<Canvas>());
+        hud.Layout.CloseShortcut(CollapsedPill.GetComponent<Canvas>());
         Panel.gameObject.SetActive(false);
         if(CollapsedPill)CollapsedPill.gameObject.SetActive(false);
     }

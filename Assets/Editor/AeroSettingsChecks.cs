@@ -48,6 +48,16 @@ public static class AeroSettingsChecks
         foreach(var option in s.GlassModeOptions)InsideCard(option.transform,"glass mode");
         InsideCard(s.GlassTransparencySlider.transform,"glass slider");
         InsideCard(s.LegacyButton.transform,"legacy");
+        foreach(var option in s.ShortcutOptions)InsideCard(option.transform,"shortcut priority");
+        Require(h.Layout.ShortcutInput,"Reset did not enable shortcut priority");
+        Click(s.ShortcutOptions[1]);
+        Require(!h.Layout.ShortcutInput&&h.Layout.ShortcutFront,"Input toggle changed presentation");
+        Click(s.ShortcutOptions[0]);
+        Require(!h.Layout.ShortcutFront&&!s.ShortcutOptions[1].IsInteractable(),"Input must depend on front");
+        Click(s.ShortcutOptions[0]);
+        Require(!h.Layout.ShortcutInput&&s.ShortcutOptions[1].IsInteractable(),"Input preference lost");
+        Click(s.ShortcutOptions[1]);
+        Require(h.Layout.ShortcutInput,"Input not restored");
         Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
         v.GetComponent<CanvasGroup>().alpha=1f;
         AeroJourneyCapture.Save("Logs/Preview/0.26-display.png");

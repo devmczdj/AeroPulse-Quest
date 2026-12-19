@@ -27,7 +27,59 @@ public class AeroWindowLayout : MonoBehaviour
         }
     }
     public bool SurfacesAvailable {get{if(owner==null||owner.Widgets==null||owner.Widgets.CatalogRoot==null||panels==null)return false;foreach(var p in panels)if(p.Root==null||p.Canvas==null)return false;return true;}}
-    // Scene teardown may destroy independent canvases before the owner is disabled.
+    const string FrontKey="AeroPulse.ShortcutFront", InputKey="AeroPulse.ShortcutInput";
+    public bool ShortcutFront {get;private set;}
+    public bool PreferShortcutInput {get;private set;}
+    public bool ShortcutInput=>ShortcutFront&&PreferShortcutInput;
+    readonly List<Canvas> shortcuts=new List<Canvas>(4);
+
+    public void SetShortcutPriority(bool front,bool input)
+    {
+        ShortcutFront=front;
+        PreferShortcutInput=input;
+        PlayerPrefs.SetInt(FrontKey,front?1:0);
+        PlayerPrefs.SetInt(InputKey,input?1:0);
+        PlayerPrefs.Save();
+        RefreshShortcutOrder();
+    }
+
+    public void OpenShortcut(Canvas canvas)
+    {
+        if(Editing)return;
+        shortcuts.Remove(canvas);
+        shortcuts.Add(canvas);
+        RefreshShortcutOrder();
+    }
+
+    public void FocusShortcut(Transform target)
+    {
+        if(Editing)return;
+        for(int i=shortcuts.Count-2;i>=0;i--)
+            if(target.IsChildOf(shortcuts[i].transform)){OpenShortcut(shortcuts[i]);return;}
+    }
+
+    public void CloseShortcut(Canvas canvas)
+    {
+        if(!shortcuts.Remove(canvas))return;
+        canvas.sortingOrder=0;
+        RefreshShortcutOrder();
+    }
+
+    void RefreshShortcutOrder()
+    {
+        // The optics lab temporarily hides the telescope without closing it.
+        for(int i=0;i<shortcuts.Count;i++)
+            shortcuts[i].sortingOrder=ShortcutFront?10+i:0;
+    }
+
+    int ShortcutRank(Transform target)
+    {
+        if(!ShortcutInput||Editing)return 0;
+        for(int i=shortcuts.Count-1;i>=0;i--)
+            if(target.IsChildOf(shortcuts[i].transform))return i+1;
+        return 0;
+    }
+
     bool transientZoom,transientExpanded;
     float transientCollapseTimer,transientBlend;
     const float CollapseDelay=.35f;
@@ -44,7 +96,8 @@ public class AeroWindowLayout : MonoBehaviour
         return IsTransientZoom(panel) && (handle == panel.Move || handle == panel.Depth || handle == panel.Resize);
     }
 
-    public void AbandonForTeardown(){transientZoom=transientExpanded=false;transientCollapseTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
+    // Scene teardown may destroy independent canvases before the owner is disabled.
+    public void AbandonForTeardown(){shortcuts.Clear();transientZoom=transientExpanded=false;transientCollapseTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
     public Transform WidgetRoot(string key)=>FindPanel(key)?.Root;
     public Button WidgetClose(string key)=>FindPanel(key)?.Close;
     public AeroWindowAnchor MainAnchor=>main.Anchor;
@@ -98,6 +151,8 @@ public class AeroWindowLayout : MonoBehaviour
     public void Initialize(PinchHudExperiment hud,Camera camera,Transform detail,Transform sky)
     {
         owner=hud;eye=camera;
+        ShortcutFront=PlayerPrefs.GetInt(FrontKey,1)!=0;
+        PreferShortcutInput=PlayerPrefs.GetInt(InputKey,1)!=0;
         main=MakePanel(detail,owner.Follow,AeroWindowAnchor.Follow,false);
         var compact=owner.Compact.transform;compact.SetParent(null,true);
         var f=compact.gameObject.AddComponent<HudSoftFollow>();f.Initialize(eye.transform);f.ConfigureScale(.0009f/1.05f,1.05f);
@@ -216,7 +271,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(isSky){owner.RecenterSky();return;}if(Dragging)CancelDrag("");
         if(!Editing&&owner.IsCardOpen){owner.ShowDetailForLayout();selected=main;}
         ResetTransientChrome();transientZoom=false;
-        bool entered=!Editing;Editing=true;toolsRequested=false;EnsureSelection();SetEditUI(true);RefreshTools(true);owner.ClearPresses();
+        bool entered=!Editing;Editing=true;ClearShortcuts();toolsRequested=false;EnsureSelection();SetEditUI(true);RefreshTools(true);owner.ClearPresses();
         if(owner.Widgets!=null)owner.Widgets.SetOpen(false);
         if(entered&&owner.Widgets!=null)owner.Widgets.SetKeepOpen(false);
         if(entered&&owner.Feedback!=null)owner.Feedback.Notify("组件工具已收起\n左手手背轻触设置，右手抬起后打开",6f);
@@ -384,7 +439,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         bool temporary=IsTransientZoom(p);
         if(!Editing && !temporary)return;
         if(Dragging&&selected==p)CancelDrag("");
-        if(temporary){transientZoom=false;ResetTransientChrome();}
+        if(temporary){CloseShortcut(p.Canvas);transientZoom=false;ResetTransientChrome();}
         if(p==main){main.Close.onClick.Invoke();return;}
         owner.Widgets.SetItemVisible(key,false);
         if(temporary||selected==p){EnsureSelection();SetEditUI(Editing);}
@@ -399,9 +454,10 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         panel.Follow.SetMode(panel.Speed);
         panel.Telephoto.Resize(extent+new Vector2(54,130));
         panel.Telephoto.Lock(aim,power);
-        PlaceWidget(panel,eye.transform.position+aim.normalized*.95f);
+        PlaceWidget(panel,eye.transform.position+aim.normalized*(Editing ? .95f : .62f));
         ResetTransientChrome();
         transientZoom=!Editing;
+        OpenShortcut(panel.Canvas);
         SetEditUI(Editing);
         if(Editing)Changed();
     }
@@ -511,7 +567,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             SetRendering(p,!paused&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));
             bool isTransient=IsTransientZoom(p);
             bool edit=isTransient||(visible&&p==selected&&ActiveInScope(p)&&p.Key!="legacy");
-            p.Canvas.sortingOrder=edit?10:0;
+            p.Canvas.sortingOrder=visible&&edit?10:0;
             p.Body.interactable=visible&&p.Key!="legacy";
             if(p.ChromeBar!=null)p.ChromeBar.gameObject.SetActive(edit);
             if(edit)
@@ -543,6 +599,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             }
             SetRendering(p,!paused&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));
         }
+        if(!Editing)RefreshShortcutOrder();
         owner.Widgets.SetEditingView(LayerMask);if(owner.ToolsEntry!=null)owner.ToolsEntry.RefreshAvailability();RefreshEditor();Physics.SyncTransforms();
     }
     static bool IsEnvironment(Panel p)=>p.Anchor==AeroWindowAnchor.Follow||p.Anchor==AeroWindowAnchor.World;
@@ -623,6 +680,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void StartDrag(string hand,AeroDragHandle handle,Ray ray,float distance)
     {
         if(!CanDragHandle(handle)||Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null||owner.Profiles!=null&&owner.Profiles.ModalOpen)return;
+        FocusShortcut(handle.transform);
         if(handle.CatalogMove)
         {
             var root=owner.Widgets.CatalogRoot;
@@ -784,7 +842,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void Undo(){if(!Editing)return;if(Dragging)CancelDrag("");if(!selected.HasUndo)return;Restore(selected,selected.Undo);selected.HasUndo=false;owner.ClearPresses();RefreshEditor();owner.RefreshSettings();Physics.SyncTransforms();Changed();}
     public void ResetSelected(){if(!Editing)return;if(Dragging)CancelDrag("");SaveUndo(selected);ResetPanel(selected);SetEditUI(Editing);owner.ClearPresses();owner.RefreshSettings();Changed();}
     void ResetPanel(Panel p){if(p.Telephoto)p.Telephoto.Resize(default);p.Pinned=false;p.Speed=HudSoftFollow.FollowMode.Soft;p.HasSaved=new bool[4];p.Follow.SetUserScale(1);if(p==main){p.Anchor=AeroWindowAnchor.Follow;p.Follow.ResetOptions();}else if(p==small){p.Anchor=AeroWindowAnchor.View;p.Follow.ConfigureScale(.0009f/1.05f,1.05f);p.Follow.SetUserScale(1);p.Local=new Pose(new Vector3(owner.Compact.Side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(p);}else{p.Anchor=AeroWindowAnchor.Follow;p.Follow.ConfigureScale(.00075f/.85f,.85f);p.Follow.SetUserScale(1);p.Follow.SetMode(HudSoftFollow.FollowMode.Soft);p.Follow.SnapToView();}SetRendering(p,true);}
-    public void ResetAll(){transientZoom=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
+    void ClearShortcuts()
+    {
+        foreach(var canvas in shortcuts)canvas.sortingOrder=0;
+        shortcuts.Clear();
+    }
+
+    public void ResetAll(){ClearShortcuts();transientZoom=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
         show&=!Editing||LayerEnabled(LayerOf(p))||p==main;p.Canvas.enabled=show;if(p.Telephoto!=null)p.Telephoto.SetCanvasVisible(show);
@@ -831,7 +895,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {foreach(var p in panels)if(p.Anchor==AeroWindowAnchor.Follow){if(Editing||Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null)p.Follow.SyncView();else p.Follow.Tick(dt,interacting);}}
     public bool Raycast(Ray ray,float distance,out RaycastHit hit,Transform ignoreRoot=null)
     {
-        if(!Editing&&!Dragging&&ignoreRoot==null&&(owner.ToolsEntry==null||!owner.ToolsEntry.Visible))return Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        if((!ShortcutInput||shortcuts.Count==0)&&!Editing&&!Dragging&&ignoreRoot==null&&(owner.ToolsEntry==null||!owner.ToolsEntry.Visible))return Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         int count=Physics.RaycastNonAlloc(ray,hits,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);hit=default;float nearest=distance+1;bool found=false;int bestPriority=-1;
         for(int i=0;i<count;i++)
         {
@@ -850,14 +914,42 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                 if(!control)continue;
             }
             // Match visual overlay ordering while retaining the real ray/collider hit.
-            int priority=entry?2:tools?1:0;
+            int priority=entry?110:tools?100:ShortcutRank(t);
+            if(!entry&&!Editing&&priority<shortcuts.Count&&ShortcutInput&&CoveredByTools(t,hits[i].point))continue;
             if(priority>bestPriority||priority==bestPriority&&hits[i].distance<nearest)
             {bestPriority=priority;nearest=hits[i].distance;hit=hits[i];found=true;}
         }
         return found;
     }
+    static bool Covers(RectTransform rect,Ray sight)
+    {
+        if(!rect.gameObject.activeInHierarchy)return false;
+        var plane=new Plane(rect.forward,rect.position);
+        return plane.Raycast(sight,out float d)&&rect.rect.Contains((Vector2)rect.InverseTransformPoint(sight.GetPoint(d)));
+    }
+
     public bool CoveredByTools(Transform target,Vector3 point)
     {
+        // A fingertip can reach a physically nearer, visually covered button first.
+        if(!Editing&&ShortcutInput&&shortcuts.Count>0)
+        {
+            if(owner.ToolsEntry!=null&&target.IsChildOf(owner.ToolsEntry.Root))return false;
+            var sight=new Ray(eye.transform.position,point-eye.transform.position);
+            int rank=ShortcutRank(target);
+            for(int i=shortcuts.Count-1;i>=rank;i--)
+            {
+                var canvas=shortcuts[i];
+                if(!canvas.isActiveAndEnabled)continue;
+                if(Covers((RectTransform)canvas.transform,sight))return true;
+                var zoom=canvas.GetComponent<AeroTelephotoCamera>();
+                if(zoom!=null)
+                {
+                    var p=FindPanel("zoom");
+                    if(Covers(p.ChromeBar,sight)||Covers((RectTransform)p.Resize.transform,sight)||
+                        Covers((RectTransform)p.Move.transform,sight)||Covers((RectTransform)p.Depth.transform,sight))return true;
+                }
+            }
+        }
         var catalog=owner.Widgets;
         if(!catalog.IsOpen||target.IsChildOf(catalog.CatalogRoot)||!Owns(target)||
             owner.ToolsEntry!=null&&target.IsChildOf(owner.ToolsEntry.Root))return false;
@@ -972,6 +1064,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
         ResetTransientChrome();transientZoom=false;
+        ClearShortcuts();
         state=AeroLayoutProfileStore.ExpandLegacy(state);
         if(Dragging)CancelDrag("");owner.ClearPresses();
         suppressChanges=true;
@@ -1017,6 +1110,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if (p.Root.gameObject.activeSelf)
         {
             if (p.Key == "zoom") { transientZoom = false; ResetTransientChrome(); }
+            CloseShortcut(p.Canvas);
             owner.Widgets.SetItemVisible(key, false);
             SetEditUI(false);
             owner.ClearPresses();
@@ -1034,6 +1128,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             PlaceWidget(p, pos);
         }
         owner.Widgets.SetItemVisible(key, true);
+        OpenShortcut(p.Canvas);
         SetRendering(p, !paused);
         if (p.Key == "zoom") { ResetTransientChrome(); transientZoom = true; }
         SetEditUI(false);

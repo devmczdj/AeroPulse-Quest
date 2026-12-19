@@ -276,6 +276,7 @@ public class PinchHudExperiment : MonoBehaviour
             button.GetComponentInParent<AeroMapView>() is AeroMapView map && map.Board == rect)
             map.Pick(point.Value);
         if (Feedback != null) Feedback.ClearTooltip();
+        Layout.FocusShortcut(button.transform);
         button.onClick.Invoke();ResetPresses();Feedback.Confirm(button);
     }
     bool JointAllowed(MetaAimHand hand)
@@ -293,6 +294,12 @@ public class PinchHudExperiment : MonoBehaviour
         Vector3 World(Vector3 p)=>space?space.TransformPoint(p):p;
         bool leftNear=directLeftValid&&handSubsystem.leftHand.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out leftThumb);
         bool rightNear=directRightValid&&handSubsystem.rightHand.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out rightThumb);
+        // Crossing a nearer button must not steal an ongoing ray manipulation.
+        var pan=AeroTelephotoCamera.ActivePan;
+        var slider=AeroValueSlider.Active;
+        var capture=pan!=null?pan.PanOwner:slider!=null?slider.InteractionOwner:null;
+        if(capture=="ray-left"||Layout.DragOwner=="left")leftNear=directLeftValid=false;
+        if(capture=="ray-right"||Layout.DragOwner=="right")rightNear=directRightValid=false;
         Near.Sample(leftNear,World(left.position),World(leftThumb.position),rightNear,World(right.position),World(rightThumb.position),Time.unscaledDeltaTime);
         bool consumed=Near.ConsumedThisSample;
         DirectTouch.Sample(directLeftValid&&!Near.NearLeft&&!consumed,World(left.position),directRightValid&&!Near.NearRight&&!consumed,World(right.position),Time.unscaledDeltaTime);
@@ -363,7 +370,7 @@ public class PinchHudExperiment : MonoBehaviour
     public void ResetViewOptions()
     {
         HandEntry.ResetHeight();HandEntry.EnabledForEntry=true;HandEntry.ShortcutsEnabled=false;HandEntry.SetTempleShortcuts(false);legacyEntry=false;entry.gameObject.SetActive(false);
-        Compact.SetPlacement(AeroCompactHud.Placement.Hidden);Layout.ResetAll();
+        Compact.SetPlacement(AeroCompactHud.Placement.Hidden);Layout.ResetAll();Layout.SetShortcutPriority(true,true);
         if(ToolsEntry!=null)ToolsEntry.ResetShortcuts();
         if(Feedback!=null)Feedback.SetSoundEnabled(true);
         if(GlassOpacity!=null)GlassOpacity.ResetDefaults();
@@ -571,6 +578,7 @@ public class PinchHudExperiment : MonoBehaviour
         if(Layout.CanDragHandle(pointer.handle))Layout.StartDrag(hand,pointer.handle,pointer.ray,pointer.hitDistance);
         else if (pointer.button != null)
         {
+            Layout.FocusShortcut(pointer.button.transform);
             var slider=pointer.button.GetComponentInParent<AeroValueSlider>();
             var pan=pointer.button.GetComponentInParent<AeroTelephotoCamera>();
             if(slider!=null&&slider.Button==pointer.button){if(slider.BeginInteraction("ray-"+hand))slider.SetFromRay(pointer.ray);}

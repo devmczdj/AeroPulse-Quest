@@ -149,6 +149,8 @@ public static class AeroV0251Checks
         tools.StepBox(true,false,b);
         zoom.TickForChecks(.02f);
         Require(!tools.Selecting && zoom.Locked && !zoom.Frozen && zoom.Magnification>3,"Selection did not commit");
+        zoom.ZoomCamera.Render();
+        CheckOverlap(hud,zoom,eye);
         CheckDaily(hud,zoom,eye);
         hud.Layout.OpenSelection(eye.forward,new Vector2(380,200),3);
         zoom.TickForChecks(.02f);
@@ -343,6 +345,70 @@ public static class AeroV0251Checks
         Require(!line.enabled, "Read-only metric cards kept the ray visible");
         AeroHandRayChecks.Set(hand, false, false, Vector3.zero, Quaternion.identity);
         hud.Widgets.SetItemVisible("zoom", true);
+    }
+
+    static void CheckOverlap(PinchHudExperiment hud,AeroTelephotoCamera zoom,Transform eye)
+    {
+        var layout=hud.Layout;
+        var main=hud.Follow.transform;
+        var view=main.GetComponent<AeroHudView>();
+        var target=view.MapButton.transform;
+        var group=main.GetComponent<CanvasGroup>();
+        float alpha=group.alpha;
+        var pose=new Pose(main.position,main.rotation);
+        bool open=main.gameObject.activeSelf,front=layout.ShortcutFront,input=layout.PreferShortcutInput;
+        main.gameObject.SetActive(true);
+        try
+        {
+            var ray=new Ray(eye.position,zoom.PanSurface.transform.position-eye.position);
+            main.rotation=zoom.transform.rotation;
+            main.position+=ray.GetPoint(.38f)-target.position;
+            Physics.SyncTransforms();
+            bool Hits(Transform root)=>layout.Raycast(ray,4,out var hit)&&hit.transform.IsChildOf(root);
+            var canvas=zoom.GetComponent<Canvas>();
+            layout.SetShortcutPriority(true,true);
+            Require(canvas.sortingOrder>main.GetComponent<Canvas>().sortingOrder&&Hits(zoom.transform)&&
+                layout.CoveredByTools(target,target.position)&&!layout.CoveredByTools(zoom.PanSurface.transform,zoom.PanSurface.transform.position),
+                "Near HUD intercepted foreground shortcut");
+            Require(!layout.CoveredByTools(target,target.position+eye.right),"Uncovered area blocked");
+            group.alpha=1;
+            AeroJourneyCapture.Save("Logs/Preview/shortcut-overlap.png");
+            var touch=hud.DirectTouch;
+            void Poke(Transform surface)
+            {
+                touch.Sample(false,default,true,surface.position-surface.forward*.035f,.02f);
+                touch.Sample(false,default,true,surface.position+surface.forward*.002f,.02f);
+            }
+            touch.Sample(false,default,false,default,.02f);
+            Require(view.MapButton.isActiveAndEnabled,"Main button unavailable during overlap test");
+            Poke(target);
+            Require(touch.PressedButtonThisSample==null&&!view.IsMapOpen,"Touch leaked into main HUD");
+            Poke(zoom.PanSurface.transform);
+            Require(zoom.Panning,"Finger failed to reach foreground viewfinder");
+            touch.Sample(false,default,false,default,.02f);
+            var lab=hud.ToolsEntry.Lab;
+            lab.Expand();
+            Require(lab.Panel.GetComponent<Canvas>().sortingOrder>canvas.sortingOrder,"Latest app not raised");
+            lab.Choose(0);
+            lab.Collapse();
+            lab.Expand();
+            lab.Hide();
+            zoom.TickForChecks(.02f);
+            zoom.ZoomCamera.Render();
+            Require(zoom.CanPan&&canvas.sortingOrder>0&&Hits(zoom.transform),"Closed app still intercepts input");
+            layout.SetShortcutPriority(true,false);
+            Require(canvas.sortingOrder>0&&Hits(main)&&!layout.CoveredByTools(target,target.position),"Visual-only priority captured input");
+            layout.SetShortcutPriority(false,true);
+            Require(canvas.sortingOrder==0&&!layout.ShortcutInput&&Hits(main),"Ordinary depth not restored");
+        }
+        finally
+        {
+            layout.SetShortcutPriority(front,input);
+            group.alpha=alpha;
+            main.SetPositionAndRotation(pose.position,pose.rotation);
+            main.gameObject.SetActive(open);
+            Physics.SyncTransforms();
+        }
     }
 
     static void CheckDaily(PinchHudExperiment hud,AeroTelephotoCamera zoom,Transform eye)

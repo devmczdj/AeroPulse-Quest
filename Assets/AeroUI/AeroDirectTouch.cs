@@ -226,6 +226,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
                 // contain real fingertip advance. Earlier motion cannot pay for a UI
                 // that subsequently moves into a stationary finger.
                 finger.Armed=null;finger.Locked=true;finger.ReleasePoint=origin;finger.ReleaseNormal=normal;
+                if(owner!=null)owner.Layout.FocusShortcut(candidate.Rect);
                 if(candidate.Slider!=null)
                 {
                     if(candidate.Slider.BeginInteraction(finger.Id))
@@ -290,9 +291,10 @@ public sealed class AeroDirectTouch : MonoBehaviour
         foreach(var target in targets)
         {
             if(finger==left && owner!=null && owner.HandEntry.PalmMap && target.Rect.IsChildOf(owner.HandEntry.PalmMap.transform))continue;
-            if(!Usable(target)||(ignore!=null&&target.Rect.IsChildOf(ignore))||owner!=null&&owner.Layout.CoveredByTools(target.Rect,tip))continue;
+            if(!Usable(target)||(ignore!=null&&target.Rect.IsChildOf(ignore)))continue;
             float depth=Vector3.Dot(tip-Origin(target),-target.Rect.forward);
             if(depth>NearDistance||depth<BackLimit||!Inside(target,tip,EdgeMargin,EdgeMargin))continue;
+            if(owner!=null&&owner.Layout.CoveredByTools(target.Rect,tip))continue;
             float score=Mathf.Abs(depth);
             // A child control wins against its coplanar panel-selection surface.
             if(selected!=null&&selected.Rect.IsChildOf(target.Rect)&&Mathf.Abs(score-best)<.001f)continue;
