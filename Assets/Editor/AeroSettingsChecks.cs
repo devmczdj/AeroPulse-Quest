@@ -24,10 +24,24 @@ public static class AeroSettingsChecks
             v.GetComponent<CanvasGroup>().alpha=1f;
             AeroJourneyCapture.Save("Logs/Preview/settings-"+name+".png");
         }
+        var title=v.transform.Find("Content/Wordmark");
+        var initialTitle=title.localPosition;
         Click(v.MapButton);int route=v.Route.CurrentIndex;Click(v.SettingsButton);
         Require(v.IsSettingsOpen&&!v.MapButton.gameObject.activeInHierarchy&&!v.SkyButton.gameObject.activeInHierarchy,"Settings reused sky/map controls");
         bool sky=h.Sky.Visible;
         Require(s.TabButtons.Length==4&&v.SettingsButton.transform.localPosition.y>140,"Missing reset tab or header back button");
+        var back=v.SettingsButton.GetComponent<BoxCollider>();
+        var first=s.TabButtons[0].GetComponent<BoxCollider>();
+        float LocalX(Transform t)=>v.transform.InverseTransformPoint(t.position).x;
+        foreach(var tab in s.TabButtons)
+        {
+            var label=tab.GetComponentInChildren<TextMeshProUGUI>();
+            Require(Mathf.Abs(LocalX(title)-LocalX(label.transform))<1,"Settings heading misaligned with "+tab.name);
+            Require(LocalX(back.transform)<LocalX(tab.transform.Find("ActionIcon")),"Back arrow must sit left of tab icons");
+        }
+        Require(LocalX(back.transform)-back.size.x/2>=-AeroUiTokens.PanelWidth/2+24&&
+            back.transform.localPosition.y-back.size.y/2>v.transform.InverseTransformPoint(first.transform.position).y+first.size.y/2,
+            "Back hit area overlaps navigation or card edge");
         for(int i=0;i<s.TabButtons.Length;i++)
         {
             Click(s.TabButtons[i]);Require((int)s.CurrentTab==i&&h.Sky.Visible==sky&&v.Route.CurrentIndex==route,"Tab changed product state");
@@ -35,7 +49,7 @@ public static class AeroSettingsChecks
             Require(s.ResetButton.gameObject.activeInHierarchy==(i==3),"Reset action outside its page");
             Preview(s.CurrentTab.ToString());
         }
-        Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route,"Return lost previous route page");Click(v.SettingsButton);
+        Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");Click(v.SettingsButton);
         Click(s.TabButtons[0]);Click(s.SkyOptions[0]);Click(s.SkyOptions[0]);Require(!h.Sky.Visible&&h.IsCardOpen,"Explicit sky off cycled");
         Click(s.SkyOptions[1]);Click(s.SkyOptions[1]);Require(h.Sky.Visible,"Explicit sky on cycled");
         Require(s.WidgetLibraryButton==null&&s.SkyOptions[0].transform.parent.Find("WidgetLibrary")==null&&

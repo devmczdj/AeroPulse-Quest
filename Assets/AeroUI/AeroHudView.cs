@@ -18,7 +18,7 @@ public class AeroHudView : MonoBehaviour
     public bool IsMapOpen => !IsSettingsOpen && mapMode;
     bool mapMode,skyVisible,layoutEditing;
     Button lastLeft,lastRight;bool hoverInitialized;
-    TextMeshProUGUI settingsLabel;
+    TextMeshProUGUI settingsLabel, wordmark;
     RectTransform dataBody;
     TextMeshProUGUI sourceLabel, subline, mapButtonLabel;
 
@@ -79,7 +79,7 @@ public class AeroHudView : MonoBehaviour
     void SetSettingsButton(bool back)
     {
         var rect=(RectTransform)SettingsButton.transform;
-        rect.anchoredPosition=back?new Vector2(-224,169):new Vector2(-232,-172);
+        rect.anchoredPosition=back?new Vector2(-318,169):new Vector2(-232,-172);
         rect.sizeDelta=back?new Vector2(52,52):new Vector2(224,64);
         SettingsButton.GetComponent<BoxCollider>().size=back?new Vector3(64,64,8):new Vector3(224,82,8);
         var image=SettingsButton.GetComponent<Image>();
@@ -92,7 +92,8 @@ public class AeroHudView : MonoBehaviour
     public void ToggleSettings()
     {
         if (IsSettingsOpen) { ShowMap(mapMode); return; }
-        transform.Find("Content/Wordmark").GetComponent<TextMeshProUGUI>().text="设置";
+        wordmark.text="设置";
+        wordmark.rectTransform.anchoredPosition=new Vector2(-274,169);
         dataBody.gameObject.SetActive(false); MapView.gameObject.SetActive(false);
         SettingsView.gameObject.SetActive(true); SettingsView.Refresh();
         sourceLabel.text = "";SetSettingsButton(true);subline.text="界面设置";
@@ -103,7 +104,8 @@ public class AeroHudView : MonoBehaviour
     public void ShowMap(bool show)
     {
         mapMode = show;
-        transform.Find("Content/Wordmark").GetComponent<TextMeshProUGUI>().text=show?"路线":"运动数据";
+        wordmark.rectTransform.anchoredPosition=new Vector2(-310,169);
+        wordmark.text=show?"路线":"运动数据";
         RefreshSkyButton(skyVisible);SkyButton.gameObject.SetActive(true);MapButton.gameObject.SetActive(true);hoverInitialized=false;
         SettingsView.gameObject.SetActive(false);
         SetSettingsButton(false);
@@ -141,8 +143,8 @@ public class AeroHudView : MonoBehaviour
                               new Vector2(AeroUiTokens.PanelWidth, AeroUiTokens.PanelHeight));
         content.SetAsLastSibling();
 
-        Text(content, "Wordmark", "AEROPULSE", new Vector2(-310f, 169f), new Vector2(300f, 44f),
-             22f, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 12f, 0f);
+        wordmark = Text(content, "Wordmark", "运动数据", new Vector2(-310f, 169f), new Vector2(300f, 44f),
+             26f, AeroUiFonts.Interface, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0f, 0f);
         subline = Text(content, "Subline", "RUN OVERVIEW", new Vector2(-310f, 145f), new Vector2(300f, 22f),
              16f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
              TextAlignmentOptions.Left, 4f, 0f);
@@ -216,7 +218,6 @@ public class AeroHudView : MonoBehaviour
         glass.material=null;glass.color=new Color(.04f,.065f,.07f,.94f);
         GlassSurface=glass;
         glass.gameObject.AddComponent<AeroGlassSurface>().Initialize(glass.color);
-        var word=content.Find("Wordmark").GetComponent<TextMeshProUGUI>();word.text="运动数据";word.font=AeroUiFonts.Interface;word.fontSize=26;word.characterSpacing=0;
         subline.gameObject.SetActive(false);sourceLabel.text="模拟数据";sourceLabel.font=AeroUiFonts.Interface;sourceLabel.characterSpacing=0;
         foreach(var t in dataBody.GetComponentsInChildren<TextMeshProUGUI>()){t.characterSpacing=0;if(t.fontSize>30)t.fontSize=48;else t.fontSize=22;var rt=(RectTransform)t.transform;rt.sizeDelta=new Vector2(rt.sizeDelta.x,Mathf.Max(rt.sizeDelta.y,t.fontSize>30?64:36));}
         foreach(var name in new[]{"ColumnDivider","RowDivider","EffortLabel","EffortValue","Effort0","Effort1","Effort2","Effort3","Effort4"}){var obj=dataBody.Find(name);if(obj!=null)obj.gameObject.SetActive(false);}
