@@ -98,7 +98,7 @@ public class AeroWindowLayout : MonoBehaviour
     }
 
     // Scene teardown may destroy independent canvases before the owner is disabled.
-    public void AbandonForTeardown(){shortcuts.Clear();transientZoom=transientExpanded=false;transientCollapseTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
+    public void AbandonForTeardown(){ClearGuides();shortcuts.Clear();transientZoom=transientExpanded=false;transientCollapseTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
     public Transform WidgetRoot(string key)=>FindPanel(key)?.Root;
     public Button WidgetClose(string key)=>FindPanel(key)?.Close;
     public AeroWindowAnchor MainAnchor=>main.Anchor;
@@ -807,6 +807,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(!valid||selected.Anchor==AeroWindowAnchor.Hand&&!owner.HandEntry.AnchorTracked){CancelDrag("");return;}
         if(!pressed)
         {
+            ClearGuides();
             if(holdTime<.15f){CancelDrag("");return;}
             if(creating&&!catalogBefore.Placed&&Vector3.Distance(selected.Root.position,before.World.position)<.02f)selected.Root.SetPositionAndRotation(catalogSpawn.position,catalogSpawn.rotation);
             if(catalogMoving){catalogMoving=false;owner.Widgets.FixPlacement();owner.Widgets.SetOpen(true,false);dragOwner=null;sizeLabel.gameObject.SetActive(false);RefreshEditor();owner.ClearPresses();return;}
@@ -862,10 +863,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(handPlane)selected.Root.SetPositionAndRotation(before.World.position+Vector3.ProjectOnPlane(ray.GetPoint(distance)-orbitHit,handNormal),Facing(selected));
             else selected.Root.SetPositionAndRotation(orbitCenter+direction*startRadius,Facing(selected));
         }
+        ShowGuides();
         Physics.SyncTransforms();
     }
     public void CancelDrag(string reason)
     {
+        ClearGuides();
         if (!Dragging) return;
         if (!SurfacesAvailable) { AbandonForTeardown(); return; }
         if (catalogMoving)
@@ -1011,6 +1014,89 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         Vector3 projected=ray.GetPoint(distance);var body=(RectTransform)catalog.CatalogRoot;
         return body.rect.Contains((Vector2)body.InverseTransformPoint(projected))||
             catalog.LayerControls.gameObject.activeInHierarchy&&((RectTransform)catalog.LayerControls).rect.Contains((Vector2)catalog.LayerControls.InverseTransformPoint(projected));
+    }
+
+    // Project peer bounds once per drag sample. Guides never write to the dragged pose.
+    readonly RectTransform[] guides=new RectTransform[4];
+    void ClearGuides()
+    {
+        foreach(var line in guides)if(line && line.gameObject.activeSelf)line.gameObject.SetActive(false);
+    }
+
+    void DrawGuide(int index,Vector2 a,Vector2 b)
+    {
+        var root=(RectTransform)selected.Root;
+        var line=guides[index];
+        if(!line)
+        {
+            var image=AeroHudView.AddPanelImage(root,"AlignmentGuide"+index,AeroUiSprites.White,Vector2.zero,Vector2.one,AeroUiTokens.Mint);
+            image.raycastTarget=false;
+            line=guides[index]=image.rectTransform;
+        }
+        if(line.parent!=root)line.SetParent(root,false);
+        var plane=new Plane(root.forward,root.position);
+        var first=eye.ViewportPointToRay(a);
+        var last=eye.ViewportPointToRay(b);
+        if(!plane.Raycast(first,out float da)||!plane.Raycast(last,out float db)){line.gameObject.SetActive(false);return;}
+        Vector2 start=root.InverseTransformPoint(first.GetPoint(da));
+        Vector2 end=root.InverseTransformPoint(last.GetPoint(db));
+        var delta=end-start;
+        line.localPosition=(start+end)*.5f;
+        line.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
+        line.sizeDelta=new Vector2(delta.magnitude,3);
+        if(!line.gameObject.activeSelf)line.gameObject.SetActive(true);
+    }
+
+    void ShowGuides()
+    {
+        if(!Editing || !TryViewportBounds((RectTransform)selected.Root,out var box)){ClearGuides();return;}
+        int used=0;
+        bool sameDepth=false;
+        float radius=Vector3.Distance(eye.transform.position,selected.Root.position);
+        for(int axis=0;axis<2;axis++)
+        {
+            int cross=1-axis;
+            float best=.006f,coordinate=0,low=0,high=0;
+            float beforeEdge=-1,afterEdge=2;
+            foreach(var peer in panels)
+            {
+                if(peer==selected||peer==small||!peer.Canvas.enabled||!ActiveInScope(peer)||LayerOf(peer)!=LayerOf(selected)
+                    ||!TryViewportBounds((RectTransform)peer.Root,out var other)||!other.Overlaps(new Rect(0,0,1,1)))continue;
+                if(axis==0 && Mathf.Abs(Vector3.Distance(eye.transform.position,peer.Root.position)-radius)<.015f)sameDepth=true;
+                for(int edge=-1;edge<=1;edge++)
+                {
+                    float pos=box.center[axis]+edge*box.size[axis]*.5f;
+                    float error=Mathf.Abs(pos-other.center[axis]-edge*other.size[axis]*.5f);
+                    // Prefer a matching outside edge to drawing through a row of readings.
+                    if(edge==0)error+=.0005f;
+                    if(error>=best)continue;
+                    best=error;
+                    coordinate=pos+edge*.004f;
+                    low=Mathf.Min(box.min[cross],other.min[cross])-.012f;
+                    high=Mathf.Max(box.max[cross],other.max[cross])+.012f;
+                }
+                if(other.max[cross]<box.min[cross]||other.min[cross]>box.max[cross])continue;
+                if(other.max[axis]<box.min[axis])beforeEdge=Mathf.Max(beforeEdge,other.max[axis]);
+                if(other.min[axis]>box.max[axis])afterEdge=Mathf.Min(afterEdge,other.min[axis]);
+            }
+            Vector2 along=axis==0?Vector2.right:Vector2.up;
+            Vector2 across=axis==0?Vector2.up:Vector2.right;
+            if(high>low)
+            {
+                DrawGuide(axis,along*coordinate+across*low,along*coordinate+across*high);
+                used|=1<<axis;
+            }
+            if(beforeEdge>=0 && afterEdge<=1 && Mathf.Abs(box.min[axis]-beforeEdge-afterEdge+box.max[axis])<.008f)
+            {
+                var mid=across*(box.center[cross]+box.size[cross]*.28f);
+                used|=12;
+                DrawGuide(2,mid+along*beforeEdge,mid+along*box.min[axis]);
+                DrawGuide(3,mid+along*box.max[axis],mid+along*afterEdge);
+            }
+        }
+        for(int i=0;i<guides.Length;i++)
+            if((used&(1<<i))==0 && guides[i] && guides[i].gameObject.activeSelf)guides[i].gameObject.SetActive(false);
+        if(depthMoving && sameDepth && !handPlane)sizeLabel.text="= "+sizeLabel.text;
     }
 
     readonly Vector3[] projectionCorners = new Vector3[4];
