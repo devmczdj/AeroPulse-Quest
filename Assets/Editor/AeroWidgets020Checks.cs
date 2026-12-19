@@ -146,7 +146,19 @@ public static class AeroWidgets020Checks
             Require(!string.IsNullOrWhiteSpace(Value(timer).text), "Reopened timer has no value");
 
             f.Reset(); l.BeginEdit(false);
-            l.AddWidget("heart"); l.TogglePin(); l.AddWidget("next");
+            l.AddWidget("heart");
+            var metric=l.WidgetRoot("heart");
+            metric.position=eye.transform.TransformPoint(new Vector3(0,.08f,.55f));
+            h.ActivateButton(l.SpeedButton);
+            Require(metric.GetComponent<HudSoftFollow>().Mode==HudSoftFollow.FollowMode.Quick,"Speed button missed");
+            AeroJourneyCapture.Save("Logs/Preview/settings-Follow.png");
+            h.ActivateButton(l.PinButton);
+            Require(!l.SpeedButton.gameObject.activeInHierarchy,"Fixed card exposes speed");
+            AeroJourneyCapture.Save("Logs/Preview/settings-Pin.png");
+            h.ActivateButton(l.PinButton.transform.parent.Find("Follow").GetComponent<Button>());
+            Require(l.SpeedButton.gameObject.activeInHierarchy && metric.GetComponent<HudSoftFollow>().Mode==HudSoftFollow.FollowMode.Quick,"Unpin lost speed");
+            h.ActivateButton(l.PinButton);
+            l.AddWidget("next");
             Require(next.GetComponent<HudSoftFollow>().Mode==HudSoftFollow.FollowMode.Fixed,"New card ignored pinned environment");
             l.CloseWidget("next"); l.SelectWidget("heart"); l.TogglePin(); l.AddWidget("next");
             Require(next.GetComponent<HudSoftFollow>().Mode==HudSoftFollow.FollowMode.Fixed,"Reopening lost pin");

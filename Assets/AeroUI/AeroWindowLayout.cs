@@ -138,6 +138,8 @@ public class AeroWindowLayout : MonoBehaviour
         public Pose[] Saved;public bool[] HasSaved;
     }
     PinchHudExperiment owner;Camera eye;Panel main,small,selected;Panel[] panels;
+    RectTransform environmentOptions;
+    Button followButton;
     RectTransform toolbar;TextMeshProUGUI sizeLabel;
     Collider[] toolbarColliders;
     readonly List<Button> buttons=new List<Button>();
@@ -193,6 +195,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         EnvironmentButton=Button(toolbar,"PlaceEnvironment","环境","cube",-144,0,136,()=>SetPlacement(AeroWindowAnchor.Follow));
         HandButton=Button(toolbar,"PlaceHand","手部","hand-open",0,0,136,()=>SetPlacement(AeroWindowAnchor.Hand));
         ViewButton=Button(toolbar,"PlaceView","面前","vr-headset",144,0,136,()=>SetPlacement(AeroWindowAnchor.View));
+        environmentOptions=AeroHudView.NewRect("EnvironmentOptions",toolbar,new Vector2(0,-74),new Vector2(432,68));
+        Backing(environmentOptions,new Vector2(432,68),Vector2.zero);
+        PinButton=Button(environmentOptions,"WorldPin","固定","pushpin",-144,0,136,()=>{if(selected.Anchor==AeroWindowAnchor.Follow)TogglePin();});
+        followButton=Button(environmentOptions,"Follow","跟随","crosshair",0,0,136,()=>{if(selected.Anchor==AeroWindowAnchor.World)TogglePin();});
+        SpeedButton=Button(environmentOptions,"FollowSpeed","柔和","fast-forward",144,0,136,ToggleSpeed);
         toolbarColliders=toolbar.GetComponentsInChildren<Collider>(true);
         DoneButton=owner.Widgets.DoneButton;
         // Retired sidebar controls remain absent; Done belongs to the shared catalog.
@@ -628,9 +635,23 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(toolbar==null)return;HandButton.interactable=Editing&&!Dragging&&owner.HandEntry.AnchorTracked;
         EnvironmentButton.interactable=ViewButton.interactable=Editing&&!Dragging;
+        bool environment=IsEnvironment(selected);
+        if(environmentOptions.gameObject.activeSelf!=environment)environmentOptions.gameObject.SetActive(environment);
+        if(environment)
+        {
+            bool pinned=selected.Anchor==AeroWindowAnchor.World;
+            if(SpeedButton.gameObject.activeSelf==pinned)
+            {
+                SpeedButton.gameObject.SetActive(!pinned);
+                ((RectTransform)PinButton.transform).anchoredPosition=new Vector2(pinned?-84:-144,0);
+                ((RectTransform)followButton.transform).anchoredPosition=new Vector2(pinned?84:0,0);
+            }
+            Caption(SpeedButton,selected.Speed==HudSoftFollow.FollowMode.Quick?"快速":"柔和");
+            PinButton.interactable=followButton.interactable=SpeedButton.interactable=Editing&&!Dragging;
+        }
         foreach(var b in buttons)
         {
-            bool active=b==EnvironmentButton&&IsEnvironment(selected)||b==HandButton&&selected.Anchor==AeroWindowAnchor.Hand||b==ViewButton&&selected.Anchor==AeroWindowAnchor.View;
+            bool active=b==PinButton&&selected.Anchor==AeroWindowAnchor.World||b==followButton&&selected.Anchor==AeroWindowAnchor.Follow||b==EnvironmentButton&&IsEnvironment(selected)||b==HandButton&&selected.Anchor==AeroWindowAnchor.Hand||b==ViewButton&&selected.Anchor==AeroWindowAnchor.View;
             b.GetComponent<Image>().color=!b.interactable?new Color(.08f,.11f,.12f,.5f):b==hoverLeft||b==hoverRight?AeroUiTokens.ButtonHover:active?new Color(.2f,.31f,.28f,1):AeroUiTokens.ButtonFill;
         }
     }
