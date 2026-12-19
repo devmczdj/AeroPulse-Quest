@@ -330,6 +330,12 @@ public class PinchHudExperiment : MonoBehaviour
         Physics.SyncTransforms();
         if(Feedback!=null)Feedback.Notify("设置面板已回到面前");
     }
+    public void ToggleRightShortcut(string id)
+    {
+        if (ToolsEntry != null) ToolsEntry.TogglePin(id);
+        RefreshSettings();
+    }
+
     public void ToggleDailyWidget(string id)
     {
         if (Layout == null || Widgets == null) return;

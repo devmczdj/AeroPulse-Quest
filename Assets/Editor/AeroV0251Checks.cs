@@ -596,20 +596,33 @@ public static class AeroV0251Checks
             tools.DockButton("hud").onClick.Invoke();
             Require(hud.IsCardOpen == oldCard, "HUD dock shortcut failed to restore main HUD");
 
-            tools.ToggleDockEditor();
-            Require(tools.DockEditing, "Right dock editor did not open");
+            Require(tools.Root.Find("RightDockEditor") == null && tools.Root.Find("RightDock/EditDock") == null,
+                "On-hand right dock editor should be removed");
             var savedRot = eye.rotation;
-            eye.rotation = Quaternion.LookRotation(tools.Root.position + tools.Root.up * .09f - eye.position);
+            eye.rotation = Quaternion.LookRotation(tools.Root.position - eye.position);
             AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-right-dock.png");
             eye.rotation = savedRot;
 
-            Require(tools.EditorTileButton("elevation") != null && tools.EditorTileButton("sky") != null,
-                "Missing dock editor tiles");
-            tools.EditorTileButton("elevation").onClick.Invoke();
-            tools.EditorTileButton("sky").onClick.Invoke();
-            Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Dock pin toggle failed");
+            var view = hud.Follow.GetComponent<AeroHudView>();
+            bool wasCard = hud.IsCardOpen;
+            if (!wasCard) hud.OpenFromHand();
+            bool wasSettings = view.IsSettingsOpen;
+            if (!wasSettings) view.ToggleSettings();
+            view.SettingsView.SelectTab(AeroHudSettingsView.SettingsTab.Input);
+            view.GetComponent<CanvasGroup>().alpha = 1f;
+            view.transform.SetPositionAndRotation(eye.position + eye.forward * .62f, eye.rotation);
+            view.transform.localScale = Vector3.one * .00075f;
+            AeroJourneyCapture.Save("Docs/11_Releases/0.26-8-settings-input.png");
+
+            var optElev = view.SettingsView.RightShortcutButtons.Single(b => b.name == "RightShortcutOpt_elevation");
+            var optSky = view.SettingsView.RightShortcutButtons.Single(b => b.name == "RightShortcutOpt_sky");
+            optElev.onClick.Invoke();
+            optSky.onClick.Invoke();
+            Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Settings shortcut toggle failed");
             tools.ReloadShortcutsForChecks();
             Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Dock shortcuts did not persist");
+            if (!wasSettings) view.ToggleSettings();
+            if (!wasCard) hud.CloseCardForChecks();
 
             tools.DockButton("elevation").onClick.Invoke();
             Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,

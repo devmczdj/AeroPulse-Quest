@@ -22,9 +22,9 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     static readonly Color PressColor = new Color(0.10f, 0.42f, 0.33f, 1f);
     public bool TooltipVisible => tooltipCanvas != null && tooltipCanvas.enabled;
     public string TooltipText => tooltipLabel != null ? tooltipLabel.text : string.Empty;
-    const string TouchIntro = "左手手背开 HUD、翻掌看地图；右手手背可自定义快捷键\n设置 / 布局 / 编辑布局，才显示排版工具";
+    const string TouchIntro = "左手手背开 HUD、翻掌看地图；右手手背显示快捷键\n设置 / 交互可编排右手快捷键，布局内可编辑排版";
     const string FrontIntro = "用手或控制器射线指向前方入口\n松开后再次按下，打开 HUD";
-    const string HelpText = "左翻掌标定路线，右手手背点编辑图标固定常用快捷键\n设置 / 布局可进入编辑，工具默认收起";
+    const string HelpText = "左翻掌标定路线；设置 / 交互可自定义右手快捷键\n设置 / 布局可进入编辑，工具默认收起";
 
     struct Flash
     {

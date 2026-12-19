@@ -10,7 +10,8 @@ public class AeroHudSettingsView : MonoBehaviour
     public bool LayoutPage => CurrentTab == SettingsTab.Layout;
     public bool ResetConfirmationOpen { get; private set; }
     public UnityEngine.UI.Button[] TabButtons, SkyOptions, CompactOptions, EntryOptions,
-        HeightOptions, ModeOptions, DistanceOptions, SoundOptions, GlassModeOptions;
+        HeightOptions, ModeOptions, DistanceOptions, SoundOptions, GlassModeOptions, RightShortcutButtons;
+    TextMeshProUGUI rightShortcutCount;
     public AeroValueSlider HeightSlider { get; private set; }
     public AeroValueSlider DistanceSlider { get; private set; }
     public AeroValueSlider GlassTransparencySlider { get; private set; }
@@ -90,29 +91,43 @@ public class AeroHudSettingsView : MonoBehaviour
             value=>{if(view.owner!=null)view.owner.SetGlassTransparency(value);view.Refresh();});
 
         var input=view.pages[1];
-        view.Heading(input,"EntryHeading","打开方式",84);
+        view.Heading(input,"EntryHeading","打开方式",112);
         view.EntryOptions=new[]{
-            view.Button(input,"HandEntryMode0","手背",new Vector2(-153,84),new Vector2(54,44),true,18),
-            view.Button(input,"HandEntryMode1","快捷",new Vector2(-90,84),new Vector2(54,44),true,18),
-            view.Button(input,"HandEntryMode2","前方",new Vector2(-27,84),new Vector2(54,44),true,18),
-            view.Button(input,"HandEntryMode3","镜腿演示 4 键",new Vector2(71,84),new Vector2(124,44),true,18)
+            view.Button(input,"HandEntryMode0","手背",new Vector2(-153,112),new Vector2(54,42),true,18),
+            view.Button(input,"HandEntryMode1","快捷",new Vector2(-90,112),new Vector2(54,42),true,18),
+            view.Button(input,"HandEntryMode2","前方",new Vector2(-27,112),new Vector2(54,42),true,18),
+            view.Button(input,"HandEntryMode3","镜腿演示 4 键",new Vector2(71,112),new Vector2(124,42),true,18)
         };
         for(int i=0;i<view.EntryOptions.Length;i++)
         {
             int index=i;
             view.EntryOptions[i].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetHandEntryMode(index);view.Refresh();});
         }
-        view.Heading(input,"HeightHeading","手背高度",18);
-        view.HeightSlider=AeroValueSlider.Build(input,"HandHeightSlider",new Vector2(-106,-6),new Vector2(476,64),
+        view.Text(input,"RightShortcutsHeading","右手快捷",new Vector2(-344,54),new Vector2(130,28),20,AeroUiTokens.Secondary);
+        view.rightShortcutCount=view.Text(input,"RightShortcutsCount","4/6",new Vector2(-344,14),new Vector2(130,26),18,AeroUiTokens.Secondary);
+        view.RightShortcutButtons=new UnityEngine.UI.Button[AeroHandToolsEntry.Specs.Length];
+        for(int i=0;i<AeroHandToolsEntry.Specs.Length;i++)
+        {
+            var spec=AeroHandToolsEntry.Specs[i];
+            string id=spec.Id;
+            int col=i%4,row=i/4;
+            var btn=view.Button(input,"RightShortcutOpt_"+id,spec.Label,
+                new Vector2(-165+col*86,54-row*40),new Vector2(78,34),true,16);
+            AeroUiIcons.Label(btn,spec.Icon,spec.Label,16,16);
+            btn.onClick.AddListener(()=>{if(view.owner!=null)view.owner.ToggleRightShortcut(id);});
+            view.RightShortcutButtons[i]=btn;
+        }
+        view.Text(input,"HeightHeading","手背高度",new Vector2(-344,-46),new Vector2(130,28),20,AeroUiTokens.Secondary);
+        view.HeightSlider=AeroValueSlider.Build(input,"HandHeightSlider",new Vector2(-36,-52),new Vector2(328,40),
             .025f,.045f,.035f,.001f,value=>Mathf.RoundToInt(value*1000)+" mm",
             value=>{if(view.owner!=null)view.owner.SetHandHeight(value);view.Refresh();});
-        view.HelpButton=view.Button(input,"InteractionHelp","操作帮助",new Vector2(-252,-88),new Vector2(184,42));
-        AeroUiIcons.Apply(view.HelpButton,"help",26);
+        view.HelpButton=view.Button(input,"InteractionHelp","操作帮助",new Vector2(-252,-110),new Vector2(184,40));
+        AeroUiIcons.Apply(view.HelpButton,"help",24);
         view.HelpButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.ShowHelp();});
-        view.Text(input,"SoundHeading","提示音",new Vector2(-136,-88),new Vector2(88,30),22,AeroUiTokens.Secondary);
+        view.Text(input,"SoundHeading","提示音",new Vector2(-136,-110),new Vector2(88,30),20,AeroUiTokens.Secondary);
         view.SoundOptions=new[] {
-            view.Button(input,"FeedbackSoundOff","关",new Vector2(-12,-88),new Vector2(72,42),true),
-            view.Button(input,"FeedbackSoundOn","开",new Vector2(80,-88),new Vector2(72,42),true)
+            view.Button(input,"FeedbackSoundOff","关",new Vector2(-12,-110),new Vector2(72,40),true),
+            view.Button(input,"FeedbackSoundOn","开",new Vector2(80,-110),new Vector2(72,40),true)
         };
         view.SoundOptions[0].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetFeedbackSound(false);view.Refresh();});
         view.SoundOptions[1].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetFeedbackSound(true);view.Refresh();});
@@ -227,6 +242,13 @@ public class AeroHudSettingsView : MonoBehaviour
             Select(SkyOptions,owner.Sky.Visible?1:0);
             Select(CompactOptions,(int)owner.Compact.Side);
             Select(EntryOptions,!owner.HandEntry.EnabledForEntry?2:owner.HandEntry.TempleShortcuts?3:owner.HandEntry.ShortcutsEnabled?1:0);
+            if(owner.ToolsEntry!=null&&RightShortcutButtons!=null)
+            {
+                for(int i=0;i<RightShortcutButtons.Length;i++)
+                    foreach(var control in controls)
+                        if(control.Button==RightShortcutButtons[i]){control.Selected=owner.ToolsEntry.IsPinned(AeroHandToolsEntry.Specs[i].Id);break;}
+                if(rightShortcutCount!=null)rightShortcutCount.text=$"{owner.ToolsEntry.PinnedShortcuts.Count}/6";
+            }
             HeightSlider.SetValueWithoutNotify(owner.HandEntry.HeightOffset);
             Select(SoundOptions,owner.FeedbackSoundEnabled?1:0);
             if(owner.GlassOpacity!=null)
@@ -277,7 +299,9 @@ public class AeroHudSettingsView : MonoBehaviour
             {
                 control.Fill.color=!enabled?new Color(.08f,.11f,.12f,.45f):hover?new Color(.20f,.28f,.27f,1f):
                     control.Selected?new Color(.20f,.31f,.28f,1f):AeroUiTokens.ButtonFill;
-                control.Label.color=!enabled?new Color(.55f,.64f,.62f,.65f):control.Selected?AeroUiTokens.Mint:AeroUiTokens.Ink;
+                var tint=!enabled?new Color(.55f,.64f,.62f,.65f):control.Selected?AeroUiTokens.Mint:AeroUiTokens.Ink;
+                control.Label.color=tint;
+                AeroUiIcons.Tint(control.Button,tint);
             }
         }
     }

@@ -11,14 +11,14 @@ public static class AeroUiBuild
     public static void Build()
     {
         PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
-        PlayerSettings.bundleVersion = "0.26.7-exp";
-        PlayerSettings.Android.bundleVersionCode = 64;
+        PlayerSettings.bundleVersion = "0.26.8-exp";
+        PlayerSettings.Android.bundleVersionCode = 65;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.three.aeropulsemvp.glass");
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             throw new InvalidOperationException("Active build target is not Android");
 
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-        string output = Path.Combine(projectRoot, "Builds", "AeroPulse-GlassLab-v0.26.7-exp.apk");
+        string output = Path.Combine(projectRoot, "Builds", "AeroPulse-GlassLab-v0.26.8-exp.apk");
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
