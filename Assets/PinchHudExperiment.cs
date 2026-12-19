@@ -194,6 +194,7 @@ public class PinchHudExperiment : MonoBehaviour
         if (HandEntry.PalmMap != null) HandEntry.PalmMap.SetHover(hoverL, hoverR);
         ToolsEntry.SetHover(hoverL, hoverR);
         if (ToolsEntry.Lab != null) ToolsEntry.Lab.SetHover(hoverL, hoverR);
+        if (Feedback != null) Feedback.UpdateTooltip(hoverL ?? hoverR, Time.unscaledDeltaTime);
         var zoomCard = Layout.WidgetRoot("zoom");
         if (zoomCard != null)
         {
@@ -251,7 +252,7 @@ public class PinchHudExperiment : MonoBehaviour
     public bool FollowPaused => (IsCardOpen || Layout.HasVisibleWidgets) &&
         ((DirectTouch!=null&&DirectTouch.AnyNear) || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
 
-    public void ClearPresses(){ResetPresses();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();}
+    public void ClearPresses(){ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();}
     public void ActivateButton(UnityEngine.UI.Button button, Vector3? point = null)
     {
         if(button==null||!button.isActiveAndEnabled||!button.IsInteractable()||AeroValueSlider.Active!=null||Layout.Dragging)return;
@@ -260,6 +261,7 @@ public class PinchHudExperiment : MonoBehaviour
         if (point.HasValue && button.TryGetComponent<RectTransform>(out var rect) &&
             button.GetComponentInParent<AeroMapView>() is AeroMapView map && map.Board == rect)
             map.Pick(point.Value);
+        if (Feedback != null) Feedback.ClearTooltip();
         button.onClick.Invoke();ResetPresses();Feedback.Confirm(button);
     }
     bool JointAllowed(MetaAimHand hand)

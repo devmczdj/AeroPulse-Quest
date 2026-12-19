@@ -77,11 +77,12 @@ public class HandBackHudEntry : MonoBehaviour
             18, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Center, 0, 0, true);
         caption.enabled=false;entryIcon=AeroHudView.AddPanelImage(tile.transform,"EntryIcon",AeroUiIcons.Get("browser"),Vector2.zero,new Vector2(24,24),AeroUiTokens.Ink);
         ShortcutRoot=AeroHudView.NewRect("HandShortcuts",tile.transform,Vector2.zero,new Vector2(280,180));
-        DataShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandData","DATA",new Vector2(92,48),new Vector2(96,38),new Vector3(100,44,8));
-        SkyShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandSky","SKY",new Vector2(92,0),new Vector2(96,38),new Vector3(100,44,8));
-        RecallShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandRecall","RECALL",new Vector2(92,-48),new Vector2(96,38),new Vector3(100,44,8));
-        var mapShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandMap","MAP",new Vector2(-76,0),new Vector2(58,42),new Vector3(62,46,8));
-        mapShortcut.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
+        DataShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandData","数据",new Vector2(92,48),new Vector2(96,38),new Vector3(100,44,8));
+        SkyShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandSky","天空",new Vector2(92,0),new Vector2(96,38),new Vector3(100,44,8));
+        RecallShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandRecall","召回",new Vector2(92,-48),new Vector2(96,38),new Vector3(100,44,8));
+        var mapShortcut=AeroHudView.ActionButton(ShortcutRoot,"HandMap","地图",new Vector2(-76,0),new Vector2(58,42),new Vector3(62,46,8));
+        foreach(var b in new[]{DataShortcut,SkyShortcut,RecallShortcut,mapShortcut})
+            b.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
         mapShortcut.onClick.AddListener(hud.ShowMapDetail);
         AeroUiIcons.Apply(mapShortcut,"map",24);
         AeroUiIcons.Apply(DataShortcut,"heart-pulse",24);AeroUiIcons.Apply(SkyShortcut,"globe",24);AeroUiIcons.Apply(RecallShortcut,"crosshair",24);

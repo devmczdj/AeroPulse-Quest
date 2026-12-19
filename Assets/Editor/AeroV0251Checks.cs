@@ -93,18 +93,39 @@ public static class AeroV0251Checks
         CheckRay(hud, camera, zoomRoot);
         var four = CheckZoom(hud, camera, zoomRoot, zoom);
         var sign = GameObject.Find("Elevation Marker").transform;
-        eye.rotation = Quaternion.LookRotation(sign.position - eye.position);
+        var savedZoomPos = zoomRoot.position;
+        var savedZoomRot = zoomRoot.rotation;
+        var signDir = (sign.position - eye.position).normalized;
+        zoomRoot.SetPositionAndRotation(eye.position + signDir * .85f, Quaternion.LookRotation(signDir, Vector3.up));
+        eye.rotation = Quaternion.LookRotation(signDir, Vector3.up);
         hud.Layout.PrepareFrame();
         var freeze = zoomRoot.Find("ZoomFreeze").GetComponent<Button>();
+        var lockBtn = zoomRoot.Find("AimLock").GetComponent<Button>();
+        Require(Mathf.Abs(((RectTransform)freeze.transform).anchoredPosition.y -
+            ((RectTransform)lockBtn.transform).anchoredPosition.y) < 2f,
+            "ZoomFreeze is not aligned with AimLock in the top header");
         freeze.onClick.Invoke();
         zoom.TickForChecks(.02f);
         zoom.ZoomCamera.Render();
         Require(zoom.ZoomCamera.targetTexture.width >= 900, "Dynamic telephoto RT width below 900");
         Save("zoom-live");
         AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-zoom-card.png");
+        hud.Feedback.gameObject.SetActive(true);
+        hud.Feedback.UpdateTooltip(freeze, .2f);
+        hud.Feedback.UpdateTooltip(freeze, .2f);
+        Require(!hud.Feedback.TooltipVisible, "Tooltip appeared before dwell delay");
+        hud.Feedback.UpdateTooltip(freeze, .2f);
+        hud.Feedback.UpdateTooltip(freeze, .2f);
+        Require(hud.Feedback.TooltipVisible && hud.Feedback.TooltipText == "定格",
+            "Icon hover tooltip did not show expected Chinese label");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-7-zoom-tooltip.png");
+        hud.Feedback.UpdateTooltip(null, .02f);
+        Require(!hud.Feedback.TooltipVisible, "Tooltip did not hide on leave");
+        hud.Feedback.gameObject.SetActive(false);
         freeze.onClick.Invoke();
         Require(zoom.Frozen, "Could not freeze an aimed landmark for capture");
         Save("zoom-frozen");
+        zoomRoot.SetPositionAndRotation(savedZoomPos, savedZoomRot);
         var tools=hud.ToolsEntry;
         tools.SetPaused(false);
         var a=new Ray(eye.position,eye.forward-eye.right*.14f-eye.up*.09f);
@@ -415,12 +436,15 @@ public static class AeroV0251Checks
         var viewfinder = root.Find("ZoomViewfinder").GetComponent<RawImage>();
         var four = root.Find("ZoomFour").GetComponent<Button>();
         var two = root.Find("ZoomTwo").GetComponent<Button>();
-        var sign = GameObject.Find("Trail Junction").transform.position;
-        var left = sign - eye.transform.right * .25f;
-        var right = sign + eye.transform.right * .25f;
-        float width = Bounds(eye, viewfinder.rectTransform).width;
-        float worldWidth = eye.WorldToViewportPoint(right).x - eye.WorldToViewportPoint(left).x;
-        float Ratio() => width * (camera.WorldToViewportPoint(right).x - camera.WorldToViewportPoint(left).x) / worldWidth;
+        var sign = eye.transform.position + zoom.AimDirection * 40f;
+        var rightAxis = Vector3.Cross(eye.transform.up, zoom.AimDirection).normalized;
+        var left = sign - rightAxis * .25f;
+        var right = sign + rightAxis * .25f;
+        var leftEdge = viewfinder.rectTransform.TransformPoint(new Vector3(viewfinder.rectTransform.rect.xMin, 0, 0));
+        var rightEdge = viewfinder.rectTransform.TransformPoint(new Vector3(viewfinder.rectTransform.rect.xMax, 0, 0));
+        float viewHalfTan = Mathf.Tan(Vector3.Angle(leftEdge - eye.transform.position, rightEdge - eye.transform.position) * .5f * Mathf.Deg2Rad);
+        float signHalfTan = Mathf.Tan(Vector3.Angle(left - eye.transform.position, right - eye.transform.position) * .5f * Mathf.Deg2Rad);
+        float Ratio() => (camera.WorldToViewportPoint(right).x - camera.WorldToViewportPoint(left).x) * viewHalfTan / signHalfTan;
         void Waiting(string transition)
         {
             Require(!freeze.interactable && !viewfinder.enabled, transition + " exposed an old image");
@@ -473,8 +497,26 @@ public static class AeroV0251Checks
         float ratio = Ratio();
         Require(freeze.interactable && Mathf.Abs(ratio - 4) < .05f, $"4× projected ratio {ratio:F2}");
         var lockButton=root.Find("AimLock").GetComponent<Button>();
+        var elevPos = GameObject.Find("Elevation Marker").transform.position;
+        var junctionPos = GameObject.Find("Trail Junction").transform.position;
+        var origPos = root.position;
+        var origRot = root.rotation;
+        root.SetPositionAndRotation(eye.transform.position + (elevPos - eye.transform.position).normalized * .85f,
+            Quaternion.LookRotation(elevPos - eye.transform.position, Vector3.up));
+        zoom.TickForChecks(.02f);
+        Require(Vector3.Angle(camera.transform.forward, (elevPos - eye.transform.position).normalized) < 1f,
+            "Telephoto did not aim through the window toward Elevation Marker");
+        root.SetPositionAndRotation(eye.transform.position + (junctionPos - eye.transform.position).normalized * .85f,
+            Quaternion.LookRotation(junctionPos - eye.transform.position, Vector3.up));
+        zoom.TickForChecks(.02f);
+        Require(Vector3.Angle(camera.transform.forward, (junctionPos - eye.transform.position).normalized) < 1f,
+            "Moving telescope did not shift magnification target to Trail Junction");
         lockButton.onClick.Invoke();
         Stale();
+        root.SetPositionAndRotation(origPos, origRot);
+        zoom.TickForChecks(.02f);
+        Require(Vector3.Angle(camera.transform.forward, (junctionPos - eye.transform.position).normalized) < 1f,
+            "Locked telescope did not stay aimed at Trail Junction");
         lockButton.onClick.Invoke();
         Stale();
         var priorProjection = camera.projectionMatrix;

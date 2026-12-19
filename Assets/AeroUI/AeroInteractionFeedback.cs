@@ -18,7 +18,10 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
 
     const float FlashDuration = 0.14f;
     const float LostDelay = 1.2f;
+    const float TooltipDelay = 0.45f;
     static readonly Color PressColor = new Color(0.10f, 0.42f, 0.33f, 1f);
+    public bool TooltipVisible => tooltipCanvas != null && tooltipCanvas.enabled;
+    public string TooltipText => tooltipLabel != null ? tooltipLabel.text : string.Empty;
     const string TouchIntro = "左手手背开 HUD、翻掌看地图；右手手背可自定义快捷键\n设置 / 布局 / 编辑布局，才显示排版工具";
     const string FrontIntro = "用手或控制器射线指向前方入口\n松开后再次按下，打开 HUD";
     const string HelpText = "左翻掌标定路线，右手手背点编辑图标固定常用快捷键\n设置 / 布局可进入编辑，工具默认收起";
@@ -31,8 +34,13 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     }
 
     readonly List<Flash> flashes = new List<Flash>(4);
-    Canvas feedbackCanvas;
-    TextMeshProUGUI label;
+    Camera eyeCamera;
+    Canvas feedbackCanvas, tooltipCanvas;
+    RectTransform tooltipRoot;
+    UnityEngine.UI.Image tooltipBacking;
+    TextMeshProUGUI label, tooltipLabel;
+    UnityEngine.UI.Button hoverButton;
+    float hoverElapsed;
     AudioSource source;
     AudioClip click;
     bool introDismissed, wasFocused = true;
@@ -61,7 +69,9 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
             Vector2.zero, new Vector2(680f, 104f), new Color(0.025f, 0.055f, 0.055f, 0.94f));
         guidanceBacking.gameObject.AddComponent<AeroGlassSurface>().Initialize(guidanceBacking.color);
         var feedback = go.AddComponent<AeroInteractionFeedback>();
+        feedback.eyeCamera = camera;
         feedback.feedbackCanvas = canvas;
+        feedback.BuildTooltip(camera);
         feedback.label = AeroHudView.Text(go.transform, "GuidanceMessage", TouchIntro,
             Vector2.zero, new Vector2(636f, 88f), 21f, AeroUiFonts.Interface,
             AeroUiTokens.Ink, TextAlignmentOptions.Center, 0f, 0f, true);
@@ -74,6 +84,75 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         feedback.SoundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) != 0;
         canvas.enabled = true;
         return feedback;
+    }
+
+    void BuildTooltip(Camera camera)
+    {
+        var tip = new GameObject("HoverTooltip", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
+        tooltipRoot = (RectTransform)tip.transform;
+        tooltipRoot.sizeDelta = new Vector2(96f, 36f);
+        tooltipRoot.localScale = Vector3.one * 0.0007f;
+        tooltipCanvas = tip.GetComponent<Canvas>();
+        tooltipCanvas.renderMode = RenderMode.WorldSpace;
+        tooltipCanvas.worldCamera = camera;
+        tooltipCanvas.sortingOrder = 220;
+        var group = tip.GetComponent<CanvasGroup>();
+        group.interactable = false;
+        group.blocksRaycasts = false;
+        tooltipBacking = AeroHudView.AddPanelImage(tip.transform, "TooltipBacking", AeroUiSprites.Pill,
+            Vector2.zero, tooltipRoot.sizeDelta, new Color(0.03f, 0.06f, 0.065f, 0.94f));
+        tooltipLabel = AeroHudView.Text(tip.transform, "TooltipLabel", "",
+            Vector2.zero, new Vector2(84f, 32f), 20f, AeroUiFonts.Interface,
+            AeroUiTokens.Ink, TextAlignmentOptions.Center, 0f, 0f, true);
+        tooltipCanvas.enabled = false;
+    }
+
+    public void ClearTooltip()
+    {
+        hoverButton = null;
+        hoverElapsed = 0f;
+        if (tooltipCanvas != null) tooltipCanvas.enabled = false;
+    }
+
+    // Icon-only buttons store their concise Chinese name on their disabled TMP child.
+    public void UpdateTooltip(UnityEngine.UI.Button hovered, float dt)
+    {
+        if (tooltipCanvas == null || eyeCamera == null) return;
+        if (!wasFocused || hovered == null || !hovered.isActiveAndEnabled || hovered.transform.Find("ActionIcon") == null)
+        {
+            ClearTooltip();
+            return;
+        }
+        var caption = hovered.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (caption == null || caption.enabled || string.IsNullOrWhiteSpace(caption.text))
+        {
+            ClearTooltip();
+            return;
+        }
+        if (hovered != hoverButton)
+        {
+            hoverButton = hovered;
+            hoverElapsed = 0f;
+            tooltipCanvas.enabled = false;
+            return;
+        }
+        hoverElapsed += Mathf.Clamp(dt, 0f, 0.25f);
+        if (hoverElapsed < TooltipDelay) return;
+        if (tooltipLabel.text != caption.text) tooltipLabel.text = caption.text;
+        tooltipLabel.ForceMeshUpdate();
+        float width = Mathf.Max(64f, tooltipLabel.preferredWidth + 28f);
+        tooltipRoot.sizeDelta = new Vector2(width, 36f);
+        tooltipBacking.rectTransform.sizeDelta = tooltipRoot.sizeDelta;
+        tooltipLabel.rectTransform.sizeDelta = new Vector2(tooltipLabel.preferredWidth + 12f, 32f);
+        var rect = (RectTransform)hovered.transform;
+        Vector3 center = rect.TransformPoint(rect.rect.center);
+        float halfH = rect.rect.height * 0.5f * rect.lossyScale.y;
+        float dist = Vector3.Distance(eyeCamera.transform.position, center);
+        float tipScale = Mathf.Clamp(dist * 0.00072f, 0.00038f, 0.0012f);
+        tooltipRoot.position = center + rect.up * (halfH + 26f * tipScale) - rect.forward * 0.008f;
+        tooltipRoot.rotation = Quaternion.LookRotation(tooltipRoot.position - eyeCamera.transform.position, eyeCamera.transform.up);
+        tooltipRoot.localScale = Vector3.one * tipScale;
+        tooltipCanvas.enabled = true;
     }
 
     public void SetSoundEnabled(bool enabled)
@@ -135,6 +214,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         if (!focused)
         {
             wasFocused = false;
+            ClearTooltip();
             if (feedbackCanvas != null) feedbackCanvas.enabled = false;
             RestoreFlashes();
             if (source != null && source.isPlaying) source.Stop();
@@ -261,6 +341,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
 
     void OnDisable()
     {
+        ClearTooltip();
         RestoreFlashes();
         if (feedbackCanvas != null) feedbackCanvas.enabled = false;
         if (source != null) source.Stop();
@@ -269,6 +350,10 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     void OnDestroy()
     {
         RestoreFlashes();
+        if (tooltipRoot != null)
+        {
+            if (Application.isPlaying) Destroy(tooltipRoot.gameObject); else DestroyImmediate(tooltipRoot.gameObject);
+        }
         if (click != null)
         {
             if (Application.isPlaying) Destroy(click); else DestroyImmediate(click);

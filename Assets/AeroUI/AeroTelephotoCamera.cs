@@ -25,6 +25,16 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     public float Magnification { get; private set; }
     public AeroValueSlider ZoomSlider { get; private set; }
     public Vector2 FrameSize => ((RectTransform)transform).sizeDelta;
+    public Vector3 AimDirection
+    {
+        get
+        {
+            if (eye == null) return Vector3.forward;
+            if (Locked) return lockedRotation * Vector3.forward;
+            Vector3 dir = viewfinder.rectTransform.position - eye.transform.position;
+            return dir.sqrMagnitude > .0001f ? dir.normalized : eye.transform.forward;
+        }
+    }
 
     public void Resize(Vector2 size)
     {
@@ -43,7 +53,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
                 case "Backing": part.sizeDelta = size; break;
                 case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
                 case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
-                case "AimLock": case "CloseWidget_zoom": part.anchoredPosition += delta; break;
+                case "ZoomFreeze": case "AimLock": case "CloseWidget_zoom": part.anchoredPosition += delta; break;
                 case "OrbitHandle": case "DepthHandle": part.anchoredPosition += Vector2.up * delta.y; break;
                 case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
                 case "ZoomWaiting": break;
@@ -117,7 +127,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void Create()
     {
-        AeroDemoCards.Label(transform, "ZoomTitle", "远景望远镜", -188, 114, 306, 34, 27, AeroUiTokens.Ink);
+        AeroDemoCards.Label(transform, "ZoomTitle", "远景望远镜", -188, 114, 240, 34, 27, AeroUiTokens.Ink);
         AeroDemoCards.Label(transform, "ZoomDisclosure", "虚拟远景模拟 · 建议停步查看", -188, 83, 376, 28, 20, AeroUiTokens.Secondary);
         frozenFrame = AeroHudView.NewRect("ZoomFrozenFrame", transform, new Vector2(0,-12), new Vector2(ViewfinderWidth + 6, ViewfinderHeight + 6));
         AeroHudView.AddPanelImage(frozenFrame, "FrameTint", AeroUiSprites.White, Vector2.zero, frozenFrame.sizeDelta, AeroUiTokens.Amber);
@@ -133,7 +143,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
         two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-170, -115), new Vector2(44, 38), () => SetMagnification(2));
         four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-120, -115), new Vector2(44, 38), () => SetMagnification(4));
-        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(168, -115), new Vector2(44, 38), ToggleFrozen);
+        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(82, 116), new Vector2(44, 38), ToggleFrozen);
         caption = freeze.GetComponentInChildren<TextMeshProUGUI>();
         caption.fontSize = 15;
         AeroUiIcons.Apply(freeze, "pause", 22);
@@ -156,17 +166,17 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.allowXRRendering = false;
         data.renderShadows = false;
         data.renderPostProcessing = false;
-        lockButton=AeroDemoCards.Action(transform,"AimLock","随头",new Vector2(132,116),new Vector2(44,38),()=>{
+        lockButton=AeroDemoCards.Action(transform,"AimLock","随镜",new Vector2(132,116),new Vector2(44,38),()=>{
             if(Locked){Locked=false;MarkFrameStale();}
-            else Lock(eye.transform.forward,Magnification);
+            else Lock(AimDirection,Magnification);
         });
         lockButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
         AeroUiIcons.Apply(lockButton, "crosshair", 22);
-        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(-6,-109),new Vector2(154,40),
+        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(16,-109),new Vector2(204,40),
             1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
         var value = (RectTransform)ZoomSlider.transform.Find("Value");
-        value.sizeDelta = new Vector2(58,32);
-        value.anchoredPosition = new Vector2(82,-6);
+        value.sizeDelta = new Vector2(64,32);
+        value.anchoredPosition = new Vector2(110,-6);
         var valueText = value.GetComponent<TextMeshProUGUI>();
         valueText.alignment = TextAlignmentOptions.Left;
         valueText.fontSize = 20;
@@ -261,7 +271,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             : Frozen ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
         AeroUiIcons.Tint(freeze, Frozen ? AeroUiTokens.Amber : (freeze.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
         lockButton.interactable=!Frozen && !moving;
-        lockButton.GetComponentInChildren<TextMeshProUGUI>(true).text=Locked?"锁定":"随头";
+        lockButton.GetComponentInChildren<TextMeshProUGUI>(true).text=Locked?"锁定":"随镜";
         AeroUiIcons.Set(lockButton, Locked ? "pushpin" : "crosshair");
         bool lockHover = lockButton.interactable && (lockButton == hoverLeft || lockButton == hoverRight);
         lockButton.GetComponent<Image>().color = !lockButton.interactable ? new Color(.08f, .11f, .12f, .45f)
@@ -330,7 +340,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     void SyncCamera()
     {
         if (moving || Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
-        ZoomCamera.transform.rotation=Locked?lockedRotation:eye.transform.rotation;
+        ZoomCamera.transform.rotation = Locked ? lockedRotation : Quaternion.LookRotation(AimDirection, eye.transform.up);
         EnsureTarget();
         if (target == null) return;
         if (!target.IsCreated())
@@ -370,8 +380,9 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         var a = eye.WorldToViewportPoint(left, viewEye);
         var b = eye.WorldToViewportPoint(right, viewEye);
         if (a.z <= eye.nearClipPlane || b.z <= eye.nearClipPlane) return 0;
-        float width = Mathf.Abs(b.x - a.x);
-        return Magnification * eyeScale / Mathf.Max(width, .001f);
+        // Measure angular width so corner placement keeps true lens magnification instead of rectilinear stretch.
+        float halfTan = Mathf.Tan(Vector3.Angle(left - eye.transform.position, right - eye.transform.position) * .5f * Mathf.Deg2Rad);
+        return Magnification / Mathf.Max(halfTan, .001f);
     }
 
 #if UNITY_EDITOR
