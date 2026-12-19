@@ -1100,7 +1100,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                     owner.MainVisibilityPreference = saved.visible;
                     owner.RestoreMainVisibility(saved.visible);
                 }
-                else owner.Widgets.SetItemVisible(p.Key,saved.visible);
+                // Defer catalog repaint and physics synchronization until all panels are restored.
+                else p.Root.gameObject.SetActive(saved.visible);
                 p.Tracked=p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked;
                 SetRendering(p,!paused&&p.Tracked);Face(p);
                 p.Saved[(int)p.Anchor]=p.Anchor==AeroWindowAnchor.World?new Pose(p.Root.position,p.Root.rotation)
