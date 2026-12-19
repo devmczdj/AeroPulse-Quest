@@ -220,7 +220,7 @@ public class AeroHudSettingsView : MonoBehaviour
         Text(debugPanel,"DebugTitle","调试功能",new Vector2(-238,110),new Vector2(476,42),28,AeroUiTokens.Ink);
         Text(debugPanel,"DebugInfo","显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。",new Vector2(-238,18),new Vector2(476,100),21,AeroUiTokens.Secondary);
         LegacyButton=Button(debugPanel,"LegacySigns","多路标演示",new Vector2(0,-86),new Vector2(476,54));
-        LegacyButton.onClick.AddListener(()=>{owner.Sky.Route.ToggleLegacy();Refresh();});
+        LegacyButton.onClick.AddListener(()=>owner.Sky.Route.ToggleLegacy());
         about=Panel(root,"AboutPanel");
         Text(about,"Product","AeroPulse",new Vector2(-238,104),new Vector2(476,42),30,AeroUiTokens.Ink);
         Text(about,"Version","版本 "+Application.version,new Vector2(-238,48),new Vector2(476,36),22,AeroUiTokens.Mint);
@@ -317,7 +317,23 @@ public class AeroHudSettingsView : MonoBehaviour
     void Heading(Transform parent,string name,string label,float y)
         =>Text(parent,name,label,new Vector2(-344,y),new Vector2(156,32),22,AeroUiTokens.Secondary);
 
-    public void Bind(PinchHudExperiment hud) { owner=hud;Refresh(); }
+    AeroRouteDemo route;
+    public void Bind(PinchHudExperiment hud)
+    {
+        if(route!=null)route.Changed-=OnRouteChanged;
+        owner=hud;
+        route=hud.Sky.Route;
+        route.Changed+=OnRouteChanged;
+        Refresh();
+    }
+    void OnRouteChanged()
+    {
+        if(isActiveAndEnabled && detail==debugPanel)Refresh();
+    }
+    void OnDestroy()
+    {
+        if(route!=null)route.Changed-=OnRouteChanged;
+    }
     public void SelectTab(SettingsTab tab)
     {
         CurrentTab=tab;

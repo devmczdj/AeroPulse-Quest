@@ -89,6 +89,12 @@ public static class AeroSettingsChecks
         Click(s.TabButtons[3]);Click(s.DebugButton);Fit(s.transform);Preview("Debug");
         InsideCard(s.LegacyButton.transform,"legacy");
         Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
+        var toggle=s.LegacyButton.GetComponentInChildren<TextMeshProUGUI>();
+        Require(toggle.text=="关闭多路标演示","Debug toggle missed activation");
+        v.Route.SetDestination(Vector2.one);
+        Require(!v.Route.LegacySigns && toggle.text=="开启多路标演示","Palm selection left stale debug action");
+        Preview("DebugSync");
+        Click(s.LegacyButton);Require(v.Route.LegacySigns && !v.Route.Destination.HasValue,"Re-enable demo failed");
         Click(s.LegacyButton);Require(!v.Route.LegacySigns,"Legacy signs not hidden");
         Click(s.TabButtons[0]);
         Click(s.GlassModeOptions[1]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Manual,"Manual glass mode did not respond");
