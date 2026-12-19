@@ -46,6 +46,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         new ShortcutSpec("elevation", "海拔", "elevation-profile"),
         new ShortcutSpec("fusion", "纠偏", "heart-pulse"),
         new ShortcutSpec("brightness", "亮度", "sun"),
+        new ShortcutSpec("profiles", "档案", "browser"),
     };
 
     readonly UnityEngine.UI.Button[] dockButtons = new UnityEngine.UI.Button[Specs.Length];
@@ -133,6 +134,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         if (owner == null || unavailable || owner.Layout.Editing) return;
         switch (id)
         {
+            case "profiles": owner.Profiles.QuickSwitch(); break;
             case "hud": owner.ToggleFromHand(); break;
             case "sky": owner.ToggleSkyMap(); break;
             case "zoom": owner.ToggleDailyWidget("zoom"); break;

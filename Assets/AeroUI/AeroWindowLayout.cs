@@ -276,7 +276,20 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(entered&&owner.Widgets!=null)owner.Widgets.SetKeepOpen(false);
         if(entered&&owner.Feedback!=null)owner.Feedback.Notify("组件工具已收起\n左手手背轻触设置，右手抬起后打开",6f);
     }
-    public void EndEdit(){ResetTransientChrome();transientZoom=false;if(Dragging)CancelDrag("");Editing=false;toolsRequested=false;if(owner.Profiles!=null)owner.Profiles.EndEditing();RefreshTools();SetEditUI(false);owner.ClearPresses();owner.RefreshSettings();}
+    public void EndEdit()
+    {
+        ResetTransientChrome();
+        transientZoom=false;
+        if(Dragging)CancelDrag("");
+        // Editing freezes motion. Rebase visible followers together, even if placed on different headings.
+        if(Editing)
+            foreach(var p in panels)
+                if(p.Anchor==AeroWindowAnchor.Follow && p.Root.gameObject.activeSelf)Remember(p);
+        Editing=false;
+        toolsRequested=false;
+        if(owner.Profiles!=null)owner.Profiles.EndEditing();
+        RefreshTools();SetEditUI(false);owner.ClearPresses();owner.RefreshSettings();
+    }
     void ToggleLayer(AeroEditLayer layer){if(!Editing)return;SetLayerMask(LayerMask^(1<<(int)layer));}
     public void SetLayerMask(int mask)
     {
@@ -299,10 +312,15 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         var source=selected!=null&&selected.Root.gameObject.activeSelf&&LayerEnabled(LayerOf(selected))?LayerOf(selected):
             LayerEnabled(AeroEditLayer.Environment)?AeroEditLayer.Environment:LayerEnabled(AeroEditLayer.Hand)?AeroEditLayer.Hand:AeroEditLayer.View;
         var target=newlyShown?(source==AeroEditLayer.Hand?AeroWindowAnchor.Hand:source==AeroEditLayer.View?AeroWindowAnchor.View:AeroWindowAnchor.Follow):p.Anchor;
+        bool inherit=newlyShown&&!p.Placed&&source==AeroEditLayer.Environment
+            &&selected!=null&&selected.Root.gameObject.activeSelf&&IsEnvironment(selected);
+        if(inherit)target=selected.Anchor;
+        else if(newlyShown&&p.Placed&&source==AeroEditLayer.Environment&&p.Pinned)target=AeroWindowAnchor.World;
         if(target==AeroWindowAnchor.Hand&&!owner.HandEntry.AnchorTracked){owner.Feedback.Notify("先抬起左手");return false;}
         bool needsPlacement=!p.Placed||NeedsRecallFor(p)||p.Anchor!=target;
         Vector3 position=default;
         if(needsPlacement&&!TryWidgetPosition(p,target,out position))return NoFreeWidgetSpace();
+        if(inherit)p.Speed=selected.Speed;
         p.Anchor=target;
         if(newlyShown){p.Pinned=target==AeroWindowAnchor.World;p.Follow.SetMode(p.Pinned?HudSoftFollow.FollowMode.Fixed:p.Speed);}
         if(needsPlacement)PlaceWidget(p,position);
@@ -1041,7 +1059,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         foreach(var p in panels)
         {
             if(p==small)continue;
-            Vector3 position=p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset.position
+            Vector3 position=p.Anchor==AeroWindowAnchor.Follow
+                ? (Editing && p.Root.gameObject.activeSelf ? p.Follow.CurrentViewOffset() : p.Follow.Offset.position)
                 :p.Anchor==AeroWindowAnchor.World?eye.transform.InverseTransformPoint(p.Root.position):p.Local.position;
             states.Add(new AeroPanelState{frame=p.Telephoto?p.Telephoto.FrameSize:default,id=p.Key,visible=p==main?owner.PreferredMainVisibility:p.Root.gameObject.activeSelf,placed=p.Placed,
                 anchor=(int)p.Anchor,position=position,physicalScale=p.Root.localScale.x,userScale=p.Follow.UserScale,

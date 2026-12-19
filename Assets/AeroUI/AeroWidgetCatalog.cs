@@ -57,7 +57,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     readonly List<Item> items = new List<Item>();
     Camera viewCamera;
     AeroRouteDemo route;
-    TextMeshProUGUI nextValue, timerValue;
+    TextMeshProUGUI nextValue, nextDetail, timerValue;
     float sessionStart;
     int lastElapsedSecond = -1;
     const float PanelWidth = 540f;
@@ -106,7 +106,9 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         AddItem("distance", "距离", "map", "3.20", "km · 模拟数据");
         nextValue = AddItem("next", "下一站", "arrow-right", "", "示意路线");
         nextValue.font = AeroUiFonts.Interface;
-        nextValue.fontSize = 21;
+        nextValue.fontSize = 32;
+        nextDetail = nextValue.transform.parent.Find("Disclosure").GetComponent<TextMeshProUGUI>();
+        nextDetail.fontSize = 18;
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
 
         AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
@@ -413,7 +415,16 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             item.CloseButton.interactable = visible;
             item.RecallButton.interactable = true;
         }
-        if (nextValue != null) nextValue.text = route != null ? route.NextLegSummary : "—";
+        if (nextValue == null) return;
+        bool hasNext = route != null && route.NextIndex >= 0;
+        nextValue.text = hasNext ? route.StopAt(route.NextIndex).DisplayName : route?.NextLegSummary ?? "—";
+        nextDetail.text = "示意路线";
+        if (hasNext)
+        {
+            var leg = route.Current;
+            var climb = leg.NextClimbMeters > 0 ? $"+{leg.NextClimbMeters}m · " : "";
+            nextDetail.text = FormattableString.Invariant($"{climb}{leg.NextLegKm:0.0}km · 示意路线");
+        }
         RefreshTabs(null, null);
     }
 

@@ -164,6 +164,28 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         message = "名称已更新"; Refresh(); CompleteToolAction(); return true;
     }
 
+    public void QuickSwitch()
+    {
+        if (owner.Layout.Editing || ModalOpen || owner.Layout.Dragging) return;
+        var profiles = Store.Data.profiles;
+        if (profiles.Length == 0)
+        {
+            owner.OpenLayoutProfiles();
+            owner.Feedback.Notify("请先保存布局档案");
+            return;
+        }
+        int index = Array.FindIndex(profiles, p => p.id == Store.Data.activeId);
+        var next = profiles[(index + 1) % profiles.Length];
+        if (next.id == Store.Data.activeId) { owner.Feedback.Notify("当前档案 · " + next.name); return; }
+        if (IsDirty)
+        {
+            owner.OpenLayoutProfiles();
+            RequestActivate(next.id);
+            return;
+        }
+        if (Activate(next.id)) owner.Feedback.Notify("已启用 · " + next.name);
+    }
+
     public void RequestActivate(string id)
     {
         if (!owner.Layout.Editing || ModalOpen || owner.Layout.Dragging || Store.Find(id) == null || id == Store.Data.activeId) return;

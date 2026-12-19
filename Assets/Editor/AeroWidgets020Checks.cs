@@ -131,12 +131,12 @@ public static class AeroWidgets020Checks
             // Shared route state updates even while its independent widget is hidden.
             var next = l.WidgetRoot("next");
             l.CloseWidget("next");
-            var priorName = f.Main.Route.NextLegSummary;
+            var priorName = Value(next).text;
             f.Main.Route.Advance();
-            Require(Value(next).text == f.Main.Route.NextLegSummary && Value(next).text != priorName,
+            Require(Value(next).text == f.Main.Route.StopAt(f.Main.Route.NextIndex).DisplayName && Value(next).text != priorName,
                 "Hidden next-stop widget did not follow shared route state");
             l.AddWidget("next");
-            Require(Value(next).text == f.Main.Route.NextLegSummary, "Reopening next-stop reset route text");
+            Require(Value(next).text == f.Main.Route.StopAt(f.Main.Route.NextIndex).DisplayName, "Reopening next-stop reset route text");
             var timer = l.WidgetRoot("timer");
             var timerText = Value(timer).text;
             Require(!string.IsNullOrWhiteSpace(timerText) && timerText.Contains(":"), "Session timer has no formatted value");
@@ -144,6 +144,50 @@ public static class AeroWidgets020Checks
             Require(w.isActiveAndEnabled, "Hiding timer disabled its session clock controller");
             l.AddWidget("timer");
             Require(!string.IsNullOrWhiteSpace(Value(timer).text), "Reopened timer has no value");
+
+            f.Reset(); l.BeginEdit(false);
+            l.AddWidget("heart"); l.TogglePin(); l.AddWidget("next");
+            Require(next.GetComponent<HudSoftFollow>().Mode==HudSoftFollow.FollowMode.Fixed,"New card ignored pinned environment");
+            l.CloseWidget("next"); l.SelectWidget("heart"); l.TogglePin(); l.AddWidget("next");
+            Require(next.GetComponent<HudSoftFollow>().Mode==HudSoftFollow.FollowMode.Fixed,"Reopening lost pin");
+            l.EndEdit(); h.CloseCardForChecks();
+            while(f.Main.Route.CurrentIndex!=2) f.Main.Route.Advance();
+            var detail = next.Find("Disclosure").GetComponent<TextMeshProUGUI>();
+            Require(Value(next).text=="CP4 补给泉" && detail.text=="0.9km · 示意路线","Zero climb or route disclosure mismatch");
+            next.SetPositionAndRotation(eye.transform.TransformPoint(new Vector3(0,0,.6f)),eye.transform.rotation);
+            AeroJourneyCapture.Save("Logs/Preview/settings-Next.png");
+            for(int i=0;i<f.Main.Route.Count;i++)
+            {
+                f.Main.Route.Advance();
+                Value(next).ForceMeshUpdate(); detail.ForceMeshUpdate();
+                Require(!detail.isTextOverflowing && !Value(next).isTextOverflowing,"Next stop label overflow");
+            }
+            f.Reset(); l.BeginEdit(false);
+            var initial = eye.transform.rotation;
+            l.AddWidget("heart");
+            var heartCard = l.WidgetRoot("heart");
+            heartCard.position = eye.transform.TransformPoint(new Vector3(-.1f,0,.7f));
+            heartCard.GetComponent<HudSoftFollow>().CaptureOffset();
+            eye.transform.rotation *= Quaternion.Euler(0,30,0);
+            l.AddWidget("next");
+            next.position = eye.transform.TransformPoint(new Vector3(.3f,0,2.05f));
+            next.GetComponent<HudSoftFollow>().CaptureOffset();
+            var spacing = Vector3.Distance(next.position,heartCard.position);
+            var snapshot = l.CaptureLayout();
+            l.EndEdit();
+            for(int run=0;run<2;run++)
+            {
+                if(run==1)Require(l.ApplyLayout(snapshot),"Cannot reload paired widgets");
+                var start = next.position;
+                eye.transform.rotation *= Quaternion.Euler(0,80,0);
+                for(int frame=0;frame<105;frame++)
+                {
+                    l.Tick(.02f,false);
+                    Require(Mathf.Abs(Vector3.Distance(next.position,heartCard.position)-spacing)<.002f,"Different-depth followers drifted");
+                }
+                Require(Vector3.Distance(start,next.position)>1f,"Followers never turned");
+            }
+            eye.transform.rotation = initial;
 
             // Both the main card and a metric use the same orientation/placement contract.
             foreach (var key in new[] { "main", "heart" })

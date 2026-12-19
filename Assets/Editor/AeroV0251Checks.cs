@@ -793,6 +793,23 @@ public static class AeroV0251Checks
             Require(!hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,
                 "Elevation dock shortcut failed to close cleanly");
 
+            using (hud.Profiles.UseStoreForChecks(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json")))
+            {
+                var profiles = hud.Profiles;
+                var snapshot = hud.Layout.CaptureLayout();
+                Require(profiles.Store.TryAdd("A",snapshot,out var a),"Cannot save A");
+                Require(profiles.Store.TryAdd("B",snapshot,out var b),"Cannot save B");
+                Require(tools.TogglePin("profiles"),"Cannot pin profiles");
+                tools.ReloadShortcutsForChecks();
+                Require(tools.IsPinned("profiles"),"Lost profile shortcut after reload");
+                tools.DockButton("profiles").onClick.Invoke();
+                Require(!hud.Layout.Editing && profiles.Store.Data.activeId==a.id,"Dock failed to cycle profiles");
+                profiles.MarkChanged();
+                tools.DockButton("profiles").onClick.Invoke();
+                Require(profiles.ModalOpen && profiles.Store.Data.activeId==a.id,"Dirty layout silently replaced");
+                profiles.ResolveSwitch(false,true);
+                hud.Layout.EndEdit();
+            }
             foreach (var label in tools.Root.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {
                 label.ForceMeshUpdate();

@@ -72,7 +72,7 @@ public static class AeroSettingsChecks
         InsideCard(s.EditSkyButton.transform,"recall sky");
         foreach(var option in s.GlassModeOptions)InsideCard(option.transform,"glass mode");
         InsideCard(s.GlassTransparencySlider.transform,"glass slider");
-        InsideCard(s.LegacyButton.transform,"legacy");
+        Require(!s.LegacyButton.gameObject.activeInHierarchy,"Demo signs leaked into display settings");
         foreach(var option in s.ShortcutOptions)InsideCard(option.transform,"shortcut priority");
         Require(h.Layout.ShortcutInput,"Reset did not enable shortcut priority");
         Click(s.ShortcutOptions[1]);
@@ -83,10 +83,14 @@ public static class AeroSettingsChecks
         Require(!h.Layout.ShortcutInput&&s.ShortcutOptions[1].IsInteractable(),"Input preference lost");
         Click(s.ShortcutOptions[1]);
         Require(h.Layout.ShortcutInput,"Input not restored");
-        Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
+
         v.GetComponent<CanvasGroup>().alpha=1f;
         AeroJourneyCapture.Save("Logs/Preview/0.26-display.png");
+        Click(s.TabButtons[3]);Click(s.DebugButton);Fit(s.transform);Preview("Debug");
+        InsideCard(s.LegacyButton.transform,"legacy");
+        Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
         Click(s.LegacyButton);Require(!v.Route.LegacySigns,"Legacy signs not hidden");
+        Click(s.TabButtons[0]);
         Click(s.GlassModeOptions[1]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Manual,"Manual glass mode did not respond");
         h.SetGlassTransparency(.34f);Require(Mathf.Approximately(h.GlassOpacity.EffectiveTransparency,.34f),"Manual glass slider value not applied");
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");

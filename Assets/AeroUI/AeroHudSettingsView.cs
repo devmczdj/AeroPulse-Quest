@@ -15,10 +15,10 @@ public class AeroHudSettingsView : MonoBehaviour
     public AeroValueSlider HeightSlider { get; private set; }
     public UnityEngine.UI.Button EditShortcutsButton, DoneShortcutsButton;
     RectTransform shortcutEditor;
-    RectTransform detail,systemReset,about,bindings,choices;
+    RectTransform detail,systemReset,about,debugPanel,bindings,choices;
     PinchHudExperiment.ResetScope pending;
     TextMeshProUGUI resetTitle,resetText,choiceTitle;
-    public UnityEngine.UI.Button AboutButton,TempleButton,ResetBindingsButton,ProfilesButton;
+    public UnityEngine.UI.Button AboutButton,DebugButton,TempleButton,ResetBindingsButton,ProfilesButton;
     public UnityEngine.UI.Button[] ResetOptions=new UnityEngine.UI.Button[4],GestureButtons=new UnityEngine.UI.Button[4],ChoiceButtons=new UnityEngine.UI.Button[7];
     readonly TextMeshProUGUI[] bindingLabels=new TextMeshProUGUI[4];
     int editingGesture;
@@ -88,11 +88,9 @@ public class AeroHudSettingsView : MonoBehaviour
         }
         foreach(var old in view.CompactOptions)old.gameObject.SetActive(false);
         display.Find("CompactHeading").GetComponent<TextMeshProUGUI>().text="天空位置";
-        view.EditSkyButton=view.Button(display,"RecallSky","召回天空",new Vector2(-94,62),new Vector2(140,42));
+        view.EditSkyButton=view.Button(display,"RecallSky","召回天空",new Vector2(16,62),new Vector2(232,42));
         AeroUiIcons.Label(view.EditSkyButton,"globe","召回天空",22);
         view.EditSkyButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.RecenterSky();});
-        view.LegacyButton=view.Button(display,"LegacySigns","多路标",new Vector2(62,62),new Vector2(140,42));
-        view.LegacyButton.onClick.AddListener(()=>{view.owner.Sky.Route.ToggleLegacy();view.Refresh();});
         view.Heading(display,"GlassModeHeading","玻璃",2);
         view.GlassModeOptions=view.Options(display,"GlassMode",new[]{"自动","手动"},2);
         view.GlassModeOptions[0].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto);view.Refresh();});
@@ -147,7 +145,7 @@ public class AeroHudSettingsView : MonoBehaviour
             var spec=AeroHandToolsEntry.Specs[i];
             string id=spec.Id;
             var btn=view.Button(editor,"RightShortcutOpt_"+id,spec.Label,
-                new Vector2(-124+i%2*248,66-i/2*62),new Vector2(228,50));
+                new Vector2(i%2==0&&i==view.RightShortcutButtons.Length-1?0:-124+i%2*248,75-i/2*51),new Vector2(228,42));
             AeroUiIcons.Label(btn,spec.Icon,spec.Label,24);
             ((RectTransform)btn.transform.Find("ActionIcon")).anchoredPosition=new Vector2(-84,0);
             btn.GetComponentInChildren<TextMeshProUGUI>(true).rectTransform.anchoredPosition=new Vector2(-58,0);
@@ -201,20 +199,28 @@ public class AeroHudSettingsView : MonoBehaviour
     void BuildSystem(Transform root)
     {
         var system=pages[3];
-        Heading(system,"SoundHeading","提示音",112);
-        SoundOptions=Options(system,"FeedbackSound",new[]{"关闭","开启"},112);
+        Heading(system,"SoundHeading","提示音",120);
+        SoundOptions=Options(system,"FeedbackSound",new[]{"关闭","开启"},120);
         SoundOptions[0].onClick.AddListener(()=>owner.SetFeedbackSound(false));
         SoundOptions[1].onClick.AddListener(()=>owner.SetFeedbackSound(true));
-        Heading(system,"HelpHeading","操作帮助",40);
-        HelpButton=Button(system,"InteractionHelp","查看帮助",new Vector2(16,40),new Vector2(232,48));
+        Heading(system,"HelpHeading","操作帮助",60);
+        HelpButton=Button(system,"InteractionHelp","查看帮助",new Vector2(16,60),new Vector2(232,48));
         AeroUiIcons.Label(HelpButton,"help","查看帮助",22,20);
         HelpButton.onClick.AddListener(()=>owner.ShowHelp());
-        Heading(system,"AboutHeading","关于",-32);
-        AboutButton=Button(system,"About","AeroPulse",new Vector2(16,-32),new Vector2(232,48));
+        Heading(system,"AboutHeading","关于",0);
+        AboutButton=Button(system,"About","AeroPulse",new Vector2(16,0),new Vector2(232,48));
         AboutButton.onClick.AddListener(()=>ShowDetail(about));
-        Heading(system,"ResetHeading","恢复默认设置",-116);
-        ResetButton=Button(system,"ResetHudDefaults","恢复默认",new Vector2(16,-116),new Vector2(232,48));
+        Heading(system,"ResetHeading","恢复默认设置",-120);
+        ResetButton=Button(system,"ResetHudDefaults","恢复默认",new Vector2(16,-120),new Vector2(232,48));
         ResetButton.onClick.AddListener(()=>ShowDetail(systemReset));
+        Heading(system,"DebugHeading","开发演示",-60);
+        DebugButton=Button(system,"Debug","调试功能",new Vector2(16,-60),new Vector2(232,48));
+        DebugButton.onClick.AddListener(()=>ShowDetail(debugPanel));
+        debugPanel=Panel(root,"DebugPanel");
+        Text(debugPanel,"DebugTitle","调试功能",new Vector2(-238,110),new Vector2(476,42),28,AeroUiTokens.Ink);
+        Text(debugPanel,"DebugInfo","显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。",new Vector2(-238,18),new Vector2(476,100),21,AeroUiTokens.Secondary);
+        LegacyButton=Button(debugPanel,"LegacySigns","多路标演示",new Vector2(0,-86),new Vector2(476,54));
+        LegacyButton.onClick.AddListener(()=>{owner.Sky.Route.ToggleLegacy();Refresh();});
         about=Panel(root,"AboutPanel");
         Text(about,"Product","AeroPulse",new Vector2(-238,104),new Vector2(476,42),30,AeroUiTokens.Ink);
         Text(about,"Version","版本 "+Application.version,new Vector2(-238,48),new Vector2(476,36),22,AeroUiTokens.Mint);
@@ -348,6 +354,7 @@ public class AeroHudSettingsView : MonoBehaviour
         shortcutEditor.gameObject.SetActive(detail==shortcutEditor);
         systemReset.gameObject.SetActive(detail==systemReset);
         resetConfirmation.gameObject.SetActive(detail==resetConfirmation);
+        debugPanel.gameObject.SetActive(detail==debugPanel);
         about.gameObject.SetActive(detail==about);
         bindings.gameObject.SetActive(detail==bindings);
         choices.gameObject.SetActive(detail==choices);
@@ -367,7 +374,11 @@ public class AeroHudSettingsView : MonoBehaviour
         if(owner!=null)
         {
             foreach(var control in controls)
-                if(control.Button==LegacyButton)control.Selected=owner.Sky.Route.LegacySigns;
+                if(control.Button==LegacyButton)
+                {
+                    control.Selected=owner.Sky.Route.LegacySigns;
+                    control.Label.text=control.Selected?"关闭多路标演示":"开启多路标演示";
+                }
             ShortcutOptions[1].interactable=owner.Layout.ShortcutFront;
             foreach(var control in controls)
             {

@@ -31,6 +31,7 @@ public class HudSoftFollow : MonoBehaviour
         var f=view.forward;float pitch=Mathf.Clamp(Mathf.Asin(Mathf.Clamp(f.y,-1,1))*Mathf.Rad2Deg,-20,20);
         return Quaternion.Euler(-pitch,Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg,0);
     }
+    public Vector3 CurrentViewOffset() => Quaternion.Inverse(ViewRotation())*(transform.position-view.position);
     public void CaptureOffset()
     {
         referenceRotation=ViewRotation();
@@ -65,10 +66,9 @@ public class HudSoftFollow : MonoBehaviour
         if(outsideTime>=(Mode==FollowMode.Quick?.12f:.32f))moving=true;
         if(!moving)return;
         referenceRotation=Quaternion.RotateTowards(referenceRotation,desired,(Mode==FollowMode.Quick?90:55)*delta);
-        var target=view.position+referenceRotation*Offset.position;
-        transform.position=Vector3.MoveTowards(transform.position,target,(Mode==FollowMode.Quick?2:1.2f)*delta);
-        transform.rotation=view.rotation;
-        if(Vector3.Distance(transform.position,target)<.01f&&Quaternion.Angle(referenceRotation,desired)<1)
+        // Rotate the entire offset at the same angular rate regardless of depth.
+        transform.position=view.position+referenceRotation*Offset.position;
+        if(Quaternion.Angle(referenceRotation,desired)<1)
         {moving=false;outsideTime=0;}
     }
 }
