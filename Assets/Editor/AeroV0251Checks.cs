@@ -371,8 +371,10 @@ public static class AeroV0251Checks
         }
         layout.DeltaForChecks=.05f;
         Physics.SyncTransforms();
+        Aim(eye.position,orbitHandle.TransformPoint(new Vector3(-124f,0f,0f))-eye.position,false);
+        Require(layout.TransientChromeExpanded && barTag.enabled, "Hovering expanded bar left wing did not expand chrome bar");
         Aim(eye.position,orbitHandle.position-eye.position,false);
-        Require(layout.TransientChromeExpanded && barTag.enabled, "Hovering grab bar did not expand chrome bar");
+        Require(layout.TransientChromeExpanded && barTag.enabled, "Hovering grab bar did not keep chrome bar expanded");
         foreach(var name in new[]{"ChromeBar","OrbitHandle","DepthHandle","ResizeHandle","CloseWidget_zoom"})
         {
             var control=root.Find(name);
@@ -443,9 +445,9 @@ public static class AeroV0251Checks
             !resizeHandle.gameObject.activeInHierarchy && !close.gameObject.activeInHierarchy,
             "Chrome bar did not collapse after 0.35s");
         Physics.SyncTransforms();
-        Aim(eye.position,orbitHandle.position-eye.position,false);
+        Aim(eye.position,orbitHandle.TransformPoint(new Vector3(0f,30f,0f))-eye.position,false);
         Require(layout.TransientChromeExpanded && close.gameObject.activeInHierarchy,
-            "Chrome bar did not re-expand on hover");
+            "Chrome bar did not re-expand near upper edge of capture zone");
         layout.DeltaForChecks=0;
         var direction=close.transform.position-eye.position;
         Aim(eye.position,direction,false);
