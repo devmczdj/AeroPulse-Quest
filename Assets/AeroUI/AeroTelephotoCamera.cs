@@ -13,6 +13,14 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     public Camera ZoomCamera { get; private set; }
     public bool Frozen { get; private set; }
 
+    public const float SensorHorizontalFov = 60f, SensorVerticalFov = 40f;
+    public static AeroTelephotoCamera ActivePan { get; private set; }
+    public Button PanSurface { get; private set; }
+    public bool Panning => panOwner != null;
+    public string PanOwner => panOwner;
+    public Vector2 PanAngles => panAngles;
+    public bool CanPan => Locked && !Frozen && hasFrame && !panEditingBlocked && isActiveAndEnabled && canvas != null && canvas.enabled;
+
     Camera eye;
     Canvas canvas;
     RenderTexture target;
@@ -20,8 +28,14 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     Button freeze, two, four;
     TextMeshProUGUI caption, status, waiting;
     RectTransform frozenFrame;
-    Image timestampBacking;
-    bool hasFrame, frameFresh;
+    Image timestampBacking, frameTint;
+    BoxCollider panCollider;
+    bool hasFrame, frameFresh, panEditingBlocked, panAtEdge;
+    Quaternion lockedAnchor;
+    Vector2 panAngles, panStartLocal, panStartAngles;
+    float effectiveVFov = 30f;
+    string panOwner;
+    Plane panPlane;
     public float Magnification { get; private set; }
     public AeroValueSlider ZoomSlider { get; private set; }
     public Vector2 FrameSize => ((RectTransform)transform).sizeDelta;
@@ -60,6 +74,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             }
         }
         frozenFrame.GetChild(0).GetComponent<RectTransform>().sizeDelta = frozenFrame.sizeDelta;
+        if (panCollider != null)
+            panCollider.size = new Vector3(viewfinder.rectTransform.sizeDelta.x, viewfinder.rectTransform.sizeDelta.y, 8f);
         var aperture = viewfinder.rectTransform.sizeDelta;
         ZoomCamera.aspect = aperture.x / aperture.y;
         if (target != null) EnsureTarget();
@@ -119,9 +135,102 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     public void Lock(Vector3 aim,float power)
     {
         if(Frozen)Resume();
+        EndPan();
         Locked=true;
-        lockedRotation=Quaternion.LookRotation(aim,Vector3.up);
+        lockedAnchor=Quaternion.LookRotation(aim,Vector3.up);
+        panAngles=Vector2.zero;
+        lockedRotation=lockedAnchor;
         SetMagnification(power);
+    }
+
+    public void SetEditing(bool editing)
+    {
+        if (panEditingBlocked == editing) return;
+        panEditingBlocked = editing;
+        if (editing) EndPan();
+        if (canvas != null) RefreshState();
+    }
+
+    Vector2 MaxPanAngles()
+    {
+        float effV = Mathf.Clamp(effectiveVFov, 1f, 120f);
+        float effH = 2f * Mathf.Atan(Mathf.Tan(effV * .5f * Mathf.Deg2Rad) * Mathf.Max(.25f, ZoomCamera.aspect)) * Mathf.Rad2Deg;
+        return new Vector2(Mathf.Max(0f, (SensorHorizontalFov - effH) * .5f), Mathf.Max(0f, (SensorVerticalFov - effV) * .5f));
+    }
+
+    Quaternion ComputePannedRotation()
+    {
+        Vector3 dir = lockedAnchor * (Quaternion.Euler(-panAngles.y, panAngles.x, 0f) * Vector3.forward);
+        Vector3 up = Mathf.Abs(dir.y) < .98f ? Vector3.up : lockedAnchor * Vector3.up;
+        return Quaternion.LookRotation(dir, up);
+    }
+
+    void ClampPan()
+    {
+        Vector2 limit = MaxPanAngles();
+        panAngles = new Vector2(Mathf.Clamp(panAngles.x, -limit.x, limit.x), Mathf.Clamp(panAngles.y, -limit.y, limit.y));
+        lockedRotation = ComputePannedRotation();
+    }
+
+    public bool BeginPanFromRay(string owner, Ray ray)
+    {
+        if (!CanPan || ActivePan != null) return false;
+        var plane = new Plane(viewfinder.rectTransform.forward, viewfinder.rectTransform.position);
+        if (!plane.Raycast(ray, out float d) || d <= 0f || d >= 5f) return false;
+        return BeginPan(owner, ray.GetPoint(d));
+    }
+
+    public bool BeginPan(string owner, Vector3 worldPoint)
+    {
+        if (!CanPan || ActivePan != null) return false;
+        ActivePan = this;
+        panOwner = owner;
+        panPlane = new Plane(viewfinder.rectTransform.forward, viewfinder.rectTransform.position);
+        panStartLocal = viewfinder.rectTransform.InverseTransformPoint(worldPoint);
+        panStartAngles = panAngles;
+        panAtEdge = false;
+        RefreshState();
+        return true;
+    }
+
+    public void StepPanFromRay(Ray ray)
+    {
+        if (!Panning) return;
+        if (!CanPan) { EndPan(panOwner); return; }
+        if (panPlane.Raycast(ray, out float d) && d > 0f && d < 5f)
+            StepPanFromWorldPoint(ray.GetPoint(d));
+    }
+
+    public void StepPanFromWorldPoint(Vector3 worldPoint)
+    {
+        if (!Panning || !CanPan) return;
+        var rect = viewfinder.rectTransform;
+        Vector2 curLocal = rect.InverseTransformPoint(worldPoint);
+        Vector2 delta = curLocal - panStartLocal;
+        float effV = Mathf.Clamp(effectiveVFov, 1f, 120f);
+        float effH = 2f * Mathf.Atan(Mathf.Tan(effV * .5f * Mathf.Deg2Rad) * Mathf.Max(.25f, ZoomCamera.aspect)) * Mathf.Rad2Deg;
+        float du = delta.x / Mathf.Max(1f, rect.rect.width);
+        float dv = delta.y / Mathf.Max(1f, rect.rect.height);
+        Vector2 desired = new Vector2(panStartAngles.x - du * effH, panStartAngles.y - dv * effV);
+        Vector2 limit = MaxPanAngles();
+        Vector2 clamped = new Vector2(Mathf.Clamp(desired.x, -limit.x, limit.x), Mathf.Clamp(desired.y, -limit.y, limit.y));
+        bool atEdge = Mathf.Abs(desired.x) > limit.x + .01f || Mathf.Abs(desired.y) > limit.y + .01f;
+        if (clamped == panAngles && atEdge == panAtEdge) return;
+        panAngles = clamped;
+        panAtEdge = atEdge;
+        lockedRotation = ComputePannedRotation();
+        MarkFrameStale();
+        SyncCamera();
+    }
+
+    public void EndPan(string owner = null)
+    {
+        if (owner != null && panOwner != owner) return;
+        if (!Panning && ActivePan != this) return;
+        panOwner = null;
+        panAtEdge = false;
+        if (ActivePan == this) ActivePan = null;
+        if (canvas != null) RefreshState();
     }
 
     void Create()
@@ -129,11 +238,15 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         AeroDemoCards.Label(transform, "ZoomTitle", "远景望远镜", -188, 114, 240, 34, 27, AeroUiTokens.Ink);
         AeroDemoCards.Label(transform, "ZoomDisclosure", "虚拟远景模拟 · 建议停步查看", -188, 83, 376, 28, 20, AeroUiTokens.Secondary);
         frozenFrame = AeroHudView.NewRect("ZoomFrozenFrame", transform, new Vector2(0,-12), new Vector2(ViewfinderWidth + 6, ViewfinderHeight + 6));
-        AeroHudView.AddPanelImage(frozenFrame, "FrameTint", AeroUiSprites.White, Vector2.zero, frozenFrame.sizeDelta, AeroUiTokens.Amber);
+        frameTint = AeroHudView.AddPanelImage(frozenFrame, "FrameTint", AeroUiSprites.White, Vector2.zero, frozenFrame.sizeDelta, AeroUiTokens.Amber);
         frozenFrame.gameObject.SetActive(false);
         viewfinder = AeroHudView.NewRect("ZoomViewfinder", transform, new Vector2(0, -12), new Vector2(ViewfinderWidth, ViewfinderHeight))
             .gameObject.AddComponent<RawImage>();
         viewfinder.raycastTarget = false;
+        PanSurface = viewfinder.gameObject.AddComponent<Button>();
+        PanSurface.transition = Selectable.Transition.None;
+        panCollider = viewfinder.gameObject.AddComponent<BoxCollider>();
+        panCollider.size = new Vector3(ViewfinderWidth, ViewfinderHeight, 8f);
         waiting = AeroDemoCards.Label(transform, "ZoomWaiting", "等待取景", 0, -12, 238, 24, 21,
             AeroUiTokens.Secondary, true);
         timestampBacking = AeroHudView.AddPanelImage(transform, "TimestampBacking", AeroUiSprites.White,
@@ -166,7 +279,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.renderShadows = false;
         data.renderPostProcessing = false;
         lockButton=AeroDemoCards.Action(transform,"AimLock","随镜",new Vector2(132,116),new Vector2(44,38),()=>{
-            if(Locked){Locked=false;MarkFrameStale();}
+            if(Locked){EndPan();Locked=false;panAngles=Vector2.zero;MarkFrameStale();}
             else Lock(AimDirection,Magnification);
         });
         lockButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
@@ -187,12 +300,15 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     void OnDisable()
     {
         RenderPipelineManager.endCameraRendering -= FrameRendered;
+        EndPan();
         if (ZoomCamera == null) return;
         SetCanvasVisible(false);
     }
 
     void OnDestroy()
     {
+        if (ActivePan == this) ActivePan = null;
+        panOwner = null;
         if (ZoomCamera != null)
         {
             ZoomCamera.targetTexture = null;
@@ -227,6 +343,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         if (Frozen) { Resume(); return; }
         if (!hasFrame || !frameFresh || !ZoomCamera.enabled || !canvas.isActiveAndEnabled || !target.IsCreated()) return;
         freezeHead = eye.transform.rotation;
+        EndPan();
         Frozen = true;
         ZoomCamera.enabled = false;
         status.text = $"FROZEN · {DateTime.Now:HH:mm:ss}";
@@ -248,6 +365,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
     void InvalidateFrame()
     {
+        EndPan();
         Frozen = hasFrame = frameFresh = false;
         turnedFor = 0;
         RefreshState();
@@ -257,7 +375,11 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         viewfinder.enabled = hasFrame;
         waiting.gameObject.SetActive(!hasFrame);
-        frozenFrame.gameObject.SetActive(Frozen);
+        frozenFrame.gameObject.SetActive(Frozen || Panning);
+        if (frameTint != null)
+            frameTint.color = Frozen ? AeroUiTokens.Amber : (panAtEdge ? AeroUiTokens.Amber : AeroUiTokens.Mint);
+        if (PanSurface != null) PanSurface.interactable = CanPan;
+        if (panCollider != null) panCollider.enabled = CanPan;
         status.gameObject.SetActive(Frozen);
         timestampBacking.gameObject.SetActive(Frozen);
         caption.text = Frozen ? "实时" : "定格";
@@ -297,6 +419,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         if (!visible && ZoomCamera != null)
         {
+            EndPan();
             ZoomCamera.enabled = false;
             if (hasFrame || Frozen) InvalidateFrame();
         }
@@ -322,7 +445,6 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     void SyncCamera()
     {
         if (Frozen || eye == null || !isActiveAndEnabled || !canvas.enabled) return;
-        ZoomCamera.transform.rotation = Locked ? lockedRotation : Quaternion.LookRotation(AimDirection, eye.transform.up);
         EnsureTarget();
         if (target == null) return;
         if (!target.IsCreated())
@@ -331,6 +453,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             if (!target.Create()) return;
         }
         CalibrateProjection();
+        ZoomCamera.transform.rotation = Locked ? lockedRotation : Quaternion.LookRotation(AimDirection, eye.transform.up);
         ZoomCamera.enabled = true;
     }
 
@@ -353,6 +476,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         // Limit the center crop for extreme, nearly edge-on manual placements.
         float crop = Mathf.Clamp(required / nominal, .1f, 32f);
         float effectiveFov = 2f * Mathf.Atan(Mathf.Tan(fov * .5f * Mathf.Deg2Rad) / crop) * Mathf.Rad2Deg;
+        effectiveVFov = effectiveFov;
+        if (Locked) ClampPan();
         ZoomCamera.projectionMatrix = Matrix4x4.Perspective(effectiveFov, ZoomCamera.aspect,
             ZoomCamera.nearClipPlane, ZoomCamera.farClipPlane);
     }

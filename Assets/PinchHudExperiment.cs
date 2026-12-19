@@ -232,6 +232,17 @@ public class PinchHudExperiment : MonoBehaviour
             }
             TickFeedback();return;
         }
+        var activePan=AeroTelephotoCamera.ActivePan;
+        if(activePan!=null)
+        {
+            if(activePan.PanOwner=="ray-left"||activePan.PanOwner=="ray-right")
+            {
+                bool left=activePan.PanOwner=="ray-left";var pointer=left?leftPointer:rightPointer;
+                if(!(left?leftValid:rightValid)||(left?DirectTouch.NearLeft:DirectTouch.NearRight)||!pointer.pressed)activePan.EndPan(activePan.PanOwner);
+                else activePan.StepPanFromRay(pointer.ray);
+            }
+            TickFeedback();return;
+        }
         if(DirectTouch.PressedButtonThisSample!=null){TickFeedback();return;}
         if (leftSelect) Select(leftPointer, "left");
         else if (rightSelect) Select(rightPointer, "right");
@@ -253,12 +264,12 @@ public class PinchHudExperiment : MonoBehaviour
     }
 
     public bool FollowPaused => (IsCardOpen || Layout.HasVisibleWidgets) &&
-        ((DirectTouch!=null&&DirectTouch.AnyNear) || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
+        ((DirectTouch!=null&&DirectTouch.AnyNear) || AeroTelephotoCamera.ActivePan!=null || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
 
-    public void ClearPresses(){ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();}
+    public void ClearPresses(){ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();if(AeroTelephotoCamera.ActivePan!=null)AeroTelephotoCamera.ActivePan.EndPan();}
     public void ActivateButton(UnityEngine.UI.Button button, Vector3? point = null)
     {
-        if(button==null||!button.isActiveAndEnabled||!button.IsInteractable()||AeroValueSlider.Active!=null||Layout.Dragging)return;
+        if(button==null||!button.isActiveAndEnabled||!button.IsInteractable()||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null||Layout.Dragging)return;
         if(Profiles!=null&&!Profiles.AllowButton(button)||!Layout.CanInteract(button.transform))return;
         if(Layout.Editing&&!Layout.ToolbarButton(button)&&button!=Compact.OpenButton&&button!=hudView.CloseButton)return;
         if (point.HasValue && button.TryGetComponent<RectTransform>(out var rect) &&
@@ -561,7 +572,9 @@ public class PinchHudExperiment : MonoBehaviour
         else if (pointer.button != null)
         {
             var slider=pointer.button.GetComponentInParent<AeroValueSlider>();
+            var pan=pointer.button.GetComponentInParent<AeroTelephotoCamera>();
             if(slider!=null&&slider.Button==pointer.button){if(slider.BeginInteraction("ray-"+hand))slider.SetFromRay(pointer.ray);}
+            else if(pan!=null&&pan.PanSurface==pointer.button){pan.BeginPanFromRay("ray-"+hand,pointer.ray);}
             else ActivateButton(pointer.button,pointer.ray.GetPoint(pointer.hitDistance));
         }
         else if (pointer.target != null) OpenCard(pointer.target);

@@ -35,6 +35,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
         public Canvas Canvas;
         public Collider Collider;
         public AeroValueSlider Slider;
+        public AeroTelephotoCamera Pan;
         public Image Glow;
         public float Proximity, Press;
         public bool HasPreviousPose;
@@ -50,6 +51,9 @@ public sealed class AeroDirectTouch : MonoBehaviour
         public AeroValueSlider Slider;
         public Target SliderTarget;
         public Vector3 SliderOrigin, SliderNormal;
+        public AeroTelephotoCamera Pan;
+        public Target PanTarget;
+        public Vector3 PanOrigin, PanNormal;
         public Finger(string id) { Id=id; }
     }
     readonly List<Target> targets = new List<Target>(64);
@@ -72,8 +76,10 @@ public sealed class AeroDirectTouch : MonoBehaviour
             var rect=button.transform as RectTransform;if(rect==null)continue;
             var slider=button.GetComponentInParent<AeroValueSlider>(true);
             if(slider!=null&&slider.Button!=button)slider=null;
+            var pan=button.GetComponentInParent<AeroTelephotoCamera>(true);
+            if(pan!=null&&pan.PanSurface!=button)pan=null;
             targets.Add(new Target {Button=button,Rect=rect,Canvas=button.GetComponentInParent<Canvas>(true),
-                Collider=button.GetComponent<Collider>(),Slider=slider});
+                Collider=button.GetComponent<Collider>(),Slider=slider,Pan=pan});
         }
     }
 
@@ -92,6 +98,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
     void Reset(Finger finger)
     {
         CancelSlider(finger);
+        EndPan(finger);
         finger.HasPrevious=false;finger.Armed=null;
         // A consumed touch keeps its world-space release plane even if the UI changes.
         // A new/recovered overlapping sample cannot arm another button.
@@ -108,7 +115,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
         CacheTargetPoses();
         foreach(var t in targets)
         {
-            if(!t.Rect || (!t.Glow && t.Proximity<=0) || t.Slider || t.Rect.GetComponent<Canvas>() || t.Rect.name=="RouteBoard")continue;
+            if(!t.Rect || (!t.Glow && t.Proximity<=0) || t.Slider || t.Pan || t.Rect.GetComponent<Canvas>() || t.Rect.name=="RouteBoard")continue;
             if(!t.Glow && t.Proximity>0)
             {
                 t.Glow=AeroHudView.AddPanelImage(t.Rect,"NearGlow",Resources.Load<Sprite>("JetStyle/RoundedRect"),
@@ -144,8 +151,21 @@ public sealed class AeroDirectTouch : MonoBehaviour
         near=false;hover=null;
         if(!valid||!Finite(tip))
         {
-            CancelSlider(finger);finger.HasPrevious=false;finger.Armed=null;finger.Locked=false;
+            CancelSlider(finger);EndPan(finger);finger.HasPrevious=false;finger.Armed=null;finger.Locked=false;
             return;
+        }
+        if(finger.Pan!=null)
+        {
+            var target=finger.PanTarget;float depth=Vector3.Dot(tip-finger.PanOrigin,finger.PanNormal);
+            bool owns=finger.Pan.Panning&&finger.Pan.PanOwner==finger.Id;
+            if(!owns||!Usable(target)||depth>=ReleaseDistance||depth<BackLimit||!Inside(target,tip,0.05f,0.05f))
+                EndPan(finger);
+            else
+            {
+                near=true;hover=target.Button;
+                finger.Pan.StepPanFromWorldPoint(tip);
+                finger.Previous=tip;finger.HasPrevious=true;return;
+            }
         }
         if(finger.Slider!=null)
         {
@@ -217,7 +237,16 @@ public sealed class AeroDirectTouch : MonoBehaviour
                         if(owner!=null&&owner.Feedback!=null)owner.Feedback.Confirm(candidate.Button);
                     }
                 }
-                else if(left.Slider==null&&right.Slider==null)
+                else if(candidate.Pan!=null)
+                {
+                    if(left.Slider==null&&right.Slider==null&&left.Pan==null&&right.Pan==null&&candidate.Pan.BeginPan(finger.Id,tip))
+                    {
+                        finger.Pan=candidate.Pan;finger.PanTarget=candidate;
+                        finger.PanOrigin=origin;finger.PanNormal=normal;
+                        PressedButtonThisSample=candidate.Button;
+                    }
+                }
+                else if(left.Slider==null&&right.Slider==null&&left.Pan==null&&right.Pan==null)
                 {
                     candidate.Press=.12f;
                     pendingPoint=candidate.Rect.TransformPoint(crossingLocal);
@@ -239,6 +268,11 @@ public sealed class AeroDirectTouch : MonoBehaviour
         var slider=finger.Slider;finger.Slider=null;finger.SliderTarget=null;
         // Tracking, focus and context loss cancel preview instead of committing it.
         if(slider!=null&&slider.Interacting&&slider.InteractionOwner==finger.Id)slider.CancelInteraction();
+    }
+    void EndPan(Finger finger)
+    {
+        var pan=finger.Pan;finger.Pan=null;finger.PanTarget=null;
+        if(pan!=null&&pan.Panning&&pan.PanOwner==finger.Id)pan.EndPan(finger.Id);
     }
     void CacheTargetPoses()
     {

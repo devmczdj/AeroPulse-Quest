@@ -391,6 +391,52 @@ public static class AeroV0251Checks
         Aim(eye.position,root.position-eye.position,false);
         Require(!layout.Editing && !hud.Profiles.IsDirty,
             "Clicking zoom backdrop entered edit mode or dirtied profile");
+        var vf=(RectTransform)root.Find("ZoomViewfinder");
+        var vfCenter=vf.TransformPoint(vf.rect.center);
+        Aim(eye.position,vfCenter-eye.position,false);
+        Aim(eye.position,vfCenter-eye.position,true);
+        Require(zoom.Panning, "Ray pinch on locked viewfinder did not start panning");
+        var panTarget=vfCenter+root.right*.06f-root.up*.03f;
+        Aim(eye.position,panTarget-eye.position,true);
+        Aim(eye.position,panTarget-eye.position,false);
+        Require(!zoom.Panning && zoom.PanAngles.x<-1f && zoom.PanAngles.y>.5f &&
+            !layout.Editing && !hud.Profiles.IsDirty,
+            $"Ray pan failed angles={zoom.PanAngles}");
+        Aim(eye.position,vfCenter-eye.position,false);
+        Aim(eye.position,vfCenter-eye.position,true);
+        var farTarget=vfCenter+root.right*2.5f-root.up*2.0f;
+        Aim(eye.position,farTarget-eye.position,true);
+        Aim(eye.position,farTarget-eye.position,false);
+        Require(Mathf.Abs(zoom.PanAngles.x)<=AeroTelephotoCamera.SensorHorizontalFov*.5f+.01f &&
+            Mathf.Abs(zoom.PanAngles.y)<=AeroTelephotoCamera.SensorVerticalFov*.5f+.01f &&
+            Mathf.Abs(zoom.PanAngles.x)>15f,
+            $"Pan did not clamp to 60x40 sensor cone: {zoom.PanAngles}");
+        float maxPanAt3x=Mathf.Abs(zoom.PanAngles.x);
+        zoom.SetMagnification(1f);
+        zoom.TickForChecks(.02f);
+        Require(Mathf.Abs(zoom.PanAngles.x)<maxPanAt3x-.5f,
+            $"Zooming out to 1x did not tighten sensor pan clamp: {zoom.PanAngles.x} vs {maxPanAt3x}");
+        zoom.SetMagnification(3.1f);
+        zoom.TickForChecks(.02f);
+        zoom.ZoomCamera.Render();
+        AeroHandRayChecks.Set(MetaAimHand.right,false,false,Vector3.zero,Quaternion.identity);
+        float prevX=zoom.PanAngles.x;
+        hud.DirectTouch.Sample(false,default,false,default,.02f);
+        hud.DirectTouch.Sample(false,default,true,vfCenter-vf.forward*.035f,.02f);
+        hud.DirectTouch.Sample(false,default,true,vfCenter+vf.forward*.002f,.02f);
+        hud.DirectTouch.Sample(false,default,true,vfCenter+vf.forward*.002f-vf.right*.04f,.02f);
+        Require(zoom.Panning && zoom.PanAngles.x>prevX+.5f,
+            $"Near direct-finger pan did not shift right: {zoom.PanAngles.x} vs {prevX}");
+        hud.DirectTouch.Sample(false,default,true,vfCenter-vf.forward*.045f,.02f);
+        hud.DirectTouch.Sample(false,default,false,default,.02f);
+        Require(!zoom.Panning,"Near direct-finger pan did not release");
+        var lockBtn=root.Find("AimLock").GetComponent<Button>();
+        lockBtn.onClick.Invoke();
+        Require(!zoom.Locked && zoom.PanAngles==Vector2.zero && !zoom.CanPan,
+            "Unlocking telephoto did not reset pan state");
+        lockBtn.onClick.Invoke();
+        zoom.TickForChecks(.02f);
+        zoom.ZoomCamera.Render();
         Aim(eye.position,orbitHandle.TransformPoint(new Vector3(-124f,0f,0f))-eye.position,false);
         Require(layout.TransientChromeExpanded && barTag.enabled, "Hovering expanded bar left wing did not expand chrome bar");
         Aim(eye.position,orbitHandle.position-eye.position,false);

@@ -507,6 +507,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         foreach(var p in panels)
         {
+            if(p.Telephoto!=null)p.Telephoto.SetEditing(visible);
             SetRendering(p,!paused&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));
             bool isTransient=IsTransientZoom(p);
             bool edit=isTransient||(visible&&p==selected&&ActiveInScope(p)&&p.Key!="legacy");
@@ -577,7 +578,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     void SaveUndo(Panel p){p.Undo=Capture(p);p.HasUndo=true;}
     public void SetPlacement(AeroWindowAnchor mode)
     {
-        if(!Editing||Dragging||!ActiveInScope(selected)||AeroValueSlider.Active!=null)return;
+        if(!Editing||Dragging||!ActiveInScope(selected)||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null)return;
         if(mode==AeroWindowAnchor.Hand&&!owner.HandEntry.AnchorTracked)return;
         if(mode==AeroWindowAnchor.Follow)mode=selected.Pinned?AeroWindowAnchor.World:AeroWindowAnchor.Follow;
         if(selected.Anchor==mode)return;SaveUndo(selected);Remember(selected);selected.Anchor=mode;
@@ -621,7 +622,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {if(NearDragging)StepDrag(valid,pressed,new Ray(point-nearDirection,nearDirection),null,dt);}
     public void StartDrag(string hand,AeroDragHandle handle,Ray ray,float distance)
     {
-        if(!CanDragHandle(handle)||Dragging||AeroValueSlider.Active!=null||owner.Profiles!=null&&owner.Profiles.ModalOpen)return;
+        if(!CanDragHandle(handle)||Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null||owner.Profiles!=null&&owner.Profiles.ModalOpen)return;
         if(handle.CatalogMove)
         {
             var root=owner.Widgets.CatalogRoot;
@@ -790,9 +791,14 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(p.Colliders==null)p.Colliders=p.Root.GetComponentsInChildren<Collider>(true);
         foreach(var c in p.Colliders)
             if(c!=null&&!c.transform.IsChildOf(toolbar))
-                c.enabled=show&&(Editing||p==main||p==small||
-                    IsTransientZoom(p)&&(c.GetComponent<AeroDragHandle>()||c.gameObject==p.Close.gameObject)||
-                    p.Interactive&&(c.gameObject==p.Root.gameObject||c.TryGetComponent<Button>(out var button)&&button!=p.Body&&button!=p.Close));
+            {
+                if(p.Telephoto!=null&&p.Telephoto.PanSurface!=null&&c.gameObject==p.Telephoto.PanSurface.gameObject)
+                    c.enabled=show&&p.Telephoto.CanPan;
+                else
+                    c.enabled=show&&(Editing||p==main||p==small||
+                        IsTransientZoom(p)&&(c.GetComponent<AeroDragHandle>()||c.gameObject==p.Close.gameObject)||
+                        p.Interactive&&(c.gameObject==p.Root.gameObject||c.TryGetComponent<Button>(out var button)&&button!=p.Body&&button!=p.Close));
+            }
         if(p==selected)SetToolbarRendering(show);
     }
     void SetToolbarRendering(bool enabled)
@@ -811,18 +817,18 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                     p.Tracked=tracked;SetRendering(p,tracked);
                     // A hand anchor only invalidates input belonging to that visible panel.
                     bool relevant=ActiveInScope(p)&&
-                        (Dragging?p==selected:AeroValueSlider.Active!=null?AeroValueSlider.Active.transform.IsChildOf(p.Root):true);
+                        (Dragging?p==selected:AeroValueSlider.Active!=null?AeroValueSlider.Active.transform.IsChildOf(p.Root):AeroTelephotoCamera.ActivePan!=null?AeroTelephotoCamera.ActivePan.transform.IsChildOf(p.Root):true);
                     if(relevant){owner.ClearPresses();if(Dragging&&p==selected)CancelDrag("");if(!tracked&&owner.Feedback!=null&&(owner.Profiles==null||!owner.Profiles.ModalOpen))owner.Feedback.Notify("请抬起左手，恢复手部组件");}
                 }
             }
-            if((Dragging&&p==selected)||AeroValueSlider.Active!=null){p.Follow.SyncView();if(Dragging&&p==selected&&!resizing)Face(p);continue;}
+            if((Dragging&&p==selected)||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null){p.Follow.SyncView();if(Dragging&&p==selected&&!resizing)Face(p);continue;}
             if((p.Anchor==AeroWindowAnchor.Hand&&owner.HandEntry.AnchorTracked)||p.Anchor==AeroWindowAnchor.View)ApplyAttached(p);
             Face(p);
         }
         if(Editing)RefreshEditor();
     }
     public void Tick(float dt,bool interacting)
-    {foreach(var p in panels)if(p.Anchor==AeroWindowAnchor.Follow){if(Editing||Dragging||AeroValueSlider.Active!=null)p.Follow.SyncView();else p.Follow.Tick(dt,interacting);}}
+    {foreach(var p in panels)if(p.Anchor==AeroWindowAnchor.Follow){if(Editing||Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null)p.Follow.SyncView();else p.Follow.Tick(dt,interacting);}}
     public bool Raycast(Ray ray,float distance,out RaycastHit hit,Transform ignoreRoot=null)
     {
         if(!Editing&&!Dragging&&ignoreRoot==null&&(owner.ToolsEntry==null||!owner.ToolsEntry.Visible))return Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
