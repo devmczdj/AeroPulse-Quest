@@ -194,7 +194,9 @@ public class PinchHudExperiment : MonoBehaviour
         if (HandEntry.PalmMap != null) HandEntry.PalmMap.SetHover(hoverL, hoverR);
         ToolsEntry.SetHover(hoverL, hoverR);
         if (ToolsEntry.Lab != null) ToolsEntry.Lab.SetHover(hoverL, hoverR);
-        if (Feedback != null) Feedback.UpdateTooltip(hoverL ?? hoverR, Time.unscaledDeltaTime);
+        Component hoverTarget = Layout.Dragging ? null
+            : (Component)(hoverL ?? hoverR) ?? Near.HoverLeft ?? Near.HoverRight ?? leftPointer.handle ?? rightPointer.handle;
+        if (Feedback != null) Feedback.UpdateTooltip(hoverTarget, Time.unscaledDeltaTime);
         var zoomCard = Layout.WidgetRoot("zoom");
         if (zoomCard != null)
         {

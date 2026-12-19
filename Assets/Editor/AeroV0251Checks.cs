@@ -350,10 +350,27 @@ public static class AeroV0251Checks
             var control=root.Find(name);
             Require(control.gameObject.activeInHierarchy && control.GetComponent<Collider>().enabled,name+" unavailable");
         }
+        var orbitHandle = root.Find("OrbitHandle");
+        var depthHandle = root.Find("DepthHandle");
+        Require(orbitHandle.GetComponent<Image>().type == Image.Type.Sliced &&
+            depthHandle.GetComponent<Image>().type == Image.Type.Sliced,
+            "Card handles should use smooth 9-sliced corners");
+        var orbitCaption = orbitHandle.Find("Caption").GetComponent<TMPro.TextMeshProUGUI>();
+        Require(!orbitCaption.enabled && !depthHandle.Find("Caption").GetComponent<TMPro.TextMeshProUGUI>().enabled,
+            "Card handles should be icon-only");
         Require(!layout.WidgetClose("heart").gameObject.activeInHierarchy &&
             !layout.CanDragHandle(layout.WidgetRoot("heart").Find("OrbitHandle").GetComponent<AeroDragHandle>()),"Metric unlocked");
         zoom.ZoomCamera.Render();
+        hud.Feedback.gameObject.SetActive(true);
+        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
+        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
+        hud.Feedback.UpdateTooltip(orbitHandle.GetComponent<AeroDragHandle>(), .25f);
+        Require(hud.Feedback.TooltipVisible && hud.Feedback.TooltipText == "环绕",
+            "Orbit handle tooltip did not show expected text");
         AeroJourneyCapture.Save("Docs/11_Releases/0.26.1-daily.png");
+        AeroJourneyCapture.Save("Docs/11_Releases/0.26-10-handles.png");
+        hud.Feedback.ClearTooltip();
+        hud.Feedback.gameObject.SetActive(false);
 
         void Aim(Vector3 origin,Vector3 direction,bool pressed)
         {

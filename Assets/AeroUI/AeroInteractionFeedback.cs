@@ -39,7 +39,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     RectTransform tooltipRoot;
     UnityEngine.UI.Image tooltipBacking;
     TextMeshProUGUI label, tooltipLabel;
-    UnityEngine.UI.Button hoverButton;
+    Component hoverTarget;
     float hoverElapsed;
     AudioSource source;
     AudioClip click;
@@ -99,8 +99,10 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         var group = tip.GetComponent<CanvasGroup>();
         group.interactable = false;
         group.blocksRaycasts = false;
-        tooltipBacking = AeroHudView.AddPanelImage(tip.transform, "TooltipBacking", AeroUiSprites.Pill,
+        tooltipBacking = AeroHudView.AddPanelImage(tip.transform, "TooltipBacking", Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero, tooltipRoot.sizeDelta, new Color(0.03f, 0.06f, 0.065f, 0.94f));
+        tooltipBacking.type = UnityEngine.UI.Image.Type.Sliced;
+        tooltipBacking.pixelsPerUnitMultiplier = 6f;
         tooltipLabel = AeroHudView.Text(tip.transform, "TooltipLabel", "",
             Vector2.zero, new Vector2(84f, 32f), 20f, AeroUiFonts.Interface,
             AeroUiTokens.Ink, TextAlignmentOptions.Center, 0f, 0f, true);
@@ -109,16 +111,17 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
 
     public void ClearTooltip()
     {
-        hoverButton = null;
+        hoverTarget = null;
         hoverElapsed = 0f;
         if (tooltipCanvas != null) tooltipCanvas.enabled = false;
     }
 
-    // Icon-only buttons store their concise Chinese name on their disabled TMP child.
-    public void UpdateTooltip(UnityEngine.UI.Button hovered, float dt)
+    // Icon-only buttons and drag handles store their concise Chinese name on their disabled TMP child.
+    public void UpdateTooltip(Component hovered, float dt)
     {
         if (tooltipCanvas == null || eyeCamera == null) return;
-        if (!wasFocused || hovered == null || !hovered.isActiveAndEnabled || hovered.transform.Find("ActionIcon") == null)
+        if (!wasFocused || hovered == null || !hovered.gameObject.activeInHierarchy ||
+            (hovered.transform.Find("ActionIcon") == null && hovered.transform.Find("Icon") == null))
         {
             ClearTooltip();
             return;
@@ -129,9 +132,9 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
             ClearTooltip();
             return;
         }
-        if (hovered != hoverButton)
+        if (hovered != hoverTarget)
         {
-            hoverButton = hovered;
+            hoverTarget = hovered;
             hoverElapsed = 0f;
             tooltipCanvas.enabled = false;
             return;

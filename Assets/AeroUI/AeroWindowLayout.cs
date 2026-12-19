@@ -145,18 +145,19 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         p.Body=t.gameObject.AddComponent<Button>();p.Body.transition=Selectable.Transition.None;
         var bodyCollider=t.GetComponent<BoxCollider>();if(bodyCollider==null)bodyCollider=t.gameObject.AddComponent<BoxCollider>();
         bodyCollider.size=new Vector3(size.x,size.y,3);p.Body.onClick.AddListener(()=>SelectWidget(p.Key));
-        p.Move=Handle(t,"OrbitHandle",new Vector2(-82,size.y/2+36),new Vector2(156,56),"grip-vertical",compact,false);
-        HandleLabel(p.Move,"环绕");
-        p.Depth=Handle(t,"DepthHandle",new Vector2(82,size.y/2+36),new Vector2(156,56),"crosshair",compact,false);p.Depth.Depth=true;
-        HandleLabel(p.Depth,"远近");
-        p.Resize=Handle(t,"ResizeHandle",new Vector2(size.x/2+32,-size.y/2-32),new Vector2(56,56),"move-diagonal",compact,true);
+        p.Move=Handle(t,"OrbitHandle",new Vector2(-36,size.y/2+34),new Vector2(56,48),"grip-vertical",compact,false,"环绕");
+        p.Depth=Handle(t,"DepthHandle",new Vector2(36,size.y/2+34),new Vector2(56,48),"crosshair",compact,false,"远近");p.Depth.Depth=true;
+        p.Resize=Handle(t,"ResizeHandle",new Vector2(size.x/2+32,-size.y/2-32),new Vector2(52,52),"move-diagonal",compact,true,"缩放");
         return p;
     }
-    AeroDragHandle Handle(Transform parent,string name,Vector2 position,Vector2 size,string icon,bool compact,bool resize)
+    AeroDragHandle Handle(Transform parent,string name,Vector2 position,Vector2 size,string icon,bool compact,bool resize,string caption)
     {
-        var image=AeroHudView.AddPanelImage(parent,name,AeroUiSprites.Pill,position,size,AeroUiTokens.ButtonFill);
+        var image=AeroHudView.AddPanelImage(parent,name,Resources.Load<Sprite>("JetStyle/RoundedRect"),position,size,AeroUiTokens.ButtonFill);
+        image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=4f;
         image.gameObject.AddComponent<BoxCollider>().size=new Vector3(size.x+8,size.y+8,8);
-        AeroHudView.AddPanelImage(image.transform,"Icon",AeroUiIcons.Get(icon),Vector2.zero,new Vector2(36,36),AeroUiTokens.Ink);
+        AeroHudView.AddPanelImage(image.transform,"Icon",AeroUiIcons.Get(icon),Vector2.zero,new Vector2(28,28),AeroUiTokens.Ink);
+        var label=AeroHudView.Text(image.transform,"Caption",caption,Vector2.zero,new Vector2(64,30),18,AeroUiFonts.Interface,AeroUiTokens.Ink,TextAlignmentOptions.Center,0,0,true);
+        label.enabled=false;
         var h=image.gameObject.AddComponent<AeroDragHandle>();h.Compact=compact;h.Resize=resize;h.gameObject.SetActive(false);return h;
     }
     AeroDockZone LegacyZone(AeroWindowAnchor anchor){var go=new GameObject("Legacy"+anchor);var z=go.AddComponent<AeroDockZone>();z.Anchor=anchor;go.SetActive(false);return z;}
@@ -165,11 +166,6 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         var image=AeroHudView.AddPanelImage(parent,"Backing",Resources.Load<Sprite>("JetStyle/RoundedRect"),position,size,new Color(.04f,.07f,.08f,.96f));
         image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=8;
         image.gameObject.AddComponent<AeroGlassSurface>().Initialize(image.color);
-    }
-    void HandleLabel(AeroDragHandle handle,string label)
-    {
-        ((RectTransform)handle.transform.Find("Icon")).anchoredPosition=new Vector2(-50,0);
-        AeroHudView.Text(handle.transform,"Caption",label,new Vector2(18,0),new Vector2(98,44),22,AeroUiFonts.Interface,AeroUiTokens.Ink,TextAlignmentOptions.Left,0,0,true);
     }
     Button Button(Transform parent,string name,string label,string icon,float x,float y,float width,UnityEngine.Events.UnityAction action)
     {
@@ -414,8 +410,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             p.Canvas.sortingOrder=edit?10:0;
             p.Move.gameObject.SetActive(edit);p.Body.interactable=visible&&p.Key!="legacy";
             p.Depth.gameObject.SetActive(edit);p.Resize.gameObject.SetActive(edit);
-            p.Move.GetComponentInChildren<TextMeshProUGUI>().text=p.Anchor==AeroWindowAnchor.Hand?"平移":"环绕";
-            p.Depth.GetComponentInChildren<TextMeshProUGUI>().text=p.Anchor==AeroWindowAnchor.Hand?"离手":"远近";
+            p.Move.GetComponentInChildren<TextMeshProUGUI>(true).text=p.Anchor==AeroWindowAnchor.Hand?"平移":"环绕";
+            p.Depth.GetComponentInChildren<TextMeshProUGUI>(true).text=p.Anchor==AeroWindowAnchor.Hand?"离手":"远近";
         }
         toolbar.SetParent(selected.Root,false);toolbar.anchoredPosition=new Vector2(0,-((RectTransform)selected.Root).rect.height/2-112);
         sizeLabel.transform.SetParent(selected.Root,false);sizeLabel.rectTransform.anchoredPosition=new Vector2(((RectTransform)selected.Root).rect.width/2-140,-((RectTransform)selected.Root).rect.height/2-32);

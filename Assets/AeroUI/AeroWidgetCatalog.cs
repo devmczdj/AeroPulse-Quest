@@ -89,9 +89,9 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         AeroUiIcons.Apply(CloseButton, "close", 28);
         CloseButton.onClick.AddListener(() => { if (!modal) Hidden?.Invoke(); });
         CreateLayerControls();
-        CatalogMoveHandle = ToolHandle("CatalogMove", new Vector2(-122, 380), new Vector2(184, 44), "grip-vertical", "环绕", false, false);
-        CatalogDepthHandle = ToolHandle("CatalogDepth", new Vector2(122, 380), new Vector2(184, 44), "crosshair", "远近", true, false);
-        ToolHandle("CatalogScale", new Vector2(296, -384), new Vector2(56, 56), "move-diagonal", "", false, true);
+        CatalogMoveHandle = ToolHandle("CatalogMove", new Vector2(-34, 380), new Vector2(52, 44), "grip-vertical", "环绕", false, false);
+        CatalogDepthHandle = ToolHandle("CatalogDepth", new Vector2(34, 380), new Vector2(52, 44), "crosshair", "远近", true, false);
+        ToolHandle("CatalogScale", new Vector2(296, -384), new Vector2(52, 52), "move-diagonal", "缩放", false, true);
         ComponentsTab = Tab("ComponentsTab", "组件", -117, false);
         ProfilesTab = Tab("ProfilesTab", "档案", 117, true);
         ComponentsPage = AeroHudView.NewRect("ComponentsPage", CatalogRoot, new Vector2(0,-55), new Vector2(460, 320));
@@ -166,13 +166,15 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     AeroDragHandle ToolHandle(string name, Vector2 position, Vector2 size, string icon, string caption, bool depth, bool resize)
     {
-        var image = AeroHudView.AddPanelImage(CatalogRoot, name, AeroUiSprites.Pill, position, size, AeroUiTokens.ButtonFill);
+        var image = AeroHudView.AddPanelImage(CatalogRoot, name, Resources.Load<Sprite>("JetStyle/RoundedRect"), position, size, AeroUiTokens.ButtonFill);
+        image.type = UnityEngine.UI.Image.Type.Sliced;
+        image.pixelsPerUnitMultiplier = 4f;
         image.gameObject.AddComponent<BoxCollider>().size = new Vector3(size.x + 8, size.y + 8, 8);
         AeroHudView.AddPanelImage(image.transform, "Icon", AeroUiIcons.Get(icon),
-            new Vector2(resize ? 0 : -50, 0), new Vector2(resize ? 24 : 22, resize ? 24 : 22), AeroUiTokens.Ink);
-        if (!resize)
-            AeroHudView.Text(image.transform, "Caption", caption, new Vector2(18, 0), new Vector2(110, 36),
-                20, AeroUiFonts.Interface, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0, 0, true);
+            Vector2.zero, new Vector2(24, 24), AeroUiTokens.Ink);
+        var label = AeroHudView.Text(image.transform, "Caption", caption, Vector2.zero, new Vector2(64, 30),
+            18, AeroUiFonts.Interface, AeroUiTokens.Ink, TextAlignmentOptions.Center, 0, 0, true);
+        label.enabled = false;
         var handle = image.gameObject.AddComponent<AeroDragHandle>();
         handle.CatalogMove = true; handle.Depth = depth; handle.Resize = resize;
         if (resize) CatalogScaleHandle = handle;
