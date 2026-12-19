@@ -142,23 +142,7 @@ public sealed class AeroDemoCards : MonoBehaviour
             intensity[i].color = i < activeBars ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
     }
 
-    internal static void BuildTemple(RectTransform root, PinchHudExperiment owner)
-    {
-        Label(root, "TempleTitle", "镜腿手势演示（手部代理）", -188, 75, 360, 42, 25, AeroUiTokens.Ink);
-        string[] hints = { "单击", "双击", "前后滑动", "长按" };
-        for (int i = 0; i < hints.Length; i++)
-        {
-            int gesture = i;
-            float x = i % 2 == 0 ? -98 : 98;
-            float y = i < 2 ? 23 : -54;
-            Action(root, "TempleGesture" + i, GestureLabel(i), new Vector2(x, y), new Vector2(178, 40),
-                () => owner?.RunTempleGesture(gesture));
-            Label(root, "TempleHint" + i, hints[i], x, y - 31, 170, 26, 18, AeroUiTokens.Secondary, true);
-        }
-    }
-
-    internal static string GestureLabel(int index) => gestureLabels[index];
-    static readonly string[] gestureLabels = { "唤醒", "隐卡", "亮度", "复位" };
+    internal static void BuildTemple(RectTransform root,PinchHudExperiment owner){ if(owner!=null)owner.Temple.Build(root); }
 
     void OnDestroy()
     {

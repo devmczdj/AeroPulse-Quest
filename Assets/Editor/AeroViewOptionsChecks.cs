@@ -47,7 +47,7 @@ public static class AeroViewOptionsChecks
         hud.SetHandHeight(.035f); CheckHeight(0.035f);
         foreach(var text in view.GetComponentsInChildren<TextMeshProUGUI>())
         { text.ForceMeshUpdate(); Require(!text.isTextOverflowing,"Settings text overflow: "+text.name); }
-        Click(settings.TabButtons[3]);Click(settings.ResetButton);Click(settings.ConfirmResetButton);
+        Click(settings.TabButtons[3]);Click(settings.ResetButton);Click(settings.ResetOptions[3]);Click(settings.ConfirmResetButton);
         Require(hud.Follow.Mode==HudSoftFollow.FollowMode.Soft && Mathf.Approximately(hud.Follow.Distance,.65f) &&
                 Mathf.Approximately(hud.HandEntry.HeightOffset,0.035f),"Reset defaults failed");
         Click(view.SettingsButton);

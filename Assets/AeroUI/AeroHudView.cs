@@ -93,8 +93,7 @@ public class AeroHudView : MonoBehaviour
     {
         if (IsSettingsOpen)
         {
-            if(SettingsView.DoneShortcutsButton.gameObject.activeInHierarchy)SettingsView.SelectTab(AeroHudSettingsView.SettingsTab.Input);
-            else ShowMap(mapMode);
+            if(!SettingsView.Back())ShowMap(mapMode);
             return;
         }
         wordmark.text="设置";

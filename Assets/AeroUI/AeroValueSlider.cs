@@ -11,6 +11,7 @@ public sealed class AeroValueSlider : MonoBehaviour
     public float Value { get; private set; }
     public bool Interacting => InteractionOwner!=null;
     public string InteractionOwner { get; private set; }
+    public Action BeforeCapture { private get; set; }
     public Action<float?> Preview { private get; set; }
     float minimum,maximum,step,startValue,width;
     Matrix4x4 capturedInverse; Plane capturedPlane;
@@ -38,10 +39,12 @@ public sealed class AeroValueSlider : MonoBehaviour
     }
     public void SetInteractable(bool enabled){Button.interactable=enabled;if(!enabled)CancelInteraction();valueLabel.color=enabled?AeroUiTokens.Ink:AeroUiTokens.Tertiary;thumb.GetComponent<Image>().color=enabled?AeroUiTokens.Ink:AeroUiTokens.Tertiary;}
     float Quantize(float value)=>Mathf.Clamp(Mathf.Round((value-minimum)/step)*step+minimum,minimum,maximum);
+    public void RefreshLabel()=>Paint();
     void Paint(){float t=Mathf.InverseLerp(minimum,maximum,Value);thumb.anchoredPosition=new Vector2((t-.5f)*width,0);fill.sizeDelta=new Vector2(Mathf.Max(1,t*width),4);fill.anchoredPosition=new Vector2((t-1)*width*.5f,0);valueLabel.text=formatter(Value);}
     public bool BeginInteraction(string owner)
     {
         if(!isActiveAndEnabled||!Button.IsInteractable()||Active!=null)return false;
+        BeforeCapture?.Invoke();
         Active=this;InteractionOwner=owner;startValue=Value;capturedInverse=Button.transform.worldToLocalMatrix;capturedPlane=new Plane(Button.transform.forward,Button.transform.position);return true;
     }
     public void SetFromWorldPoint(Vector3 point)

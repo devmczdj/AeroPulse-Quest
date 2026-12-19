@@ -29,11 +29,13 @@ public static class AeroV025FeatureChecks
         var initialLayout = hud.Layout.CaptureLayout();
         var glass = hud.GlassOpacity;
         var glassMode = glass.Mode;
+        float manual=glass.ManualTransparency;
+        var keys=new AeroTempleBindings(hud);
         bool hadPreset = glass.ReadabilityPresetActive;
         int oldPreset = glass.ReadabilityPreset;
         bool skyVisible = hud.Sky.Visible;
         int startingStop = hud.Sky.Route.CurrentIndex;
-        int entryMode = !hud.HandEntry.EnabledForEntry ? 2 : hud.HandEntry.TempleShortcuts ? 3 : hud.HandEntry.ShortcutsEnabled ? 1 : 0;
+        int entryMode = !hud.HandEntry.EnabledForEntry ? 2 : hud.HandEntry.ShortcutsEnabled ? 1 : 0;
         string temp = Path.Combine(Path.GetTempPath(), "aero-v025-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try
@@ -49,6 +51,7 @@ public static class AeroV025FeatureChecks
             if (!hud.Sky.Route.LegacySigns) hud.Sky.Route.ToggleLegacy();
             ShowDemos(hud);
             TestZoom(hud, eye);
+            hud.Temple.Reset();
             TestCards(hud, eye, Path.Combine(temp, "test-layout.json"));
             Debug.Log("[AeroPulse V025] PASS migration, passive heading, zoom isolation and safety, card states, near touch and ray input");
         }
@@ -58,8 +61,10 @@ public static class AeroV025FeatureChecks
             eye.transform.SetPositionAndRotation(pose.position, pose.rotation);
             while (hud.Sky.Route.CurrentIndex != startingStop) hud.Sky.Route.Advance();
             hud.SetSkyVisible(skyVisible);
-            if (hadPreset) glass.SetReadabilityPreset(oldPreset);
-            else glass.SetMode(glassMode);
+            for(int i=0;i<4;i++)hud.Temple.Assign(i,keys[i]);
+            glass.SetManualTransparency(manual);
+            glass.SetMode(glassMode);
+            if(hadPreset)glass.SetReadabilityPreset(oldPreset);
             hud.SetHandEntryMode(entryMode);
             hud.Layout.ApplyLayout(initialLayout);
             hud.HandEntry.enabled = hand;
@@ -225,23 +230,43 @@ public static class AeroV025FeatureChecks
             var temple = hud.Layout.WidgetRoot("temple");
             var sky = hud.Sky.transform.rotation;
             Poke(hud, Button(temple, "TempleGesture0"));
-            Require(hud.IsCardOpen && hud.Sky.Visible, "Wake did not open the HUD");
+            Require(hud.IsCardOpen&&hud.Sky.Visible,"Single tap did not open the HUD");
+            Poke(hud, Button(temple, "TempleGesture0"));
+            Require(!hud.IsCardOpen&&hud.Sky.Visible&&hud.Sky.transform.rotation==sky&&
+                elevation.gameObject.activeSelf&&fusion.gameObject.activeSelf,"Toggle affected independent surfaces");
             Poke(hud, Button(temple, "TempleGesture1"));
-            Require(!hud.IsCardOpen && hud.Sky.Visible && hud.Sky.transform.rotation == sky &&
-                elevation.gameObject.activeSelf && fusion.gameObject.activeSelf, "Hide affected independent surfaces");
-
-            hud.SetHandEntryMode(3);
-            hud.HandEntry.Sample(true, new Vector3(-.21f, 1.27f, .40f), Quaternion.Euler(-52, 0, 0), false, Vector3.zero, .02f);
-            Require(hud.HandEntry.ShortcutsVisible && !hud.HandEntry.DataShortcut.gameObject.activeInHierarchy, "Hand proxy does not replace legacy shortcuts");
+            Require(!hud.Sky.Visible&&!hud.IsCardOpen,"Double tap must toggle sky independently");
+            Poke(hud, Button(temple, "TempleGesture1"));
             hud.GlassOpacity.SetReadabilityPreset(1);
-            Poke(hud, hud.HandEntry.TempleButtons[2]);
-            Require(hud.GlassOpacity.CurrentAlphaScale == 1, "The hand proxy did not set the snow preset");
-            Poke(hud, hud.HandEntry.TempleButtons[2]);
-            Require(Mathf.Approximately(hud.GlassOpacity.CurrentAlphaScale, .55f), "The hand proxy did not cycle to shade");
-            Poke(hud, hud.HandEntry.TempleButtons[3]);
-            Require(hud.IsCardOpen && Mathf.Approximately(hud.GlassOpacity.CurrentAlphaScale, .85f) &&
-                hud.Follow.Offset.position == new Vector3(0, 0, .65f) && File.ReadAllText(file) == saved,
-                "Reset did not recall the HUD and restore the standard preset, or rewrote the profile");
+            var slide=temple.GetComponentInChildren<AeroValueSlider>();
+            Require(slide.BeginInteraction("check"),"Temple slider unavailable");
+            slide.SetFromWorldPoint(slide.Button.transform.position);
+            Require(Mathf.Abs(hud.GlassOpacity.EffectiveTransparency-.325f)<.01f&&hud.GlassOpacity.ReadabilityPresetActive,"Slider did not preview before release");
+            slide.EndInteraction("check");
+            Require(!hud.GlassOpacity.ReadabilityPresetActive,"Slide did not commit manual opacity");
+            Require(Mathf.Abs(hud.GlassOpacity.EffectiveTransparency-.325f)<.01f,"Temple transparency failed");
+            hud.Temple.Assign(0,AeroTempleBindings.Action.Sky);
+            Poke(hud,Button(temple,"TempleGesture0"));
+            Require(!hud.Sky.Visible&&!hud.IsCardOpen,"Assigned action did not replace main toggle");
+            hud.Temple.Assign(0,AeroTempleBindings.Action.Off);
+            Poke(hud,Button(temple,"TempleGesture0"));
+            Require(!hud.Sky.Visible&&!hud.IsCardOpen,"Disabled gesture still executed");
+            hud.Temple.Reset();
+            hud.ShowSkyMap();
+            hud.Feedback.Tick(true,true,true,true,.25f);
+            var pose=new Pose(temple.position,temple.rotation);
+            temple.SetPositionAndRotation(eye.transform.position+eye.transform.forward*.56f,eye.transform.rotation);
+            AeroJourneyCapture.Save("Logs/Preview/settings-Temple.png");
+            temple.SetPositionAndRotation(pose.position,pose.rotation);
+            Physics.SyncTransforms();
+            Poke(hud,Button(temple,"TempleGesture3"));
+            Require(hud.IsCardOpen&&Mathf.Abs(hud.GlassOpacity.EffectiveTransparency-.325f)<.01f&&
+                File.ReadAllText(file)==saved,"Recall changed opacity or saved layout");
+            foreach(PinchHudExperiment.ResetScope scope in Enum.GetValues(typeof(PinchHudExperiment.ResetScope)))
+            {
+                hud.ResetSettings(scope);
+                Require(File.ReadAllText(file)==saved,"Reset rewrote stored profile: "+scope);
+            }
         }
 
         foreach (var root in DemoIds.Select(hud.Layout.WidgetRoot).Append(hud.HandEntry.ShortcutRoot).Append(hud.Sky.transform))
@@ -336,7 +361,7 @@ public static class AeroV025FeatureChecks
         view.ShowMap(false);
         if (!view.IsSettingsOpen) view.ToggleSettings();
         view.SettingsView.SelectTab(AeroHudSettingsView.SettingsTab.Input);
-        view.SettingsView.EntryOptions[3].onClick.Invoke();
+        view.SettingsView.EntryOptions[0].onClick.Invoke();
         view.transform.SetPositionAndRotation(eye.transform.TransformPoint(new Vector3(0, 0, .62f)), eye.transform.rotation);
         view.transform.localScale = Vector3.one * .00075f;
         view.GetComponent<CanvasGroup>().alpha = 1;

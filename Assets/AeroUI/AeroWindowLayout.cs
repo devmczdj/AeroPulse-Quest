@@ -1022,17 +1022,6 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void RecalledSky(){}
     public void InvalidateMainUndo(){main.HasUndo=false;}
     public void CompactPreset(AeroCompactHud.Placement side){if(side==AeroCompactHud.Placement.Hidden)return;small.HasUndo=false;small.Anchor=AeroWindowAnchor.View;small.Local=new Pose(new Vector3(side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(small);SetRendering(small,true);}
-    public void ResetMainForTemple()
-    {
-        ReleaseToFollow();
-        main.Speed=HudSoftFollow.FollowMode.Soft;
-        main.Follow.ResetOptions();
-        main.HasSaved=new bool[4];
-        Remember(main);
-        Face(main);
-        Changed();
-    }
-
     public void Recall()
     {
         bool editWidgets=Editing;if(Editing)EndEdit();ReleaseToFollow();main.Follow.SetDistance(Mathf.Clamp(main.Follow.Distance,.65f,2.2f));main.Follow.SnapToView();

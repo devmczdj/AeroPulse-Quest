@@ -138,7 +138,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
             case "zoom": owner.ToggleDailyWidget("zoom"); break;
             case "elevation": owner.ToggleDailyWidget("elevation"); break;
             case "fusion": owner.ToggleDailyWidget("fusion"); break;
-            case "brightness": owner.RunTempleGesture(2); break;
+            case "brightness": owner.RefreshSettings(owner.GlassOpacity.CycleReadabilityPreset()); break;
         }
         owner.ClearPresses();
         Paint();
