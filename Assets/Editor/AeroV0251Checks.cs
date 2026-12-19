@@ -155,6 +155,14 @@ public static class AeroV0251Checks
         if(Visible()==0)route.ToggleLegacy();
         var lab=tools.Lab;
         lab.Toggle();
+        var labRay=GameObject.Find("RightHandRay").GetComponent<LineRenderer>();
+        var labHeader=lab.Panel.TransformPoint(new Vector3(-150f,92f,0f));
+        Physics.SyncTransforms();
+        AeroHandRayChecks.Frame(MetaAimHand.right,eye.position,Quaternion.LookRotation(labHeader-eye.position),false,eye.parent);
+        hud.ProcessInput();
+        Require(labRay.enabled && Vector3.Distance(labRay.GetPosition(1),labHeader)<.05f,
+            "LabControls backdrop did not stop hand ray");
+        AeroHandRayChecks.Set(MetaAimHand.right,false,false,Vector3.zero,Quaternion.identity);
         foreach(var label in lab.Panel.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
             .Append(lab.Tool.GetComponentInChildren<TMPro.TextMeshProUGUI>(true)))
         {
@@ -348,8 +356,13 @@ public static class AeroV0251Checks
         var resizeHandle=root.Find("ResizeHandle");
         var barTag=orbitHandle.Find("BarTag").GetComponent<TMPro.TextMeshProUGUI>();
         Require(!layout.Editing && layout.HasDailyDraggable && !hud.Profiles.IsDirty &&
-                !root.GetComponent<Collider>().enabled && !root.GetComponent<Button>().interactable,
+                root.GetComponent<Collider>().enabled && !root.GetComponent<Button>().interactable,
                 "Selection exposed body or dirtied profile");
+        var rightLine=GameObject.Find("RightHandRay").GetComponent<LineRenderer>();
+        var rightTip=rightLine.transform.Find("RightHandRayTip").GetComponent<Renderer>();
+        Require(rightLine.sharedMaterial.renderQueue>=3500 && rightTip.sharedMaterial.renderQueue>=3500 &&
+                rightLine.sortingOrder>=300 && rightTip.sortingOrder>=300,
+                "Hand ray render order must stay above UI canvases");
         Require(!layout.TransientChromeExpanded && chromeBar.gameObject.activeInHierarchy &&
                 orbitHandle.gameObject.activeInHierarchy && orbitHandle.GetComponent<Collider>().enabled &&
                 !depthHandle.gameObject.activeInHierarchy && !resizeHandle.gameObject.activeInHierarchy &&
@@ -371,6 +384,13 @@ public static class AeroV0251Checks
         }
         layout.DeltaForChecks=.05f;
         Physics.SyncTransforms();
+        Aim(eye.position,root.position-eye.position,false);
+        Require(rightLine.enabled && Vector3.Distance(rightLine.GetPosition(1),root.position)<.05f,
+            "Zoom backdrop did not stop hand ray");
+        Aim(eye.position,root.position-eye.position,true);
+        Aim(eye.position,root.position-eye.position,false);
+        Require(!layout.Editing && !hud.Profiles.IsDirty,
+            "Clicking zoom backdrop entered edit mode or dirtied profile");
         Aim(eye.position,orbitHandle.TransformPoint(new Vector3(-124f,0f,0f))-eye.position,false);
         Require(layout.TransientChromeExpanded && barTag.enabled, "Hovering expanded bar left wing did not expand chrome bar");
         Aim(eye.position,orbitHandle.position-eye.position,false);

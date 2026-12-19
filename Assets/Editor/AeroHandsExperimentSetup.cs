@@ -76,7 +76,10 @@ public static class AeroHandsExperimentSetup
         if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
         const string rayPath = "Assets/Resources/AeroHandRay.mat";
         if (AssetDatabase.LoadAssetAtPath<Material>(rayPath) == null)
-            AssetDatabase.CreateAsset(new Material(Shader.Find("Sprites/Default")), rayPath);
+        {
+            var rayMat = new Material(Shader.Find("Sprites/Default")) { renderQueue = 3500 };
+            AssetDatabase.CreateAsset(rayMat, rayPath);
+        }
         const string handPath = "Assets/AeroTrackedHand.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(handPath);
         if (material == null)

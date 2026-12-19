@@ -52,6 +52,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     readonly List<string> pinned = new List<string>(MaxShortcuts);
     RectTransform dock;
     UnityEngine.UI.Image dockGlass;
+    BoxCollider dockCollider;
     UnityEngine.UI.Button hoverRight;
 
     public UnityEngine.UI.Button BoxTool { get; private set; }
@@ -97,6 +98,8 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     void BuildSelection()
     {
         dock = AeroHudView.NewRect("RightDock", Root, Vector2.zero, new Vector2(180, 120));
+        dockCollider = dock.gameObject.AddComponent<BoxCollider>();
+        dockCollider.size = new Vector3(180, 120, 3);
         dockGlass = AddGlass(dock, "RightDockGlass", dock.sizeDelta);
         BoxTool = MakeIconAction(dock, "BoxZoom", "框选", "zoom-scan", Vector2.zero,
             new Vector2(CellW, CellH), 24, () => { if (Selecting) CancelBox(); else BeginBox(); });
@@ -190,6 +193,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         float gridH = rows * CellH + (rows - 1) * GapY;
         var dockSize = new Vector2(gridW + PadX * 2f, gridH + PadY * 2f);
         dock.sizeDelta = dockSize;
+        if (dockCollider != null) dockCollider.size = new Vector3(dockSize.x, dockSize.y, 3f);
         if (dockGlass != null) dockGlass.rectTransform.sizeDelta = dockSize;
         float gridStartX = -gridW * 0.5f + CellW * 0.5f;
         float gridStartY = (rows - 1) * 0.5f * (CellH + GapY);

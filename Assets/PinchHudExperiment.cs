@@ -584,16 +584,19 @@ public class PinchHudExperiment : MonoBehaviour
         line.positionCount = 2;
         line.startWidth = 0.003f;
         line.endWidth = 0.0015f;
+        line.sortingOrder = 300;
         line.enabled = false;
         var tip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         tip.name = name + "Tip";
         tip.layer = 2; // Ignore Raycast: the cursor must never block its own ray.
         Destroy(tip.GetComponent<Collider>());
-        tip.GetComponent<Renderer>().sharedMaterial = line.sharedMaterial;
+        var tipRenderer = tip.GetComponent<Renderer>();
+        tipRenderer.sharedMaterial = line.sharedMaterial;
+        tipRenderer.sortingOrder = 300;
         tip.transform.SetParent(go.transform, false);
         tip.transform.localScale = Vector3.one * 0.025f;
         tip.SetActive(false);
-        return new HandPointer { line = line, tip = tip.transform, tipRenderer = tip.GetComponent<Renderer>() };
+        return new HandPointer { line = line, tip = tip.transform, tipRenderer = tipRenderer };
     }
 
     void ResetPresses()

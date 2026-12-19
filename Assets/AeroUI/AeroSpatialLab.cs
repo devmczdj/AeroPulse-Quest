@@ -93,6 +93,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         Panel = CanvasAt("LabControls",new Vector2(640,248),.0008f);
         Panel.GetComponent<Canvas>().sortingOrder=20;
         Panel.localPosition=new Vector3(0,-.23f,.85f);
+        Panel.gameObject.AddComponent<BoxCollider>().size=new Vector3(640,248,3);
         var back=AeroHudView.AddPanelImage(Panel,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero,Panel.sizeDelta,AeroUiTokens.ToolPanelFill);
         back.type=Image.Type.Sliced;

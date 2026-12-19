@@ -43,7 +43,8 @@ public static class AeroEditMode024Checks
                     {
                         var button=collider.GetComponent<Button>();
                         bool demoAction=item.Interactive&&button!=null&&button.transform!=item.Root&&button!=l.WidgetClose(p.id);
-                        Require(!collider.enabled||demoAction,context+": read-only widget or edit control still intercepts input");
+                        bool demoBackdrop=item.Interactive&&collider.gameObject==item.Root.gameObject&&!item.Root.GetComponent<Button>().interactable;
+                        Require(!collider.enabled||demoAction||demoBackdrop,context+": read-only widget or edit control still intercepts input");
                     }
                 }
                 var close=l.WidgetClose(p.id);

@@ -792,7 +792,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(c!=null&&!c.transform.IsChildOf(toolbar))
                 c.enabled=show&&(Editing||p==main||p==small||
                     IsTransientZoom(p)&&(c.GetComponent<AeroDragHandle>()||c.gameObject==p.Close.gameObject)||
-                    p.Interactive&&c.TryGetComponent<Button>(out var button)&&button!=p.Body&&button!=p.Close);
+                    p.Interactive&&(c.gameObject==p.Root.gameObject||c.TryGetComponent<Button>(out var button)&&button!=p.Body&&button!=p.Close));
         if(p==selected)SetToolbarRendering(show);
     }
     void SetToolbarRendering(bool enabled)
