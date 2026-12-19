@@ -26,6 +26,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     readonly TextMeshProUGUI[] rowNames = new TextMeshProUGUI[4], rowStates = new TextMeshProUGUI[4];
     UnityEngine.UI.Button saveButton, newButton, renameButton, previousButton, nextButton, nameSaveButton;
     UnityEngine.UI.Button hoverLeft, hoverRight;
+    bool quickPrompt;
     string pendingId, draftName = "", message = "";
     int page;
     bool naming, confirming, renaming, applying, restoreAttempted, appFocused = true;
@@ -180,6 +181,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         if (IsDirty)
         {
             owner.OpenLayoutProfiles();
+            quickPrompt = true;
             RequestActivate(next.id);
             return;
         }
@@ -202,11 +204,16 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     public void ResolveSwitch(bool save, bool cancel = false)
     {
         if (!confirming) return;
-        if (cancel) { CancelModal(); return; }
+        if (cancel) { CancelModal(); ReturnToDaily(); return; }
         if (save && Store.Find(Store.Data.activeId) == null) { confirming = false; OpenName(false, true); return; }
         if (save && !SaveCurrent()) return;
         string id = pendingId;
-        if (Activate(id)) { pendingId = null; confirming = false; SetModalState(); CompleteToolAction(); }
+        if (Activate(id))
+        {
+            pendingId = null; confirming = false; SetModalState();
+            if (quickPrompt) ReturnToDaily();
+            else CompleteToolAction();
+        }
     }
 
     bool Activate(string id)
@@ -264,6 +271,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         {
             string id = pendingId; pendingId = null;
             Activate(id);
+            ReturnToDaily();
         }
         else CompleteToolAction();
     }
@@ -271,7 +279,18 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     void CompleteToolAction()
     { if (!ModalOpen && !KeyboardEscapeMode) owner.Layout.ToolActionCompleted(); }
 
-    public void EndEditing()=>CancelModal();
+    void ReturnToDaily()
+    {
+        if (!quickPrompt) return;
+        owner.Layout.EndEdit();
+        if (!IsDirty) owner.Feedback.Notify(message);
+    }
+
+    public void EndEditing()
+    {
+        quickPrompt = false;
+        CancelModal();
+    }
 
     void CancelModal()
     {

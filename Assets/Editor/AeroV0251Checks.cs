@@ -793,12 +793,22 @@ public static class AeroV0251Checks
             Require(!hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,
                 "Elevation dock shortcut failed to close cleanly");
 
-            using (hud.Profiles.UseStoreForChecks(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json")))
+            string quickPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+            using (hud.Profiles.UseStoreForChecks(quickPath))
             {
                 var profiles = hud.Profiles;
                 var snapshot = hud.Layout.CaptureLayout();
+                profiles.QuickSwitch();
+                Require(hud.Layout.Editing && !profiles.ModalOpen,"Empty profile list must open management");
+                hud.Layout.EndEdit();
+                var heart = Array.Find(snapshot.panels,p=>p.id=="heart");
+                heart.visible=true;
                 Require(profiles.Store.TryAdd("A",snapshot,out var a),"Cannot save A");
-                Require(profiles.Store.TryAdd("B",snapshot,out var b),"Cannot save B");
+                profiles.QuickSwitch();
+                Require(!hud.Layout.Editing && profiles.Store.Data.activeId==a.id,"Single profile changed mode");
+                var other=AeroLayoutProfileStore.Clone(snapshot);
+                Array.Find(other.panels,p=>p.id=="heart").visible=false;
+                Require(profiles.Store.TryAdd("B",other,out var b),"Cannot save B");
                 Require(tools.TogglePin("profiles"),"Cannot pin profiles");
                 tools.ReloadShortcutsForChecks();
                 Require(tools.IsPinned("profiles"),"Lost profile shortcut after reload");
@@ -807,8 +817,29 @@ public static class AeroV0251Checks
                 profiles.MarkChanged();
                 tools.DockButton("profiles").onClick.Invoke();
                 Require(profiles.ModalOpen && profiles.Store.Data.activeId==a.id,"Dirty layout silently replaced");
+                AeroJourneyCapture.Save("Logs/Preview/settings-QuickConfirm.png");
                 profiles.ResolveSwitch(false,true);
+                Require(!hud.Layout.Editing && profiles.IsDirty && profiles.Store.Data.activeId==a.id,"Cancel leaked editing");
+                profiles.QuickSwitch(); profiles.ResolveSwitch(true);
+                Require(!hud.Layout.Editing && !profiles.IsDirty && profiles.Store.Data.activeId==b.id &&
+                    !hud.Layout.WidgetRoot("heart").gameObject.activeSelf,"Save and switch did not apply B");
+                profiles.MarkChanged(); profiles.QuickSwitch(); profiles.ResolveSwitch(false);
+                Require(!hud.Layout.Editing && hud.Layout.WidgetRoot("heart").gameObject.activeSelf,"Discard failed to restore A");
+                hud.OpenLayoutProfiles(); profiles.MarkChanged(); profiles.RequestActivate(b.id); profiles.ResolveSwitch(false,true);
+                Require(hud.Layout.Editing,"Manual edit closed unexpectedly");
                 hud.Layout.EndEdit();
+                for(int i=2;i<AeroLayoutProfileStore.MaxProfiles;i++)
+                    Require(profiles.Store.TryAdd("P"+i,other,out _),"Cannot fill profile list");
+                profiles.QuickSwitch(); profiles.ResolveSwitch(false);
+                Require(profiles.Store.Data.activeId==a.id && !hud.Layout.Editing,"Full list did not wrap");
+                Directory.CreateDirectory(quickPath+".tmp");
+                try
+                {
+                    profiles.QuickSwitch();
+                    Require(!string.IsNullOrEmpty(profiles.Store.LastError) && profiles.Store.Data.activeId==a.id &&
+                        hud.Layout.WidgetRoot("heart").gameObject.activeSelf && !hud.Layout.Editing,"Failed write lost active layout");
+                }
+                finally { Directory.Delete(quickPath+".tmp"); }
             }
             foreach (var label in tools.Root.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {
