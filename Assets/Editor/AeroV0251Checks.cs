@@ -911,9 +911,40 @@ public static class AeroV0251Checks
             Require(hud.Layout.ActiveViewportMode == 1 && hud.Layout.WidgetRoot("elevation").gameObject.activeSelf &&
                 hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 1 failed");
             view.PresetCards[2].onClick.Invoke();
-            Require(hud.Layout.ActiveViewportMode == 2 && !hud.Layout.WidgetRoot("heart").gameObject.activeSelf &&
+            var clearCaption = view.PresetCards[2].transform.Find("PresetCaption").GetComponent<TMPro.TextMeshProUGUI>();
+            Require(hud.Layout.ActiveViewportMode == 2 && hud.Layout.CanRestoreClearedView &&
+                clearCaption.text == "恢复视野" &&
+                !hud.Layout.WidgetRoot("heart").gameObject.activeSelf &&
                 !hud.Layout.WidgetRoot("next").gameObject.activeSelf &&
                 hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 2 failed");
+            view.PresetCards[2].onClick.Invoke();
+            Require(hud.Layout.ActiveViewportMode == 1 && !hud.Layout.CanRestoreClearedView &&
+                clearCaption.text == "清空视野" &&
+                hud.Layout.WidgetRoot("heart").gameObject.activeSelf &&
+                hud.Layout.WidgetRoot("pace").gameObject.activeSelf &&
+                hud.Layout.WidgetRoot("distance").gameObject.activeSelf &&
+                hud.Layout.WidgetRoot("next").gameObject.activeSelf &&
+                hud.Layout.WidgetRoot("elevation").gameObject.activeSelf &&
+                hud.Profiles.IsDirty == dirtyBeforePreset, "Reversible clear-view restore failed");
+            var beforeFlight = hud.Layout.CaptureLayout();
+            var shifted = AeroLayoutProfileStore.Clone(beforeFlight);
+            foreach (var panel in shifted.panels)
+                if (panel.id == "heart") panel.position += new Vector3(0.18f, 0.05f, 0f);
+            bool oldForceGenie = AeroWindowGenie.ForceAnimateForChecks;
+            try
+            {
+                AeroWindowGenie.ForceAnimateForChecks = true;
+                Require(hud.Layout.ApplyLayout(shifted), "Failed to apply shifted layout for flight check");
+                var heartRoot = hud.Layout.WidgetRoot("heart");
+                Require(AeroWindowGenie.IsPlayingOf(heartRoot), "Profile layout switch did not animate shifted widget");
+                heartRoot.GetComponent<AeroWindowGenie>().StepForChecks(0.30f);
+                Require(!AeroWindowGenie.IsPlayingOf(heartRoot), "Profile layout flight did not settle");
+            }
+            finally
+            {
+                AeroWindowGenie.ForceAnimateForChecks = oldForceGenie;
+                hud.Layout.ApplyLayout(beforeFlight);
+            }
             Require(!view.SessionPaused && view.SessionLap == 1 && view.SessionMarks == 0,
                 "Unexpected initial session state");
             view.PauseButton.onClick.Invoke();

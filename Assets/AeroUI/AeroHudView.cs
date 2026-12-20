@@ -402,7 +402,13 @@ public class AeroHudView : MonoBehaviour
             for (int e = 0; e < 4; e++)
                 if (presetBorders[i, e] != null) presetBorders[i, e].color = edge;
             var label = card.transform.Find("PresetCaption")?.GetComponent<TextMeshProUGUI>();
-            if (label != null) label.color = active || hover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
+            if (label != null)
+            {
+                if (i == 2)
+                    label.text = boundHud != null && boundHud.Layout != null && boundHud.Layout.CanRestoreClearedView
+                        ? "恢复视野" : "清空视野";
+                label.color = active || hover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
+            }
         }
         if (PauseButton != null)
         {

@@ -1087,14 +1087,43 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
 
     public int ActiveViewportMode { get; private set; } = -1;
+    string[] preClearVisible;
+    int preClearMode = -1;
+    public bool CanRestoreClearedView => ActiveViewportMode == 2 && preClearVisible != null && preClearVisible.Length > 0;
 
     public void ApplyViewportMode(int mode)
     {
         if (Editing || Dragging) return;
-        ActiveViewportMode = Mathf.Clamp(mode, 0, 2);
-        string[] keep = mode == 0 ? new[] { "heart", "next" }
-            : mode == 1 ? new[] { "heart", "pace", "distance", "next", "elevation" }
-            : Array.Empty<string>();
+        mode = Mathf.Clamp(mode, 0, 2);
+        string[] keep;
+        bool restored = false;
+        if (mode == 2 && CanRestoreClearedView)
+        {
+            keep = preClearVisible;
+            ActiveViewportMode = preClearMode;
+            preClearVisible = null;
+            preClearMode = -1;
+            restored = true;
+        }
+        else if (mode == 2)
+        {
+            var shown = new List<string>(panels.Length);
+            foreach (var p in panels)
+                if (p != main && p != small && p.Root.gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(p.Root))
+                    shown.Add(p.Key);
+            preClearVisible = shown.Count > 0 ? shown.ToArray() : null;
+            preClearMode = ActiveViewportMode;
+            ActiveViewportMode = 2;
+            keep = Array.Empty<string>();
+        }
+        else
+        {
+            preClearVisible = null;
+            preClearMode = -1;
+            ActiveViewportMode = mode;
+            keep = mode == 0 ? new[] { "heart", "next" }
+                : new[] { "heart", "pace", "distance", "next", "elevation" };
+        }
         foreach (var p in panels)
         {
             if (p == main || p == small) continue;
@@ -1135,6 +1164,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         SetEditUI(false);
         owner.ClearPresses();
         Physics.SyncTransforms();
+        if (restored && owner.Feedback != null) owner.Feedback.Notify("已恢复视野组件");
     }
 
     public void EnsureWidgetVisibleForNav(string key)
@@ -1160,7 +1190,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         Physics.SyncTransforms();
     }
 
-    public void ResetAll(){ResetMotion();UndockMainFromPalm(false);ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
+    public void ResetAll(){ResetMotion();UndockMainFromPalm(false);preClearVisible=null;preClearMode=-1;ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
         show &= !p.Hidden;
@@ -1661,8 +1691,22 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
         UndockMainFromPalm(false);
         ResetMotion();
+        preClearVisible = null;
+        preClearMode = -1;
         ActiveViewportMode=-1;
         CancelAllGenies();
+        bool[] prevVisible = new bool[panels.Length];
+        Vector3[] prevPos = new Vector3[panels.Length];
+        Quaternion[] prevRot = new Quaternion[panels.Length];
+        Vector3[] prevScale = new Vector3[panels.Length];
+        for (int i = 0; i < panels.Length; i++)
+        {
+            var prev = panels[i];
+            prevVisible[i] = prev.Root.gameObject.activeInHierarchy && prev.Canvas != null && prev.Canvas.enabled;
+            prevPos[i] = prev.Root.position;
+            prevRot[i] = prev.Root.rotation;
+            prevScale[i] = prev.Root.localScale;
+        }
         main.Chrome.Reset(); ResetTransientChrome();transientZoom=zoomFromSelection=false;
         ClearShortcuts();
         state=AeroLayoutProfileStore.ExpandLegacy(state);
@@ -1697,7 +1741,26 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                     :p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset:p.Local;p.HasSaved[(int)p.Anchor]=true;
             }
             selected=main;foreach(var p in panels)if(p!=small&&p.Root.gameObject.activeSelf){selected=p;break;}
-            EnsureSelection();SetEditUI(Editing);owner.Widgets.Refresh();owner.RefreshSettings();Physics.SyncTransforms();return true;
+            EnsureSelection();SetEditUI(Editing);owner.Widgets.Refresh();owner.RefreshSettings();Physics.SyncTransforms();
+            if (!Editing)
+            {
+                for (int i = 0; i < panels.Length; i++)
+                {
+                    var p = panels[i];
+                    if (p == small || !p.Root.gameObject.activeInHierarchy || p.Canvas == null || !p.Canvas.enabled) continue;
+                    if (prevVisible[i])
+                    {
+                        if (Vector3.Distance(prevPos[i], p.Root.position) > 0.01f ||
+                            Mathf.Abs(prevScale[i].x - p.Root.localScale.x) > 0.00005f)
+                            AeroWindowGenie.PlayMorphFromWorldIf(p.Root, prevPos[i], prevScale[i], 0.24f, prevRot[i]);
+                    }
+                    else
+                    {
+                        AeroWindowGenie.PlayMorphFromWorldIf(p.Root, p.Root.position + eye.transform.forward * 0.06f, p.Root.localScale * 0.90f, 0.20f);
+                    }
+                }
+            }
+            return true;
         }
         finally{suppressChanges=false;}
     }
