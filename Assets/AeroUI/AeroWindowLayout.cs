@@ -612,7 +612,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(depthCaption!=null)depthCaption.text=p.Anchor==AeroWindowAnchor.Hand?"离手":"远近";
         }
         toolbar.SetParent(selected.Root,false);toolbar.anchoredPosition=new Vector2(0,-((RectTransform)selected.Root).rect.height*.5f-106f);
-        toolbar.gameObject.SetActive(visible&&ActiveInScope(selected));SetToolbarRendering(!paused&&selected.Canvas.enabled);
+        SetToolbarRendering(!paused&&selected.Canvas.enabled);
         main.Root.GetComponent<AeroHudView>().SetLayoutEditing(visible);var group=main.Close.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;
         foreach (var p in panels)
         {
@@ -631,7 +631,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     static bool IsEnvironment(Panel p)=>p.Anchor==AeroWindowAnchor.Follow||p.Anchor==AeroWindowAnchor.World;
     void RefreshEditor()
     {
-        if(toolbar==null)return;HandButton.interactable=Editing&&!Dragging&&owner.HandEntry.AnchorTracked;
+        if (toolbar == null) return;
+        // The disabled placement controls otherwise cover the lower spacing guide.
+        bool showToolbar = Editing && !Dragging && ActiveInScope(selected);
+        if (toolbar.gameObject.activeSelf != showToolbar) toolbar.gameObject.SetActive(showToolbar);
+        HandButton.interactable=Editing&&!Dragging&&owner.HandEntry.AnchorTracked;
         EnvironmentButton.interactable=ViewButton.interactable=Editing&&!Dragging;
         bool environment=IsEnvironment(selected);
         if(environmentOptions.gameObject.activeSelf!=environment)environmentOptions.gameObject.SetActive(environment);
@@ -1029,7 +1033,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
 
     // Project peer bounds once per drag sample. Guides never write to the dragged pose.
-    readonly RectTransform[] guides=new RectTransform[4];
+    readonly RectTransform[] guides=new RectTransform[6];
+    readonly List<Rect> guidePeers = new List<Rect>(10);
     void ClearGuides()
     {
         foreach(var line in guides)if(line && line.gameObject.activeSelf)line.gameObject.SetActive(false);
@@ -1045,7 +1050,9 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             image.raycastTarget=false;
             line=guides[index]=image.rectTransform;
         }
-        if(line.parent!=root)line.SetParent(root,false);
+        if (line.parent != root) line.SetParent(root, false);
+        if (line.GetSiblingIndex() > selected.ChromeBar.GetSiblingIndex())
+            line.SetSiblingIndex(selected.ChromeBar.GetSiblingIndex());
         var plane=new Plane(root.forward,root.position);
         var first=eye.ViewportPointToRay(a);
         var last=eye.ViewportPointToRay(b);
@@ -1065,16 +1072,23 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         int used=0;
         bool sameDepth=false;
         float radius=Vector3.Distance(eye.transform.position,selected.Root.position);
+        guidePeers.Clear();
+        foreach (var peer in panels)
+        {
+            if (peer == selected || peer == small || !peer.Canvas.enabled || !ActiveInScope(peer) ||
+                LayerOf(peer) != LayerOf(selected) || !TryViewportBounds((RectTransform)peer.Root, out var bounds) ||
+                !bounds.Overlaps(new Rect(0, 0, 1, 1))) continue;
+            guidePeers.Add(bounds);
+            if (depthMoving && Mathf.Abs(Vector3.Distance(eye.transform.position, peer.Root.position) - radius) < .015f)
+                sameDepth = true;
+        }
         for(int axis=0;axis<2;axis++)
         {
             int cross=1-axis;
             float best=.006f,coordinate=0,low=0,high=0;
             float beforeEdge=-1,afterEdge=2;
-            foreach(var peer in panels)
+            foreach (var other in guidePeers)
             {
-                if(peer==selected||peer==small||!peer.Canvas.enabled||!ActiveInScope(peer)||LayerOf(peer)!=LayerOf(selected)
-                    ||!TryViewportBounds((RectTransform)peer.Root,out var other)||!other.Overlaps(new Rect(0,0,1,1)))continue;
-                if(axis==0 && Mathf.Abs(Vector3.Distance(eye.transform.position,peer.Root.position)-radius)<.015f)sameDepth=true;
                 for(int edge=-1;edge<=1;edge++)
                 {
                     float pos=box.center[axis]+edge*box.size[axis]*.5f;
@@ -1101,9 +1115,10 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(beforeEdge>=0 && afterEdge<=1 && Mathf.Abs(box.min[axis]-beforeEdge-afterEdge+box.max[axis])<.008f)
             {
                 var mid=across*(box.center[cross]+box.size[cross]*.28f);
-                used|=12;
-                DrawGuide(2,mid+along*beforeEdge,mid+along*box.min[axis]);
-                DrawGuide(3,mid+along*box.max[axis],mid+along*afterEdge);
+                int gap = 2 + axis * 2;
+                used |= 3 << gap;
+                DrawGuide(gap,mid+along*beforeEdge,mid+along*box.min[axis]);
+                DrawGuide(gap+1,mid+along*box.max[axis],mid+along*afterEdge);
             }
         }
         for(int i=0;i<guides.Length;i++)

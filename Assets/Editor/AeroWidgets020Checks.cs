@@ -273,21 +273,42 @@ public static class AeroWidgets020Checks
             Require(label.text == "配速" && label.color == AeroUiTokens.Ink, "Depth replaced widget title after release");
             eye.transform.position = eyeStart;
             heartCard.position = heartStart;
+            l.AddWidget("next");
+            l.AddWidget("timer");
+            l.SelectWidget("pace");
+            var top = l.WidgetRoot("next");
+            var bottom = l.WidgetRoot("timer");
+            top.position = eye.transform.TransformPoint(new Vector3(0, .29f, .82f));
+            bottom.position = eye.transform.TransformPoint(new Vector3(0, -.29f, .82f));
             var grip=Handle(middle);
             var aim=Aim(grip.transform);
             var guideOrigin=middle.position;
             l.StartDrag("right",grip,aim,.15f);
             for(int i=0;i<10;i++)l.StepDrag(true,true,aim,null,.02f);
             Require(middle.Find("AlignmentGuide1") && middle.Find("AlignmentGuide2") && middle.Find("AlignmentGuide3"),"Missing row alignment or equal gaps");
+            void CheckGuides(bool visible)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    var line = middle.Find("AlignmentGuide" + i);
+                    Require(line && line.gameObject.activeSelf == visible, "Unexpected guide state " + i);
+                }
+            }
+            CheckGuides(true);
+            Require(!l.PinButton.gameObject.activeInHierarchy, "Disabled toolbar covered guides");
+            Require(Mathf.Abs(Vector3.Dot(middle.Find("AlignmentGuide2").right, middle.Find("AlignmentGuide4").right)) < .01f,
+                "Vertical gaps overwrote horizontal gaps");
             Require(Vector3.Distance(guideOrigin,middle.position)<.001f,"Guide moved card");
             AeroJourneyCapture.Save("Logs/Preview/settings-Guides.png");
             l.StepDrag(true,false,aim,null,.02f);
-            Require(!middle.Find("AlignmentGuide1").gameObject.activeSelf,"Guide remained after release");
+            CheckGuides(false);
+            Require(l.PinButton.gameObject.activeInHierarchy, "Toolbar failed to return on release");
             l.StartDrag("right",grip,aim,.15f);
             for(int i=0;i<10;i++)l.StepDrag(true,true,aim,null,.02f);
             Require(middle.Find("AlignmentGuide1").gameObject.activeSelf,"Row failed to realign");
             l.StepDrag(false,true,aim,null,.02f);
-            Require(!middle.Find("AlignmentGuide2").gameObject.activeSelf,"Guide remained after tracking loss");
+            CheckGuides(false);
+            Require(l.PinButton.gameObject.activeInHierarchy, "Toolbar failed to return on release");
 
             // Both the main card and a metric use the same orientation/placement contract.
             foreach (var key in new[] { "main", "heart" })
