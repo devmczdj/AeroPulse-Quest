@@ -595,18 +595,24 @@ public static class AeroV0251Checks
         bool nextWasOpen=nextRoot.gameObject.activeSelf;
         nextRoot.gameObject.SetActive(true);
         hud.Widgets.Refresh();
-        Require(nextRoot.sizeDelta.x>280f && ((RectTransform)nextRoot.Find("Backing")).sizeDelta==nextRoot.sizeDelta,
-            $"Widget_next did not expand responsively: {nextRoot.sizeDelta}");
+        Require(nextRoot.sizeDelta.x<360f && ((RectTransform)nextRoot.Find("Backing")).sizeDelta==nextRoot.sizeDelta,
+            $"Widget_next did not hug current text: {nextRoot.sizeDelta}");
+        float minRightMargin=float.MaxValue;
         foreach(var name in new[]{"Title","Value","Disclosure"})
         {
             var t=nextRoot.Find(name).GetComponent<TMPro.TextMeshProUGUI>();
             t.ForceMeshUpdate();
             float leftMargin=t.rectTransform.anchoredPosition.x+nextRoot.rect.width*.5f;
             float rightMargin=nextRoot.rect.width*.5f-(t.rectTransform.anchoredPosition.x+t.preferredWidth);
+            minRightMargin=Mathf.Min(minRightMargin,rightMargin);
             Require(leftMargin>=19f && rightMargin>=19f,
                 $"Widget_next {name} margin uneven/clipped: left={leftMargin:F1} right={rightMargin:F1}");
         }
+        Require(Mathf.Abs(minRightMargin-20f)<=3f,
+            $"Widget_next widest line right margin not symmetric: {minRightMargin:F1}");
         nextRoot.gameObject.SetActive(nextWasOpen);
+        var heartRoot=(RectTransform)layout.WidgetRoot("heart");
+        Require(heartRoot.sizeDelta.x<=240f,$"Widget_heart stayed padded: {heartRoot.sizeDelta}");
         Physics.SyncTransforms();
         Aim(eye.position,orbitHandle.TransformPoint(new Vector3(0f,30f,0f))-eye.position,false);
         Require(layout.TransientChromeExpanded && close.gameObject.activeInHierarchy,

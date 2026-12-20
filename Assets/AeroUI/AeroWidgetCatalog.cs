@@ -65,7 +65,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     const float PanelHeight = 700f;
     const float PanelScale = .00065f;
     const float MetricPadX = 20f;
-    const float MetricMinWidth = 280f;
+    const float MetricMinWidth = 180f;
     const float MetricMaxWidth = 420f;
     const float MetricMinHeight = 148f;
 
@@ -114,7 +114,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         nextValue.fontSize = 32;
         nextDetail = nextValue.transform.parent.Find("Disclosure").GetComponent<TextMeshProUGUI>();
         nextDetail.fontSize = 20;
-        FitMetricCard((RectTransform)nextValue.transform.parent, MaxNextCardContentWidth());
+        FitMetricCard((RectTransform)nextValue.transform.parent);
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
 
         AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
@@ -304,34 +304,13 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         return valueLabel;
     }
 
-    float MaxNextCardContentWidth()
-    {
-        if (route == null || nextValue == null || nextDetail == null) return 0f;
-        float maxW = 0f;
-        for (int i = 0; i < route.Count; i++)
-        {
-            var stop = route.StopAt(i);
-            maxW = Mathf.Max(maxW, nextValue.GetPreferredValues(stop.DisplayName).x);
-            if (stop.NextLegKm > 0f)
-            {
-                string climb = stop.NextClimbMeters > 0 ? $"+{stop.NextClimbMeters}m · " : "";
-                string detail = FormattableString.Invariant($"{climb}{stop.NextLegKm:0.0}km · 示意路线");
-                maxW = Mathf.Max(maxW, nextDetail.GetPreferredValues(detail).x);
-            }
-        }
-        maxW = Mathf.Max(maxW, nextValue.GetPreferredValues(route.NextLegSummary).x);
-        maxW = Mathf.Max(maxW, nextValue.GetPreferredValues("—").x);
-        maxW = Mathf.Max(maxW, nextDetail.GetPreferredValues("示意路线").x);
-        return maxW;
-    }
-
-    void FitMetricCard(RectTransform root, float extraContentWidth = 0f)
+    void FitMetricCard(RectTransform root)
     {
         if (root == null) return;
         var title = root.Find("Title")?.GetComponent<TextMeshProUGUI>();
         var value = root.Find("Value")?.GetComponent<TextMeshProUGUI>();
         var disclosure = root.Find("Disclosure")?.GetComponent<TextMeshProUGUI>();
-        float maxW = extraContentWidth;
+        float maxW = 0f;
         if (title != null) maxW = Mathf.Max(maxW, title.GetPreferredValues(title.text).x);
         if (value != null) maxW = Mathf.Max(maxW, value.GetPreferredValues(value.text).x);
         if (disclosure != null) maxW = Mathf.Max(maxW, disclosure.GetPreferredValues(disclosure.text).x);
@@ -482,7 +461,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             var climb = leg.NextClimbMeters > 0 ? $"+{leg.NextClimbMeters}m · " : "";
             nextDetail.text = FormattableString.Invariant($"{climb}{leg.NextLegKm:0.0}km · 示意路线");
         }
-        FitMetricCard((RectTransform)nextValue.transform.parent, MaxNextCardContentWidth());
+        FitMetricCard((RectTransform)nextValue.transform.parent);
         RefreshTabs(null, null);
     }
 
