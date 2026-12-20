@@ -226,8 +226,7 @@ public class AeroWindowLayout : MonoBehaviour
         RetreatEnabled = PlayerPrefs.GetInt(RetreatKey, 1) != 0;
         CatchUp = PlayerPrefs.GetInt(RetreatKey + ".Chase", 1) != 0;
         RetreatSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(RetreatKey + ".Speed", 1.2f), .6f, 2.5f);
-        ShortcutFront=PlayerPrefs.GetInt(FrontKey,1)!=0;
-        PreferShortcutInput=PlayerPrefs.GetInt(InputKey,1)!=0;
+        ShortcutFront=PreferShortcutInput=PlayerPrefs.GetInt(FrontKey,1)!=0 && PlayerPrefs.GetInt(InputKey,1)!=0;
         main=MakePanel(detail,owner.Follow,AeroWindowAnchor.Follow,false);
         var compact=owner.Compact.transform;compact.SetParent(null,true);
         var f=compact.gameObject.AddComponent<HudSoftFollow>();f.Initialize(eye.transform);f.ConfigureScale(.0009f/1.05f,1.05f);

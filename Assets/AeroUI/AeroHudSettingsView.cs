@@ -29,6 +29,7 @@ public class AeroHudSettingsView : MonoBehaviour
     static readonly string[] resetNames={"显示设置","交互设置","当前布局","全部设置","镜腿键位"};
     static readonly string[] scopes={"恢复自动透明度和快捷应用优先级。","恢复手背入口、高度、右手快捷栏和镜腿键位。","恢复组件显示、位置、大小与跟随方式。","恢复显示、交互、当前布局及提示音。","只恢复单击、双击、滑动与长按的默认键位。"};
     TextMeshProUGUI[] shortcutActions;
+    public UnityEngine.UI.Button[] MonoOptions;
     public UnityEngine.UI.Button[] ShortcutOptions { get; private set; }
     public AeroValueSlider GlassTransparencySlider { get; private set; }
     public UnityEngine.UI.Button WidgetLibraryButton, HelpButton, ConfirmResetButton, CancelResetButton;
@@ -80,10 +81,11 @@ public class AeroHudSettingsView : MonoBehaviour
 
         var display=view.pages[0];
         view.Heading(display,"SkyHeading","天空地图",124);
-        view.SkyOptions=view.Options(display,"SkyVisible",new[]{"关闭","开启"},124);
+        view.SkyOptions=new[]{
+            view.Button(display,"SkyVisible0","关闭",new Vector2(-146,124),new Vector2(88,44)),
+            view.Button(display,"SkyVisible1","开启",new Vector2(-42,124),new Vector2(88,44))};
         view.SkyOptions[0].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetSkyVisible(false);view.Refresh();});
         view.SkyOptions[1].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetSkyVisible(true);view.Refresh();});
-        view.Heading(display,"CompactHeading","组件",62);
         view.CompactOptions=view.Options(display,"CompactPlacement",new[]{"隐藏","左侧","右侧"},40);
         for(int i=0;i<3;i++)
         {
@@ -91,16 +93,14 @@ public class AeroHudSettingsView : MonoBehaviour
             view.CompactOptions[i].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetCompactPlacement((AeroCompactHud.Placement)index);view.Refresh();});
         }
         foreach(var old in view.CompactOptions)old.gameObject.SetActive(false);
-        display.Find("CompactHeading").GetComponent<TextMeshProUGUI>().text="天空位置";
-        view.EditSkyButton=view.Button(display,"RecallSky","召回天空",new Vector2(16,62),new Vector2(232,42));
-        AeroUiIcons.Label(view.EditSkyButton,"globe","召回天空",22,24);
+        view.EditSkyButton=view.Button(display,"RecallSky","召回",new Vector2(62,124),new Vector2(88,44));
         view.EditSkyButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.RecenterSky();});
-        view.Heading(display,"GlassModeHeading","玻璃",2);
-        view.GlassModeOptions=view.Options(display,"GlassMode",new[]{"自动","手动"},2);
+        view.Heading(display,"GlassModeHeading","玻璃",48);
+        view.GlassModeOptions=view.Options(display,"GlassMode",new[]{"自动","手动"},48);
         view.GlassModeOptions[0].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto);view.Refresh();});
         view.GlassModeOptions[1].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Manual);view.Refresh();});
-        view.Text(display,"GlassTransparencyHeading","透明度",new Vector2(-344,-49),new Vector2(150,28),24,AeroUiTokens.Secondary);
-        view.GlassTransparencySlider=AeroValueSlider.Build(display,"GlassTransparencySlider",new Vector2(-68,-68),
+        view.Text(display,"GlassTransparencyHeading","透明度",new Vector2(-344,-32),new Vector2(150,28),24,AeroUiTokens.Secondary);
+        view.GlassTransparencySlider=AeroValueSlider.Build(display,"GlassTransparencySlider",new Vector2(-68,-32),
             new Vector2(400,40),.05f,.60f,.22f,.01f,value=>Mathf.RoundToInt(value*100)+"%",
             value=>{if(view.owner!=null)view.owner.SetGlassTransparency(value);view.Refresh();});
 
@@ -111,19 +111,10 @@ public class AeroHudSettingsView : MonoBehaviour
             else view.Refresh();
         };
 
-        view.Heading(display,"ShortcutHeading","快捷应用",-130);
-        view.ShortcutOptions=view.Options(display,"ShortcutPriority",new[]{"视觉置顶","交互优先"},-130);
-        view.ShortcutOptions[0].onClick.AddListener(()=>{
-            var layout=view.owner.Layout;
-            layout.SetShortcutPriority(!layout.ShortcutFront,layout.PreferShortcutInput);
-            view.Refresh();
-        });
-        view.ShortcutOptions[1].onClick.AddListener(()=>{
-            var layout=view.owner.Layout;
-            if(layout.ShortcutFront)layout.SetShortcutPriority(true,!layout.PreferShortcutInput);
-            view.Refresh();
-        });
-
+        view.Heading(display,"ShortcutHeading","快捷优先",-116);
+        view.ShortcutOptions=view.Options(display,"ShortcutPriority",new[]{"关闭","开启"},-116);
+        view.ShortcutOptions[0].onClick.AddListener(()=>{view.owner.Layout.SetShortcutPriority(false,false);view.Refresh();});
+        view.ShortcutOptions[1].onClick.AddListener(()=>{view.owner.Layout.SetShortcutPriority(true,true);view.Refresh();});
         var input=view.pages[1];
         view.Heading(input,"EntryHeading","打开方式",112);
         view.EntryOptions=view.Options(input,"HandEntryMode",new[]{"手背","前方"},112);
@@ -254,9 +245,14 @@ public class AeroHudSettingsView : MonoBehaviour
         DebugButton.onClick.AddListener(()=>ShowDetail(debugPanel));
         debugPanel=Panel(root,"DebugPanel");
         Text(debugPanel,"DebugTitle","调试功能",new Vector2(-238,110),new Vector2(476,42),28,AeroUiTokens.Ink);
-        Text(debugPanel,"DebugInfo","显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。",new Vector2(-238,18),new Vector2(476,100),21,AeroUiTokens.Secondary);
-        LegacyButton=Button(debugPanel,"LegacySigns","多路标演示",new Vector2(0,-86),new Vector2(476,54));
+        Text(debugPanel,"DebugInfo","显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。",new Vector2(-238,44),new Vector2(476,74),21,AeroUiTokens.Secondary);
+        LegacyButton=Button(debugPanel,"LegacySigns","多路标演示",new Vector2(0,-23),new Vector2(476,48));
         LegacyButton.onClick.AddListener(()=>owner.Sky.Route.ToggleLegacy());
+        var mono=AeroHudView.NewRect("MonoControl",debugPanel,new Vector2(106,0),new Vector2(476,54));
+        Heading(mono,"MonoHeading","单眼实验",-105);
+        MonoOptions=Options(mono,"MonoExperiment",new[]{"关闭","开启"},-105);
+        MonoOptions[0].onClick.AddListener(()=>{owner.ToolsEntry.Lab.ShowSingleEyeControls(false);Refresh();});
+        MonoOptions[1].onClick.AddListener(()=>{owner.ToolsEntry.Lab.ShowSingleEyeControls(true);Refresh();});
         about=Panel(root,"AboutPanel");
         Text(about,"Product","AeroPulse",new Vector2(-238,104),new Vector2(476,42),30,AeroUiTokens.Ink);
         Text(about,"Version","版本 "+Application.version,new Vector2(-238,48),new Vector2(476,36),22,AeroUiTokens.Mint);
@@ -432,12 +428,9 @@ public class AeroHudSettingsView : MonoBehaviour
                     control.Selected=owner.Sky.Route.LegacySigns;
                     control.Label.text=control.Selected?"关闭多路标演示":"开启多路标演示";
                 }
-            ShortcutOptions[1].interactable=owner.Layout.ShortcutFront;
-            foreach(var control in controls)
-            {
-                if(control.Button==ShortcutOptions[0])control.Selected=owner.Layout.ShortcutFront;
-                if(control.Button==ShortcutOptions[1])control.Selected=owner.Layout.ShortcutInput;
-            }
+            Select(ShortcutOptions,owner.Layout.ShortcutInput?1:0);
+            EditSkyButton.gameObject.SetActive(owner.Sky.Visible);
+            if(owner.ToolsEntry?.Lab!=null) Select(MonoOptions,owner.ToolsEntry.Lab.SingleEyeControls?1:0);
             Select(SkyOptions,owner.Sky.Visible?1:0);
             Select(CompactOptions,(int)owner.Compact.Side);
             Select(EntryOptions,owner.HandEntry.EnabledForEntry?0:1);

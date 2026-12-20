@@ -420,11 +420,13 @@ public class PinchHudExperiment : MonoBehaviour
         Physics.SyncTransforms();
         RefreshSettings("已恢复默认设置");
     }
-    public void OpenLayoutProfiles()
+    public void OpenLayoutProfiles() => OpenLayoutTools(true);
+
+    public void OpenLayoutTools(bool profiles)
     {
         Layout.BeginEdit(false);
         Layout.OpenTools();
-        Widgets.SetPage(true);
+        Widgets.SetPage(profiles);
     }
     public void ShowDetailForLayout()
     {

@@ -570,8 +570,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             item.Status.color = visible ? AeroUiTokens.Secondary : AeroUiTokens.Mint;
             // Existing items stay clickable so a request selects their current instance.
             item.EntryButton.interactable = true;
-            item.CloseButton.interactable = visible;
-            item.RecallButton.interactable = true;
+            item.CloseButton.gameObject.SetActive(visible);
+            item.RecallButton.gameObject.SetActive(visible);
         }
         if (nextValue == null) return;
         bool hasNext = route != null && route.NextIndex >= 0;

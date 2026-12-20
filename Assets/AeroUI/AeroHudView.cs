@@ -592,7 +592,7 @@ public class AeroHudView : MonoBehaviour
             new Vector2(360f, 28f), 16f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
             TextAlignmentOptions.Left, 0f, 0f);
         ManageWidgetsButton = HubButton(dataBody, "ManageWidgets", "管理组件 →", new Vector2(246f, -162f),
-            new Vector2(136f, 34f), 16f, () => { if (boundHud != null) boundHud.OpenLayoutProfiles(); });
+            new Vector2(136f, 34f), 16f, () => { if (boundHud != null) boundHud.OpenLayoutTools(false); });
         ManageWidgetsButton.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
 
         Route = new AeroRouteDemo();

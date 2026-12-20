@@ -53,10 +53,10 @@ public static class AeroSettingsChecks
             Preview(s.CurrentTab.ToString());
         }
         Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");Click(v.SettingsButton);
-        Click(s.TabButtons[0]);Click(s.SkyOptions[0]);Click(s.SkyOptions[0]);Require(!h.Sky.Visible&&h.IsCardOpen,"Explicit sky off cycled");
+        Click(s.TabButtons[0]);Click(s.SkyOptions[0]);Click(s.SkyOptions[0]);Require(!h.Sky.Visible&&!s.EditSkyButton.gameObject.activeSelf&&h.IsCardOpen,"Explicit sky off cycled");
         Click(s.SkyOptions[1]);Click(s.SkyOptions[1]);Require(h.Sky.Visible,"Explicit sky on cycled");
         Require(s.WidgetLibraryButton==null&&s.SkyOptions[0].transform.parent.Find("WidgetLibrary")==null&&
-            s.SkyOptions[0].transform.parent.Find("CompactHeading").GetComponent<TextMeshProUGUI>().text=="天空位置",
+            s.SkyOptions[0].transform.parent.Find("CompactHeading")==null,
             "Display page still duplicates the layout shortcut");
         void InsideCard(Transform target,string label)
         {
@@ -78,18 +78,17 @@ public static class AeroSettingsChecks
         Require(!s.LegacyButton.gameObject.activeInHierarchy,"Demo signs leaked into display settings");
         foreach(var option in s.ShortcutOptions)InsideCard(option.transform,"shortcut priority");
         Require(h.Layout.ShortcutInput,"Reset did not enable shortcut priority");
-        Click(s.ShortcutOptions[1]);
-        Require(!h.Layout.ShortcutInput&&h.Layout.ShortcutFront,"Input toggle changed presentation");
         Click(s.ShortcutOptions[0]);
-        Require(!h.Layout.ShortcutFront&&!s.ShortcutOptions[1].IsInteractable(),"Input must depend on front");
-        Click(s.ShortcutOptions[0]);
-        Require(!h.Layout.ShortcutInput&&s.ShortcutOptions[1].IsInteractable(),"Input preference lost");
+        Require(!h.Layout.ShortcutFront&&!h.Layout.ShortcutInput,"Shortcut priority stayed on");
         Click(s.ShortcutOptions[1]);
         Require(h.Layout.ShortcutInput,"Input not restored");
 
         v.GetComponent<CanvasGroup>().alpha=1f;
         AeroJourneyCapture.Save("Logs/Preview/0.26-display.png");
         Click(s.TabButtons[3]);Click(s.DebugButton);Fit(s.transform);Preview("Debug");
+        Require(!h.ToolsEntry.Lab.SingleEyeControls,"Single eye controls visible by default");
+        Click(s.MonoOptions[1]);Require(h.ToolsEntry.Lab.SingleEyeControls,"No single eye controls");
+        Click(s.MonoOptions[0]);Require(!h.ToolsEntry.Lab.SingleEyeControls,"Single eye controls stayed visible");
         InsideCard(s.LegacyButton.transform,"legacy");
         Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
         var toggle=s.LegacyButton.GetComponentInChildren<TextMeshProUGUI>();

@@ -187,7 +187,8 @@ public static class AeroCatalog023Checks
             if (owner != null)
             {
                 if (owner.Layout.Editing) owner.Layout.EndEdit();
-                owner.Layout.BeginEdit(false); owner.Layout.OpenTools();
+                owner.Follow.GetComponent<AeroHudView>().ManageWidgetsButton.onClick.Invoke();
+                Require(owner.Layout.Editing&&!owner.Widgets.ShowingProfiles,"Manage widgets opened profiles");
                 var handle = owner.Widgets.CatalogRoot.Find("CatalogMove").GetComponent<AeroDragHandle>();
                 var ray = new Ray(handle.transform.position - handle.transform.forward * .15f, handle.transform.forward);
                 var beforeMove = owner.Widgets.CatalogRoot.position;
@@ -237,6 +238,11 @@ public static class AeroCatalog023Checks
                 var heartAction=owner.Widgets.Items[0];
                 heartAction.CloseButton.onClick.Invoke();
                 Require(!heartAction.Root.gameObject.activeSelf,"Inline widget close did not hide the component");
+                Require(!heartAction.RecallButton.gameObject.activeSelf&&!heartAction.CloseButton.gameObject.activeSelf,"Hidden widget actions stayed visible");
+                AeroJourneyCapture.Save("Logs/Preview/catalog-simple.png");
+                heartAction.EntryButton.onClick.Invoke();
+                owner.Layout.OpenTools();
+                Require(heartAction.RecallButton.gameObject.activeSelf&&heartAction.CloseButton.gameObject.activeSelf,"Visible widget actions missing");
                 heartAction.RecallButton.onClick.Invoke();
                 Require(heartAction.Root.gameObject.activeSelf&&owner.Layout.SelectedId=="heart",
                     "Inline widget recall did not restore and select the component");

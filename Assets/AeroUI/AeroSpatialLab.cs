@@ -98,7 +98,8 @@ public sealed class AeroSpatialLab : MonoBehaviour
         back.type=Image.Type.Sliced;
         back.pixelsPerUnitMultiplier=3;
         back.gameObject.AddComponent<AeroGlassSurface>().Initialize(back.color);
-        AeroDemoCards.Label(Panel,"Warning","人眼视场实验 · 单/双筒目镜，仅限静止短时体验",-298,92,496,36,20,AeroUiTokens.Ink);
+        AeroDemoCards.Label(Panel,"Warning","人眼视场",-298,92,154,36,24,AeroUiTokens.Ink);
+        AeroDemoCards.Label(Panel,"Notice","仅限静止短时体验",-115,92,300,36,18,AeroUiTokens.Ink);
         CollapseButton=AeroDemoCards.Action(Panel,"Collapse","收起",new Vector2(232,92),new Vector2(42,40),Collapse);
         CollapseButton.GetComponentInChildren<TextMeshProUGUI>(true).fontSize=15;
         AeroUiIcons.Apply(CollapseButton,"chevron-down",22);
@@ -112,6 +113,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
                 new Vector2(-216+i*144,34),new Vector2(128,44),()=>Choose(side));
         }
         AeroUiIcons.Label(eyeButtons[0],"eye-off","关闭",20,20);
+        ShowSingleEyeControls(false);
         formButtons[0]=AeroDemoCards.Action(Panel,"Form0","全视野",new Vector2(-96,-22),new Vector2(176,42),()=>SetEyepiece(false));
         AeroUiIcons.Label(formButtons[0],"maximize","全视野",20,20);
         formButtons[1]=AeroDemoCards.Action(Panel,"Form1","目镜",new Vector2(96,-22),new Vector2(176,42),()=>SetEyepiece(true));
@@ -213,6 +215,22 @@ public sealed class AeroSpatialLab : MonoBehaviour
             Refresh();
         }
         RefreshButtons();
+    }
+
+    public bool SingleEyeControls => eyeButtons[1].gameObject.activeSelf;
+    public void ShowSingleEyeControls(bool show)
+    {
+        if (!show && (Selected==0 || Selected==1)) Choose(-1);
+        for (int i=0;i<4;i++)
+        {
+            var button=eyeButtons[i];
+            button.gameObject.SetActive(show || i==0 || i==3);
+            var rect=(RectTransform)button.transform;
+            rect.anchoredPosition=new Vector2(show ? -216+i*144 : (i==0?-96:96),34);
+            float width=show?128:176;
+            rect.sizeDelta=new Vector2(width,44);
+            button.GetComponent<BoxCollider>().size=new Vector3(width,48,8);
+        }
     }
 
     public void Choose(int side)

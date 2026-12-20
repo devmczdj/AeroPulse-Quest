@@ -173,6 +173,7 @@ public static class AeroV0251Checks
         }
         AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-lab-controls.png");
         float original=camera.fieldOfView;
+        lab.ShowSingleEyeControls(true);
         lab.SetEyepiece(false);
         foreach(int side in new[]{0,1})
         {
@@ -198,6 +199,8 @@ public static class AeroV0251Checks
         lab.Choose(1);
         Require(lab.Selected==1 && (lab.TeleCamera==null || !lab.TeleCamera.enabled) &&
             lab.TeleCameraRight!=null && lab.TeleCameraRight.enabled, "Right monocular eyepiece inactive");
+        lab.ShowSingleEyeControls(false);
+        Require(lab.Selected==-1,"Disabling monocular lab kept a single eye active");
         lab.Choose(2);
         Require(lab.Selected==2 && lab.TeleCamera!=null && lab.TeleCamera.enabled &&
             lab.TeleCameraRight!=null && lab.TeleCameraRight.enabled,"Binocular eyepiece inactive");
