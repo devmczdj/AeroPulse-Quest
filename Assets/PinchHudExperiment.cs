@@ -45,18 +45,40 @@ public class PinchHudExperiment : MonoBehaviour
     HandPointer profileRay;
     float profileTime;
 
-    public bool StepProfileHold(bool valid,bool held,float dt)
+    const float ProfileHoldSeconds = .6f;
+    internal bool ProfileRayActive => profileRay != null;
+
+    internal void CancelProfileHold()
     {
-        if(!valid || Layout.Editing || !ToolsEntry.DockButton("profiles").gameObject.activeInHierarchy)
-        {profileTime=0;return true;}
-        profileTime+=Mathf.Clamp(dt,0,.1f);
-        if(held && profileTime<.6f)return false;
-        bool pick=profileTime>=.6f;
-        profileTime=0;
-        if(pick)Profiles.OpenPicker();
-        else ActivateButton(ToolsEntry.DockButton("profiles"));
+        profileRay = null;
+        profileTime = 0;
+        if (ToolsEntry != null) ToolsEntry.ShowProfileHold(0);
+    }
+
+    public bool StepProfileHold(bool valid, bool held, float dt)
+    {
+        var button = ToolsEntry.DockButton("profiles");
+        if (!valid || Layout.Editing || !button.isActiveAndEnabled || !button.IsInteractable())
+        {
+            CancelProfileHold();
+            return true;
+        }
+        if (held) profileTime += Mathf.Clamp(dt, 0, .1f);
+        if (held && profileTime < ProfileHoldSeconds)
+        {
+            ToolsEntry.ShowProfileHold(Mathf.InverseLerp(.15f, ProfileHoldSeconds, profileTime));
+            return false;
+        }
+        CancelProfileHold();
+        if (held)
+        {
+            Feedback.Confirm(button);
+            Profiles.OpenPicker();
+        }
+        else ActivateButton(button);
         return true;
     }
+
     float diagnosticsUntil;
     XRHandSubsystem handSubsystem;
     readonly List<XRHandSubsystem> handSubsystems = new List<XRHandSubsystem>();
@@ -195,7 +217,8 @@ public class PinchHudExperiment : MonoBehaviour
         if(profileRay!=null)
         {
             bool valid=profileRay==leftPointer?leftValid:rightValid;
-            if(StepProfileHold(valid,profileRay.pressed,Time.unscaledDeltaTime))profileRay=null;
+            valid &= profileRay.button == ToolsEntry.DockButton("profiles");
+            StepProfileHold(valid, profileRay.pressed, Time.unscaledDeltaTime);
             TickFeedback();return;
         }
         if(ToolsEntry.Selecting)
@@ -290,7 +313,7 @@ public class PinchHudExperiment : MonoBehaviour
     public bool FollowPaused => (IsCardOpen || Layout.HasVisibleWidgets) &&
         ((DirectTouch!=null&&DirectTouch.AnyNear) || AeroTelephotoCamera.ActivePan!=null || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
 
-    public void ClearPresses(){profileRay=null;profileTime=0;ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();if(AeroTelephotoCamera.ActivePan!=null)AeroTelephotoCamera.ActivePan.EndPan();}
+    public void ClearPresses(){CancelProfileHold();ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();if(AeroTelephotoCamera.ActivePan!=null)AeroTelephotoCamera.ActivePan.EndPan();}
     public void ActivateButton(UnityEngine.UI.Button button, Vector3? point = null)
     {
         if(button==null||!button.isActiveAndEnabled||!button.IsInteractable()||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null||Layout.Dragging)return;
@@ -534,7 +557,13 @@ public class PinchHudExperiment : MonoBehaviour
         }
         bool sourceChanged=false;
         bool pressed = controller?trigger:pointer.pinch.Step(strength, hand.indexPressed.isPressed,jointStrength,out sourceChanged);
-        if(sourceChanged||pointer.controllerSource!=controller){pointer.gate=default;pointer.pendingPress=false;pointer.controllerSource=controller;}
+        if (sourceChanged || pointer.controllerSource != controller)
+        {
+            if (pointer == profileRay) CancelProfileHold();
+            pointer.gate = default;
+            pointer.pendingPress = false;
+            pointer.controllerSource = controller;
+        }
         pointer.pressed = pressed;
         bool select = pointer.gate.Step(true, pressed);
         if(!pressed)pointer.pendingPress=false;

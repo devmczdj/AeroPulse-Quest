@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Hands;
+using UnityEngine.UI;
 
 // Right hand opens editing tools; the existing left-hand entry still owns HUD visibility.
 [DefaultExecutionOrder(-15)]
@@ -115,6 +116,15 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         preview.gameObject.SetActive(false);
     }
 
+    Image holdRing;
+    static Sprite ringSprite;
+    public void ShowProfileHold(float progress)
+    {
+        if (!holdRing) return;
+        holdRing.enabled = progress > 0;
+        holdRing.fillAmount = progress;
+    }
+
     void BuildDock()
     {
         dockButtons[0] = BoxTool;
@@ -126,6 +136,18 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
             dockButtons[i] = MakeIconAction(dock, "RightShortcut_" + id, spec.Label, spec.Icon, Vector2.zero,
                 new Vector2(CellW, CellH), 24, () => RunShortcut(id));
         }
+        if (!ringSprite)
+        {
+            var texture = GazeInteractor.MakeRingTexture();
+            ringSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Vector2.one * .5f);
+        }
+        holdRing = AeroHudView.AddPanelImage(DockButton("profiles").transform, "ProfileHold",
+            ringSprite, Vector2.zero, Vector2.one * CellH, AeroUiTokens.Mint);
+        holdRing.raycastTarget = false;
+        holdRing.type = Image.Type.Filled;
+        holdRing.fillMethod = Image.FillMethod.Radial360;
+        holdRing.fillOrigin = (int)Image.Origin360.Top;
+        ShowProfileHold(0);
         LoadShortcuts();
     }
 

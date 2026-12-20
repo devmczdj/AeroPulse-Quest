@@ -61,6 +61,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
     PinchHudExperiment owner;
     Button pendingButton;
     Finger profileFinger;
+    Target profileTarget;
     Vector3 pendingPoint;
     bool resetting;
 
@@ -90,7 +91,9 @@ public sealed class AeroDirectTouch : MonoBehaviour
         resetting=true;
         try
         {
+            if (profileFinger != null && owner != null) owner.CancelProfileHold();
             Reset(left);Reset(right);pendingButton=null;profileFinger=null;
+            profileTarget=null;
             foreach(var target in targets)target.HasPreviousPose=false;
             NearLeft=NearRight=false;HoverLeft=HoverRight=null;
         }
@@ -139,8 +142,17 @@ public sealed class AeroDirectTouch : MonoBehaviour
         }
         if(profileFinger!=null && owner!=null)
         {
-            var valid=profileFinger==left?leftValid:rightValid;
-            if(owner.StepProfileHold(valid,profileFinger.Locked,dt))profileFinger=null;
+            var tip = profileFinger == left ? leftTip : rightTip;
+            bool valid = (profileFinger == left ? leftValid : rightValid) && Finite(tip) &&
+                Usable(profileTarget) && Inside(profileTarget, tip, EdgeMargin, EdgeMargin);
+            // The wrist can move independently of the pressing finger.
+            float depth = valid ? Vector3.Dot(tip - Origin(profileTarget), -profileTarget.Rect.forward) : 0;
+            PressedButtonThisSample = profileTarget.Button;
+            if (owner.StepProfileHold(valid && depth >= BackLimit, depth < ReleaseDistance, dt))
+            {
+                profileFinger = null;
+                profileTarget = null;
+            }
             pendingButton=null;
         }
         if(pendingButton!=null&&owner!=null)
@@ -259,7 +271,13 @@ public sealed class AeroDirectTouch : MonoBehaviour
                     candidate.Press=.12f;
                     pendingPoint=candidate.Rect.TransformPoint(crossingLocal);
                     if(owner!=null && owner.ToolsEntry!=null && candidate.Button==owner.ToolsEntry.DockButton("profiles"))
-                        profileFinger=finger;
+                    {
+                        if (!owner.ProfileRayActive && profileFinger == null)
+                        {
+                            profileFinger = finger;
+                            profileTarget = candidate;
+                        }
+                    }
                     else pendingButton=candidate.Button;
                 }
             }

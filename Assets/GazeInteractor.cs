@@ -47,7 +47,7 @@ public class GazeInteractor : MonoBehaviour
         dot.transform.localScale = Vector3.one * 0.035f;
     }
 
-    static Texture2D MakeRingTexture()
+    internal static Texture2D MakeRingTexture()
     {
         int s = 128;
         var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);

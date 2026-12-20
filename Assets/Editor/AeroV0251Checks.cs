@@ -816,10 +816,40 @@ public static class AeroV0251Checks
                 Require(tools.IsPinned("profiles"),"Lost profile shortcut after reload");
                 tools.DockButton("profiles").onClick.Invoke();
                 Require(!hud.Layout.Editing && profiles.Store.Data.activeId==a.id,"Dock failed to cycle profiles");
+                var key = tools.DockButton("profiles").transform;
+                var ring = key.Find("ProfileHold").GetComponent<Image>();
+                void Touch(Vector3 tip) => hud.DirectTouch.Sample(true, tip, false, default, .1f);
+                var press = key.position + key.forward * .002f;
+                Touch(key.position - key.forward * .035f);
+                for (int i = 0; i < 4; i++) Touch(press);
+                Require(ring.enabled && ring.fillAmount > .4f && ring.fillAmount < .7f, "Touch progress missing");
+                eye.rotation = Quaternion.LookRotation(key.position - eye.position);
+                AeroJourneyCapture.Save("Logs/Preview/settings-Hold.png");
+                eye.rotation = savedRot;
+                Touch(press + key.right * .1f);
+                Touch(press);
+                Touch(key.position - key.forward * .035f);
+                Require(!ring.enabled && !profiles.Picking && profiles.Store.Data.activeId == a.id,
+                    "Leaving button triggered touch shortcut");
+                hud.DirectTouch.Sample(false, default, false, default, .02f);
+                void Aim(Vector3 point, bool pressed)
+                {
+                    AeroHandRayChecks.Frame(MetaAimHand.left, eye.position, Quaternion.LookRotation(point - eye.position), pressed, eye.parent);
+                    hud.ProcessInput();
+                }
+                Aim(key.position, false);
+                Aim(key.position, true);
+                hud.StepProfileHold(true, true, .1f);
+                hud.StepProfileHold(true, true, .1f);
+                Aim(key.position + eye.up * .2f, true);
+                Require(!ring.enabled, "Ray did not cancel when leaving shortcut");
+                Aim(key.position, false);
+                Require(!profiles.Picking && profiles.Store.Data.activeId == a.id, "Cancelled ray cycled profiles");
+                AeroHandRayChecks.Set(MetaAimHand.left, false, false, Vector3.zero, Quaternion.identity);
                 hud.StepProfileHold(true,true,.1f);
                 Require(hud.StepProfileHold(false,false,.02f)&&profiles.Store.Data.activeId==a.id&&!hud.Layout.Editing,"Tracking loss switched layout");
                 for(int i=0;i<5;i++)Require(!hud.StepProfileHold(true,true,.1f),"Early picker");
-                Require(hud.StepProfileHold(true,true,.1f)&&profiles.Picking,"Picker failed");
+                Require(hud.StepProfileHold(true,true,.1f)&&profiles.Picking&&!ring.enabled,"Picker failed or left progress visible");
                 Require(!hud.Layout.Editing && profiles.QuickOpen && !hud.Widgets.IsOpen,"Picker entered editing");
                 hud.ActivateButton(profiles.ActiveModalRoot.Find("DismissPicker").GetComponent<UnityEngine.UI.Button>());
                 hud.Layout.OpenSelection(Camera.main.transform.forward,new Vector2(380,200),3);
