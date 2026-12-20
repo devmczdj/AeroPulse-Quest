@@ -82,38 +82,56 @@ public class AeroWindowLayout : MonoBehaviour
         return 0;
     }
 
-    bool transientZoom,zoomFromSelection,transientExpanded,transientResizeVisible;
-    float transientCollapseTimer,transientResizeTimer,transientBlend;
+    bool transientZoom,zoomFromSelection;
     const float CollapseDelay=.5f;
-    public bool TransientChromeExpanded=>transientExpanded;
-    public bool TransientResizeVisible=>transientResizeVisible||transientExpanded;
-    public bool IsHandleHidden(AeroDragHandle h)=>transientZoom&&!Editing&&h!=null&&h.Resize&&!TransientResizeVisible&&h.PanelId=="zoom";
+    struct ChromeState
+    {
+        public bool Expanded, Corner;
+        public float CollapseTimer, ResizeTimer, Blend;
+        public bool ShowResize => Expanded || Corner;
+        public void Reset() => this = default;
+    }
+    public bool TransientChromeExpanded => FindPanel("zoom").Chrome.Expanded;
+    public bool TransientResizeVisible => FindPanel("zoom").Chrome.ShowResize;
+    bool DailyChrome(Panel p) => p == main ? !Editing && !MainInPalm : IsTransientZoom(p);
+    public bool IsHandleHidden(AeroDragHandle h) => h && h.Resize && !Editing &&
+        (h == main.Resize ? !main.Chrome.ShowResize : h.PanelId == "zoom" && transientZoom && !TransientResizeVisible);
     float BarWidth(Panel p)=>Mathf.Clamp(((RectTransform)p.Root).rect.width*.72f,240f,300f);
     bool IsTransientZoom(Panel p) => transientZoom && !Editing && p != null && p.Telephoto && p.Root.gameObject.activeSelf;
-    public bool HasDailyDraggable => transientZoom && IsTransientZoom(FindPanel("zoom"));
+    public bool HasDailyDraggable => !Editing && ((!MainInPalm && main.Root.gameObject.activeSelf) ||
+        (transientZoom && IsTransientZoom(FindPanel("zoom"))));
     public bool CanDragHandle(AeroDragHandle handle)
     {
         if (!handle || handle.Sky) return false;
         if (Editing) return true;
-        if (!transientZoom || handle.CatalogMove || !string.IsNullOrEmpty(handle.CatalogId)) return false;
+        if (handle.CatalogMove || !string.IsNullOrEmpty(handle.CatalogId)) return false;
         var panel = FindPanel(handle.PanelId);
-        return IsTransientZoom(panel) && (handle == panel.Move || handle == panel.Depth || handle == panel.Resize);
+        return panel != null && DailyChrome(panel) && panel.Root.gameObject.activeSelf && !AeroWindowGenie.IsPlayingOf(panel.Root) && (handle == panel.Move || handle == panel.Depth || handle == panel.Resize);
     }
 
     public bool MainInPalm { get; private set; }
-    Vector3 mainPrePalmScale = Vector3.one * 0.0015f;
-    const float PalmMainScale = 0.00038f;
+    Snapshot beforePalm;
+    Vector3 palmEye;
+    const float PalmMainScale = .00038f;
 
     public void DockMainToPalm()
     {
-        if (Editing || Dragging || main == null) return;
-        if (!MainInPalm && main.Root.localScale.x > 0.0008f) mainPrePalmScale = main.Root.localScale;
+        if (Editing || Dragging || main == null || MainInPalm) return;
+        var root = main.Root;
+        AeroWindowGenie.Cancel(root);
+        beforePalm = Capture(main);
+        palmEye = eye.transform.position;
         MainInPalm = true;
-        AeroWindowGenie.Cancel(main.Root);
-        main.Root.localScale = Vector3.one * PalmMainScale;
-        bool facing = owner.HandEntry != null && owner.HandEntry.PalmFacing;
-        if (facing) main.Root.SetPositionAndRotation(owner.HandEntry.PalmPose.position, owner.HandEntry.PalmPose.rotation);
-        SetRendering(main, !paused && facing);
+        main.Chrome.Reset();
+        SetEditUI(false);
+        var hand = owner.HandEntry;
+        var target = hand.PalmFacing || hand.AnchorTracked ? hand.PalmPose :
+            new Pose(eye.transform.TransformPoint(new Vector3(-.18f,-.2f,.42f)), eye.transform.rotation);
+        var startRotation = root.localRotation;
+        root.SetPositionAndRotation(target.position, target.rotation);
+        root.localScale = Vector3.one * PalmMainScale;
+        AeroWindowGenie.PlayMorphFromWorldIf(root, beforePalm.World.position, beforePalm.Scale, .26f, startRotation);
+        SetRendering(main, !paused && (hand.PalmFacing || AeroWindowGenie.IsPlayingOf(root)));
         owner.RefreshSettings("主卡已放入掌心 · 翻掌查看，长按左手背召回");
         Physics.SyncTransforms();
     }
@@ -121,16 +139,23 @@ public class AeroWindowLayout : MonoBehaviour
     public void UndockMainFromPalm(bool animate = true)
     {
         if (!MainInPalm || main == null) return;
-        Vector3 fromWorld = main.Root.position;
-        Vector3 fromScale = main.Root.localScale;
+        var root = main.Root;
+        var start = root.position;
+        var scale = root.localScale;
+        var rotation = root.localRotation;
+        AeroWindowGenie.Cancel(root);
         MainInPalm = false;
-        AeroWindowGenie.Cancel(main.Root);
-        Vector3 targetScale = mainPrePalmScale.x > 0.0008f ? mainPrePalmScale : Vector3.one * 0.0015f;
-        main.Root.localScale = targetScale;
-        ReleaseToFollow();
-        main.Follow.SnapToView();
-        SetRendering(main, !paused);
-        if (animate) AeroWindowGenie.PlayMorphFromWorldIf(main.Root, fromWorld, fromScale, 0.24f);
+        Restore(main, beforePalm);
+        var offset = root.position - eye.transform.position;
+        if (IsEnvironment(main))
+        {
+            if (Vector3.Angle(eye.transform.forward, offset) > 65f || offset.magnitude < .35f)
+                root.position = eye.transform.position + eye.transform.forward * Vector3.Distance(beforePalm.World.position, palmEye);
+            main.Follow.CaptureOffset();
+        }
+        else if (main.Anchor == AeroWindowAnchor.View || owner.HandEntry.AnchorTracked) ApplyAttached(main);
+        SetEditUI(false);
+        if (animate) AeroWindowGenie.PlayMorphFromWorldIf(root, start, scale, .28f, rotation);
         owner.RefreshSettings("主卡已回到面前");
         Physics.SyncTransforms();
     }
@@ -138,7 +163,7 @@ public class AeroWindowLayout : MonoBehaviour
     void CancelAllGenies(){if(panels==null)return;foreach(var p in panels)AeroWindowGenie.Cancel(p.Root);}
 
     // Scene teardown may destroy independent canvases before the owner is disabled.
-    public void AbandonForTeardown(){MainInPalm=false;CancelAllGenies();ClearGuides();shortcuts.Clear();transientZoom=zoomFromSelection=transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
+    public void AbandonForTeardown(){MainInPalm=false;CancelAllGenies();ClearGuides();shortcuts.Clear();transientZoom=zoomFromSelection=false;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
     public Transform WidgetRoot(string key)=>FindPanel(key)?.Root;
     public Button WidgetClose(string key)=>FindPanel(key)?.Close;
     public AeroWindowAnchor MainAnchor=>main.Anchor;
@@ -158,6 +183,7 @@ public class AeroWindowLayout : MonoBehaviour
 #endif
     sealed class Panel
     {
+        public ChromeState Chrome;
         public string Key,Title;public Button Close,Body;public bool Placed,Interactive;public Transform Root;public HudSoftFollow Follow;public AeroWindowAnchor Anchor;
         public Pose Local;public bool Pinned,Tracked=true;public HudSoftFollow.FollowMode Speed=HudSoftFollow.FollowMode.Soft;
         public Pose[] Saved=new Pose[4];public bool[] HasSaved=new bool[4];
@@ -322,7 +348,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         UndockMainFromPalm(false);
         CancelAllGenies();
         if(!Editing&&owner.IsCardOpen){owner.ShowDetailForLayout();selected=main;}
-        ResetTransientChrome();transientZoom=zoomFromSelection=false;
+        main.Chrome.Reset(); ResetTransientChrome();transientZoom=zoomFromSelection=false;
         bool entered=!Editing;
         if(entered)editHeading=main.Follow.ViewRotation();
         Editing=true;ClearShortcuts();toolsRequested=false;EnsureSelection();SetEditUI(true);RefreshTools(true);owner.ClearPresses();
@@ -590,17 +616,15 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
     public void MainHidden()
     {
-        if (MainInPalm)
-        {
-            MainInPalm = false;
-            main.Root.localScale = mainPrePalmScale.x > 0.0008f ? mainPrePalmScale : Vector3.one * 0.0015f;
-            SetRendering(main, !paused);
-        }
-        if(!Editing)return;if(Dragging&&selected==main)CancelDrag("");EnsureSelection();SetEditUI(true);
+        if (Dragging && selected == main) CancelDrag("");
+        UndockMainFromPalm(false);
+        main.Chrome.Reset();
+        if (!Editing) SetEditUI(false);
+        if(!Editing)return;EnsureSelection();SetEditUI(true);
     }
     public void SetPaused(bool value)
     {paused=value;RefreshTools();foreach(var p in panels)SetRendering(p,!value&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));}
-    void ResetTransientChrome(){transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;}
+    void ResetTransientChrome(){FindPanel("zoom").Chrome.Reset();}
     void SyncPanelFrame(Transform root)
     {
         if(root==null||panels==null)return;
@@ -675,7 +699,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         p.Move.GetComponent<BoxCollider>().size=expanded?new Vector3(barW-100f,56f,8f):new Vector3(barW+32f,72f,8f);
         if(p.BarTag!=null)p.BarTag.enabled=expanded;
         p.Depth.gameObject.SetActive(expanded);
-        if(IsTransientZoom(p))SetTransientResizeVisual(p,expanded||transientResizeVisible,true);
+        if(DailyChrome(p))SetTransientResizeVisual(p,expanded||p.Chrome.Corner,true);
         else SetTransientResizeVisual(p,true,false);
         if(p!=main&&p!=small&&p.Close!=null)
         {
@@ -687,46 +711,51 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     bool IsBarTarget(Panel p,AeroDragHandle h)=>h!=null&&(h==p.Move||h==p.Depth);
     public void UpdateTransientChrome(AeroDragHandle rayL,AeroDragHandle rayR,Button btnL,Button btnR,float dt)
     {
-        if(!transientZoom||Editing)return;
-        var p=FindPanel("zoom");
-        if(!IsTransientZoom(p)||p.ChromeBar==null)return;
+        if (Editing) return;
+        if (!MainInPalm && main.Root.gameObject.activeSelf) UpdateChrome(main,rayL,rayR,btnL,btnR,dt);
+        if (transientZoom) UpdateChrome(FindPanel("zoom"),rayL,rayR,btnL,btnR,dt);
+    }
+    void UpdateChrome(Panel p,AeroDragHandle rayL,AeroDragHandle rayR,Button btnL,Button btnR,float dt)
+    {
+        if (!p.Root.gameObject.activeSelf || !p.ChromeBar) return;
+        ref var state = ref p.Chrome;
         var nearL=owner.Near!=null?owner.Near.HoverLeft:null;
         var nearR=owner.Near!=null?owner.Near.HoverRight:null;
-        bool barHovered=(Dragging&&!resizing)||IsBarTarget(p,nearL)||IsBarTarget(p,nearR)||IsBarTarget(p,rayL)||IsBarTarget(p,rayR)||btnL==p.Close||btnR==p.Close;
-        bool cornerHovered=(Dragging&&resizing)||nearL==p.Resize||nearR==p.Resize||rayL==p.Resize||rayR==p.Resize;
-        bool prevExpanded=transientExpanded;
-        bool prevResize=TransientResizeVisible;
+        bool barHovered=(Dragging&&selected==p&&!resizing)||IsBarTarget(p,nearL)||IsBarTarget(p,nearR)||IsBarTarget(p,rayL)||IsBarTarget(p,rayR)||p!=main&&(btnL==p.Close||btnR==p.Close);
+        bool cornerHovered=(Dragging&&selected==p&&resizing)||nearL==p.Resize||nearR==p.Resize||rayL==p.Resize||rayR==p.Resize;
+        bool prevExpanded=state.Expanded;
+        bool prevResize=state.ShowResize;
         float clampedDt=Mathf.Clamp(dt,0f,.25f);
-        if(barHovered){transientExpanded=true;transientCollapseTimer=CollapseDelay;}
-        else if(transientExpanded)
+        if(barHovered){state.Expanded=true;state.CollapseTimer=CollapseDelay;}
+        else if(state.Expanded)
         {
-            transientCollapseTimer-=clampedDt;
-            if(transientCollapseTimer<=0f)transientExpanded=false;
+            state.CollapseTimer-=clampedDt;
+            if(state.CollapseTimer<=0f)state.Expanded=false;
         }
-        if(cornerHovered){transientResizeVisible=true;transientResizeTimer=CollapseDelay;}
-        else if(transientResizeVisible)
+        if(cornerHovered){state.Corner=true;state.ResizeTimer=CollapseDelay;}
+        else if(state.Corner)
         {
-            transientResizeTimer-=clampedDt;
-            if(transientResizeTimer<=0f)transientResizeVisible=false;
+            state.ResizeTimer-=clampedDt;
+            if(state.ResizeTimer<=0f)state.Corner=false;
         }
-        float target=transientExpanded?1f:0f;
+        float target=state.Expanded?1f:0f;
         float step=Mathf.Clamp01(dt*10f);
 #if UNITY_EDITOR
         if(DeltaForChecks>0f)step=1f;
 #endif
-        if(prevExpanded!=transientExpanded)
+        if(prevExpanded!=state.Expanded)
         {
-            ApplyChromeControls(p,transientExpanded);
+            ApplyChromeControls(p,state.Expanded);
             Physics.SyncTransforms();
         }
-        else if(prevResize!=TransientResizeVisible)
+        else if(prevResize!=state.ShowResize)
         {
-            SetTransientResizeVisual(p,TransientResizeVisible,true);
+            SetTransientResizeVisual(p,state.ShowResize,true);
         }
-        if(!Mathf.Approximately(transientBlend,target))
+        if(!Mathf.Approximately(state.Blend,target))
         {
-            transientBlend=Mathf.MoveTowards(transientBlend,target,step);
-            LerpChromeVisual(p,transientBlend);
+            state.Blend=Mathf.MoveTowards(state.Blend,target,step);
+            LerpChromeVisual(p,state.Blend);
         }
     }
     void SetEditUI(bool visible)
@@ -735,16 +764,16 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             if(p.Telephoto!=null)p.Telephoto.SetEditing(visible);
             SetRendering(p,!paused&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));
-            bool isTransient=IsTransientZoom(p);
+            bool isTransient=DailyChrome(p);
             bool edit=isTransient||(visible&&p==selected&&ActiveInScope(p)&&p.Key!="legacy");
             p.Canvas.sortingOrder=visible&&edit?10:0;
             p.Body.interactable=visible&&p.Key!="legacy";
             if(p.ChromeBar!=null)p.ChromeBar.gameObject.SetActive(edit);
             if(edit)
             {
-                bool expanded=!isTransient||transientExpanded;
+                bool expanded=!isTransient||p.Chrome.Expanded;
                 ApplyChromeControls(p,expanded);
-                LerpChromeVisual(p,isTransient?transientBlend:1f);
+                LerpChromeVisual(p,isTransient?p.Chrome.Blend:1f);
             }
             else
             {
@@ -1162,6 +1191,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             }
             if(p==main&&MainInPalm)
             {
+                if (AeroWindowGenie.IsPlayingOf(main.Root)) continue;
                 bool palmFacing=owner.HandEntry!=null&&owner.HandEntry.PalmFacing;
                 if(main.Canvas.enabled!=(!paused&&palmFacing))SetRendering(main,!paused&&palmFacing);
                 if(palmFacing)
@@ -1445,8 +1475,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                 position = p.Follow.OffsetFrom(Editing ? editHeading : p.Follow.ViewRotation());
             else if (p.Anchor == AeroWindowAnchor.Follow)
                 position = Editing && p.Root.gameObject.activeSelf ? p.Follow.OffsetFrom(editHeading) : p.Follow.Offset.position;
+            bool docked = p == main && MainInPalm;
+            if (docked && p.Anchor == AeroWindowAnchor.World)
+                position = Quaternion.Inverse(p.Follow.ViewRotation()) * (beforePalm.World.position - eye.transform.position);
             states.Add(new AeroPanelState{frame=p.Telephoto?p.Telephoto.FrameSize:default,id=p.Key,visible=p==main?owner.PreferredMainVisibility:p.Root.gameObject.activeSelf,placed=p.Placed,
-                anchor=(int)p.Anchor,position=position,physicalScale=p.Root.localScale.x,userScale=p.Follow.UserScale,
+                anchor=(int)p.Anchor,position=position,physicalScale=docked?beforePalm.Scale.x:p.Root.localScale.x,userScale=p.Follow.UserScale,
                 followMode=(int)p.Follow.Mode,speed=(int)p.Speed,pinned=p.Pinned});
         }
         return new AeroLayoutState{panels=states.ToArray()};
@@ -1457,7 +1490,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         UndockMainFromPalm(false);
         ActiveViewportMode=-1;
         CancelAllGenies();
-        ResetTransientChrome();transientZoom=zoomFromSelection=false;
+        main.Chrome.Reset(); ResetTransientChrome();transientZoom=zoomFromSelection=false;
         ClearShortcuts();
         state=AeroLayoutProfileStore.ExpandLegacy(state);
         if(Editing)editHeading=main.Follow.ViewRotation();

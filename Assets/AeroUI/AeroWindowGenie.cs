@@ -61,7 +61,7 @@ public sealed class AeroWindowGenie : MonoBehaviour
         g.BeginOpen(anchor, duration);
     }
 
-    public static void PlayMorphFromWorldIf(Transform root, Vector3 fromWorldPos, Vector3 fromLocalScale, float duration = MorphOpenDuration)
+    public static void PlayMorphFromWorldIf(Transform root, Vector3 fromWorldPos, Vector3 fromLocalScale, float duration = MorphOpenDuration, Quaternion? startRotation = null)
     {
         if (root == null) return;
         root.TryGetComponent<AeroWindowGenie>(out var g);
@@ -72,7 +72,7 @@ public sealed class AeroWindowGenie : MonoBehaviour
             return;
         }
         if (g == null) g = root.gameObject.AddComponent<AeroWindowGenie>();
-        g.BeginMorphOpen(fromWorldPos, fromLocalScale, duration);
+        g.BeginMorphOpen(fromWorldPos, fromLocalScale, duration, startRotation);
     }
 
     public static void PlayCloseIf(Transform root, Transform anchor, Action onComplete, float duration = CloseDuration)
@@ -131,12 +131,14 @@ public sealed class AeroWindowGenie : MonoBehaviour
         ApplyWristOpen(0f);
     }
 
-    void BeginMorphOpen(Vector3 fromWorldPos, Vector3 startLocalScale, float dur)
+    Quaternion? morphStartRotation;
+    void BeginMorphOpen(Vector3 fromWorldPos, Vector3 startLocalScale, float dur, Quaternion? startRotation)
     {
         if (TryGetComponent<HudReveal>(out var reveal)) reveal.Stop();
         EnsureGroup();
         CaptureRest();
         fromPos = ToLocalSpace(fromWorldPos);
+        morphStartRotation = startRotation;
         fromScale = startLocalScale;
         duration = dur;
         elapsed = 0f;
@@ -232,9 +234,9 @@ public sealed class AeroWindowGenie : MonoBehaviour
         float inv = 1f - t;
         float e = 1f - inv * inv * inv;
         transform.localPosition = Vector3.Lerp(fromPos, restPos, e);
-        transform.localRotation = restRot;
+        transform.localRotation = Quaternion.Slerp(morphStartRotation ?? restRot, restRot, e);
         transform.localScale = Vector3.Lerp(fromScale, restScale, e);
-        if (group != null) group.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f));
+        if (group != null) group.alpha = morphStartRotation.HasValue ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f));
     }
 
     void ApplyWristClose(float t)

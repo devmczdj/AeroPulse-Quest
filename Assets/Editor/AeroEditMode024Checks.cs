@@ -50,7 +50,8 @@ public static class AeroEditMode024Checks
                 var close=l.WidgetClose(p.id);
                 bool shouldOfferClose=p.id=="main";
                 Require(close.gameObject.activeSelf==shouldOfferClose&&close.IsInteractable()==shouldOfferClose,context+": incorrect close control for "+p.id);
-                foreach(var handle in l.WidgetRoot(p.id).GetComponentsInChildren<AeroDragHandle>(true))Require(!handle.gameObject.activeInHierarchy,context+": handle remains active");
+                foreach(var handle in l.WidgetRoot(p.id).GetComponentsInChildren<AeroDragHandle>(true))Require(!handle.gameObject.activeInHierarchy ||
+                    (p.id == "main" && l.CanDragHandle(handle)),context+": unexpected daily handle");
             }
         }
         using(h.Profiles.UseStoreForChecks(path))

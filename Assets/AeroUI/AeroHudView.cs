@@ -238,8 +238,8 @@ public class AeroHudView : MonoBehaviour
     static void PaintPager(Button button, bool hover)
     {
         if (button == null) return;
-        button.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : new Color(.07f, .11f, .12f, .45f);
-        AeroUiIcons.Tint(button, hover ? AeroUiTokens.Mint : AeroUiTokens.Secondary);
+        button.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : new Color(.04f, .075f, .08f, .84f);
+        AeroUiIcons.Tint(button, hover ? AeroUiTokens.Mint : AeroUiTokens.Ink);
     }
 
     public void BindControls(PinchHudExperiment hud)
@@ -519,15 +519,21 @@ public class AeroHudView : MonoBehaviour
         AeroUiIcons.Apply(CloseButton, "close", 24);
 
         // Smartphone-style edge pager arrows + bottom dots.
-        MapButton = ActionButton(card.transform, "ToggleMap", "切换", new Vector2(352f, -4f),
-            new Vector2(36f, 72f), new Vector3(52f, 96f, 8f));
+        MapButton = ActionButton(card.transform, "ToggleMap", "切换", new Vector2(416f, -4f),
+            new Vector2(48f, 48f), new Vector3(64f, 64f, 8f));
         AeroUiIcons.Apply(MapButton, "arrow-right", 22);
-        MapButton.GetComponent<Image>().color = new Color(.07f, .11f, .12f, .45f);
-        PrevPageButton = ActionButton(card.transform, "PrevPage", "切换", new Vector2(-352f, -4f),
-            new Vector2(36f, 72f), new Vector3(52f, 96f, 8f));
+        var MapButtonFill = MapButton.GetComponent<Image>();
+        MapButtonFill.sprite = AeroUiSprites.Dot;
+        MapButtonFill.type = Image.Type.Simple;
+        PaintPager(MapButton, false);
+        PrevPageButton = ActionButton(card.transform, "PrevPage", "切换", new Vector2(-416f, -4f),
+            new Vector2(48f, 48f), new Vector3(64f, 64f, 8f));
         AeroUiIcons.Apply(PrevPageButton, "arrow-right", 22);
         PrevPageButton.transform.Find("ActionIcon").localEulerAngles = new Vector3(0f, 0f, 180f);
-        PrevPageButton.GetComponent<Image>().color = new Color(.07f, .11f, .12f, .45f);
+        var PrevPageButtonFill = PrevPageButton.GetComponent<Image>();
+        PrevPageButtonFill.sprite = AeroUiSprites.Dot;
+        PrevPageButtonFill.type = Image.Type.Simple;
+        PaintPager(PrevPageButton, false);
         PrevPageButton.onClick.AddListener(() => ShowMap(!mapMode));
 
         pageDots[0] = AddPanelImage(card.transform, "PageDot0", AeroUiSprites.Pill,

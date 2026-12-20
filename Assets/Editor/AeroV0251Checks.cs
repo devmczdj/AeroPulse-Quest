@@ -640,11 +640,11 @@ public static class AeroV0251Checks
         Aim(eye.position,direction,false);
         Aim(eye.position,direction,true);
         AeroHandRayChecks.Set(MetaAimHand.right,false,false,default,Quaternion.identity);
-        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.HasDailyDraggable &&
+        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.CanDragHandle(orbitHandle.GetComponent<AeroDragHandle>()) &&
             !hud.Profiles.IsDirty && !layout.WidgetClose("heart").gameObject.activeInHierarchy,"Close leaked controls or dirty state");
         layout.OpenSelection(eye.forward,new Vector2(380,200),3);
         zoom.TopCloseButton.onClick.Invoke();
-        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.HasDailyDraggable &&
+        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.CanDragHandle(orbitHandle.GetComponent<AeroDragHandle>()) &&
             !hud.Profiles.IsDirty,"Top-right close button did not close temporary telephoto cleanly");
     }
 
@@ -926,6 +926,32 @@ public static class AeroV0251Checks
             for (int i = 0; i < allWidgets.Length; i++) hud.Widgets.SetItemVisible(allWidgets[i], savedWidgets[i]);
             bool wasCardPalm = hud.IsCardOpen;
             if (!wasCardPalm) hud.OpenFromHand();
+            var screen = hud.Follow.transform;
+            var originalScale = screen.localScale;
+            var originalPosition = screen.position;
+            var originalAnchor = hud.Layout.MainAnchor;
+            var bar = screen.Find("OrbitHandle").GetComponent<AeroDragHandle>();
+            Require(hud.Layout.CanDragHandle(bar), "Main daily grip missing");
+            foreach (var arrow in new[] {view.MapButton, view.PrevPageButton})
+                Require(Mathf.Abs(arrow.transform.localPosition.x) == 416 && arrow.GetComponent<Image>().sprite == AeroUiSprites.Dot,
+                    "Pager should sit outside the card");
+            hud.Layout.UpdateTransientChrome(bar,null,null,null,.2f);
+            Require(screen.Find("DepthHandle").gameObject.activeInHierarchy, "Main depth handle missing");
+            screen.GetComponent<CanvasGroup>().alpha = 1f;
+            hubZoom.SetActive(false);
+            AeroJourneyCapture.Save("Logs/Preview/main45.png");
+            hubZoom.SetActive(hubZoomWas);
+            bool dirtyAtDrag = hud.Profiles.IsDirty;
+            var gripRay = new Ray(bar.transform.position - screen.forward * .15f, screen.forward);
+            hud.Layout.StartDrag("right",bar,gripRay,.15f);
+            var movedRay = new Ray(gripRay.origin + eye.right * .06f, gripRay.direction);
+            for (int i = 0; i < 10; i++) hud.Layout.StepDrag(true,true,movedRay,null,.02f);
+            hud.Layout.StepDrag(true,false,movedRay,null,.02f);
+            Require(Vector3.Distance(screen.position,originalPosition) > .01f && !hud.Layout.Editing &&
+                hud.Profiles.IsDirty == dirtyAtDrag, "Main daily drag failed or dirtied layout");
+            originalPosition = screen.position;
+            for (int i = 0; i < 3; i++) hud.Layout.UpdateTransientChrome(null,null,null,null,.25f);
+            Require(!screen.Find("DepthHandle").gameObject.activeSelf, "Main grip failed to collapse");
             var palmHandPos = eye.position + eye.forward * .45f;
             var palmUp = eye.rotation * Quaternion.Euler(90f, 0f, 0f);
             var palmAway = eye.rotation;
@@ -934,7 +960,7 @@ public static class AeroV0251Checks
             view.PalmDockButton.onClick.Invoke();
             hud.HandEntry.Sample(true, palmHandPos, palmUp, false, default, .25f);
             hud.Layout.PrepareFrame();
-            Require(hud.MainInPalm && !hud.HandEntry.PalmMap.isActiveAndEnabled &&
+            Require(!bar.gameObject.activeInHierarchy && hud.MainInPalm && !hud.HandEntry.PalmMap.isActiveAndEnabled &&
                 hud.Follow.GetComponent<Canvas>().enabled && hud.Follow.transform.localScale.x < 0.0005f,
                 "Palm dock did not shrink main card onto left palm or suppress PalmMap");
             hud.HandEntry.Sample(true, palmHandPos, palmAway, false, default, .1f);
@@ -942,11 +968,39 @@ public static class AeroV0251Checks
             Require(!hud.Follow.GetComponent<Canvas>().enabled, "Main card stayed visible when palm turned away");
             hud.RecallMainFromHand();
             Require(!hud.MainInPalm && hud.Follow.GetComponent<Canvas>().enabled &&
-                hud.Follow.transform.localScale.x > 0.001f,
+                screen.localScale == originalScale && Vector3.Distance(screen.position, originalPosition)<.001f && hud.Layout.MainAnchor == originalAnchor,
                 "RecallMainFromHand did not undock main card back to big screen");
+            var initialEye = eye.rotation;
+            var force = AeroWindowGenie.ForceAnimateForChecks;
+            try
+            {
+                AeroWindowGenie.ForceAnimateForChecks = true;
+                hud.HandEntry.Sample(true, palmHandPos, palmUp, false, default, .25f);
+                view.PalmDockButton.onClick.Invoke();
+                var flight = screen.GetComponent<AeroWindowGenie>();
+                flight.StepForChecks(.08f);
+                hud.Layout.PrepareFrame();
+                Require(flight.IsPlaying && Vector3.Distance(screen.position,originalPosition) > .01f &&
+                    Vector3.Distance(screen.position,hud.HandEntry.PalmPose.position) > .01f, "Palm animation snapped");
+                flight.StepForChecks(.25f);
+                eye.rotation *= Quaternion.Euler(0,100,0);
+                hud.RecallMainFromHand();
+                flight.StepForChecks(.1f);
+                Require(flight.IsPlaying && screen.localScale != originalScale, "Return animation snapped");
+                flight.StepForChecks(.2f);
+                Require(Vector3.Angle(screen.position-eye.position,eye.forward)<.1f &&
+                    Mathf.Abs(Vector3.Distance(screen.position,eye.position)-Vector3.Distance(originalPosition,eye.position))<.001f &&
+                    screen.localScale == originalScale, "Turned recall lost distance or size");
+            }
+            finally
+            {
+                AeroWindowGenie.ForceAnimateForChecks = force;
+                eye.rotation = initialEye;
+            }
+            screen.position = originalPosition;
             view.PalmDockButton.onClick.Invoke();
             hud.CloseCardForChecks();
-            Require(!hud.MainInPalm && hud.Follow.transform.localScale.x > 0.001f,
+            Require(!hud.MainInPalm && screen.localScale == originalScale && Vector3.Distance(screen.position, originalPosition)<.001f && hud.Layout.MainAnchor == originalAnchor,
                 "Closing palm-docked main card did not reset palm state");
             hud.HandEntry.Sample(false, palmHandPos, palmAway, false, default, .02f);
             if (wasCardPalm) hud.OpenFromHand();

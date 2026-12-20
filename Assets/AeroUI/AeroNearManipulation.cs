@@ -59,7 +59,7 @@ public sealed class AeroNearManipulation : MonoBehaviour
             var image = handle.GetComponent<Image>();
             targets.Add(new Target { Handle = handle, Rect = rect, Collider = collider,
                 Canvas = handle.GetComponentInParent<Canvas>(true), Image = image,
-                RestColor = image != null ? image.color : Color.white });
+                RestColor = handle.Resize ? AeroUiTokens.ButtonFill : image != null ? image.color : Color.white });
         }
     }
 
@@ -209,7 +209,7 @@ public sealed class AeroNearManipulation : MonoBehaviour
     {
         foreach (var target in targets)
             if (target.Image != null)
-                target.Image.color = owner != null && owner.Layout != null && owner.Layout.IsHandleHidden(target.Handle) ? Color.clear
+                target.Image.color = !target.Image.enabled ? Color.clear : owner != null && owner.Layout != null && owner.Layout.IsHandleHidden(target.Handle) ? Color.clear
                     : target == capturedTarget ? new Color(.13f, .38f, .32f, .98f)
                     : target == lt || target == rt ? AeroUiTokens.ButtonHover : target.RestColor;
     }
