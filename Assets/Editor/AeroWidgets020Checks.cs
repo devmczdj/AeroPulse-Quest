@@ -67,12 +67,25 @@ public static class AeroWidgets020Checks
             }
         }
         Steps(60, Vector3.up * 2);
+        // Oscillating in-place head sway has high step speed but near-zero net travel.
+        Vector3 swayBase = position;
+        for (int i = 0; i < 60; i++)
+        {
+            position = swayBase + Vector3.right * (Mathf.Sin(i * Mathf.PI / 8f) * 0.12f);
+            layout.SampleMotion(position, true, .02f);
+            layout.Tick(.02f, false);
+        }
+        position = swayBase;
+        Require(canvas.enabled && canvas.GetComponent<CanvasGroup>().alpha == 1, "In-place head sway hid cards");
         Steps(15, Vector3.forward * 2);
         Require(canvas.enabled && canvas.GetComponent<CanvasGroup>().alpha == 1, "Brief or vertical motion hid cards");
         Steps(55, Vector3.forward * 2);
         Require(!canvas.enabled && !heart.GetComponent<Collider>().enabled && pace.GetComponent<Canvas>().enabled &&
             f.Hud.IsCardVisible && heart.gameObject.activeSelf, "Motion did not isolate following widgets");
         Require(!zoom.ZoomCamera.enabled && !zoom.GetComponent<Canvas>().enabled, "Hidden camera still rendering");
+        Require(layout.ToggleDailyWidget("zoom") && zoom.gameObject.activeSelf && layout.HasDailyDraggable &&
+            layout.WidgetRoot("zoom").Find("ChromeBar").gameObject.activeInHierarchy,
+            "Recalled retreated telephoto missing daily chrome controls");
         AeroJourneyCapture.Save("Logs/Preview/motion-hidden.png");
         Steps(40, Vector3.forward * .6f);
         Require(!canvas.enabled, "Hysteresis failed");
@@ -82,12 +95,38 @@ public static class AeroWidgets020Checks
             "No return transition or early interaction");
         Steps(7, Vector3.zero);
         AeroJourneyCapture.Save("Logs/Preview/motion-return.png");
-        Steps(53, Vector3.zero);
+        Vector3 prevHeartPos = heart.position;
+        float maxSingleFrameStep = 0f;
+        for (int i = 0; i < 40; i++)
+        {
+            position += Vector3.forward * 2f * .02f;
+            layout.SampleMotion(position, true, .02f);
+            layout.Tick(.02f, false);
+            if (canvas.enabled)
+            {
+                maxSingleFrameStep = Mathf.Max(maxSingleFrameStep, Vector3.Distance(heart.position, prevHeartPos));
+                prevHeartPos = heart.position;
+            }
+        }
+        Require(maxSingleFrameStep < 0.08f,
+            $"Mid-return interruption jumped discontinuously: maxStep={maxSingleFrameStep:F3}m");
+        // Let the panel settle cleanly after checking reversal continuity.
+        layout.SimulateMotion(false);
+        Steps(90, Vector3.zero);
         zoom.TickForChecks(.02f);
         Require(zoom.ZoomCamera.enabled, "Restored camera stayed disabled");
         Require(Near(heart.position,eye.position + follow.ViewRotation()*offset) && Near(scale,heart.localScale) &&
             layout.ActiveViewportMode == 1 && dirty == f.Hud.Profiles.IsDirty, "Motion changed layout");
         AeroJourneyCapture.Save("Logs/Preview/motion-restored.png");
+        // Per-panel isolation: dragging main card must not block heart from retreating.
+        var mainHandle = layout.CardHandle;
+        var mainRay = new Ray(mainHandle.transform.position - mainHandle.transform.forward * .2f, mainHandle.transform.forward);
+        layout.StartDrag("right", mainHandle, mainRay, .2f);
+        Steps(75, Vector3.forward * 2);
+        bool heartRetreatedWhileMainHeld = !canvas.enabled;
+        layout.CancelDrag("isolation check");
+        Require(heartRetreatedWhileMainHeld, "Holding main card blocked unrelated widget retreat");
+        layout.SampleMotion(position, false, .02f);
         layout.SimulateMotion(true);
         Steps(65, Vector3.zero);
         layout.SampleMotion(position, false, .02f);

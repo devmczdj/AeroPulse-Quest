@@ -281,6 +281,24 @@ public class PinchHudExperiment : MonoBehaviour
     public bool FollowPaused => (IsCardOpen || Layout.HasVisibleWidgets) &&
         ((DirectTouch!=null&&DirectTouch.AnyNear) || AeroTelephotoCamera.ActivePan!=null || (leftPointer.overCard && leftPointer.button != null && leftPointer.pressed) || (rightPointer.overCard && rightPointer.button != null && rightPointer.pressed));
 
+    public bool IsPanelInteracting(Transform root)
+    {
+        if (root == null) return false;
+        if (DirectTouch != null && (
+            (DirectTouch.HoverLeft != null && DirectTouch.HoverLeft.transform.IsChildOf(root)) ||
+            (DirectTouch.HoverRight != null && DirectTouch.HoverRight.transform.IsChildOf(root)))) return true;
+        if (Near != null && (
+            (Near.HoverLeft != null && Near.HoverLeft.transform.IsChildOf(root)) ||
+            (Near.HoverRight != null && Near.HoverRight.transform.IsChildOf(root)))) return true;
+        if (leftPointer != null && leftPointer.pressed && (
+            (leftPointer.button != null && leftPointer.button.transform.IsChildOf(root)) ||
+            (leftPointer.handle != null && leftPointer.handle.transform.IsChildOf(root)))) return true;
+        if (rightPointer != null && rightPointer.pressed && (
+            (rightPointer.button != null && rightPointer.button.transform.IsChildOf(root)) ||
+            (rightPointer.handle != null && rightPointer.handle.transform.IsChildOf(root)))) return true;
+        return false;
+    }
+
     public void ClearPresses(){ResetPresses();if(Feedback!=null)Feedback.ClearTooltip();if(ToolsEntry!=null)ToolsEntry.RequireRelease();if(Near!=null)Near.ResetGates();if(DirectTouch!=null)DirectTouch.ResetGates();if(AeroValueSlider.Active!=null)AeroValueSlider.Active.CancelInteraction();if(AeroTelephotoCamera.ActivePan!=null)AeroTelephotoCamera.ActivePan.EndPan();}
     public void ActivateButton(UnityEngine.UI.Button button, Vector3? point = null)
     {

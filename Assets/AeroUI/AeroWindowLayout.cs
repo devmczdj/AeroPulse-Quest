@@ -190,9 +190,9 @@ public class AeroWindowLayout : MonoBehaviour
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
         public RectTransform ChromeBar;public Image ChromeBarImage;public TextMeshProUGUI BarTag;
         public CanvasGroup MetricOpacity;
-        public float Retreat, ReturnDelay;
-        public Vector3 Departure;
-        public bool Hidden;
+        public float Retreat, ReturnDelay, MotionStartRetreat;
+        public Vector3 Departure, ReturnOrigin;
+        public bool Hidden, WasMovingFast, MidReturnBlend;
         public AeroTelephotoCamera Telephoto;
         public Transform[] Detail;
         public bool Reduced;
@@ -1225,7 +1225,10 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public bool SimulatingMotion { get; private set; }
     bool movingFast, sampledHead;
     Vector3 previousHead;
-    float filteredSpeed, sustained;
+    float filteredSpeed, sustained, motionClock;
+    readonly Vector3[] headSamples = new Vector3[16];
+    readonly float[] headTimes = new float[16];
+    int headCount, headWrite;
 
     public void ConfigureMotion(bool enabled, float threshold, bool chase)
     {
@@ -1243,21 +1246,23 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         SimulatingMotion = moving && RetreatEnabled;
         sampledHead = false;
-        sustained = 0;
+        sustained = motionClock = 0;
+        headCount = headWrite = 0;
     }
 
     void ResetMotion()
     {
         SimulatingMotion = movingFast = sampledHead = false;
-        sustained = filteredSpeed = 0;
+        sustained = filteredSpeed = motionClock = 0;
+        headCount = headWrite = 0;
         foreach (var p in panels)
             if (p.Retreat > 0) FinishMotion(p);
     }
 
     void FinishMotion(Panel p)
     {
-        p.Retreat = p.ReturnDelay = 0;
-        p.Hidden = false;
+        p.Retreat = p.ReturnDelay = p.MotionStartRetreat = 0;
+        p.Hidden = p.WasMovingFast = p.MidReturnBlend = false;
         p.MetricOpacity.alpha = 1;
         p.Follow.ResumeAtView();
         SetRendering(p, !paused);
@@ -1269,12 +1274,29 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if (!RetreatEnabled || Editing || paused) return;
         if (!tracked || dt <= 0 || dt > .25f) { ResetMotion(); return; }
         head.y = 0;
-        float speed = sampledHead ? Vector3.Distance(head, previousHead) / dt : 0;
+        float stepSpeed = sampledHead ? Vector3.Distance(head, previousHead) / dt : 0;
         previousHead = head;
         sampledHead = true;
         // Ignore tracking-origin jumps. Simulated speed never feeds session data.
-        if (speed > 12f || float.IsNaN(speed)) { ResetMotion(); return; }
-        filteredSpeed = Mathf.Lerp(filteredSpeed, SimulatingMotion ? 3f : speed, 1f - Mathf.Exp(-dt / .14f));
+        if (stepSpeed > 12f || float.IsNaN(stepSpeed)) { ResetMotion(); return; }
+        motionClock += dt;
+        headSamples[headWrite] = head;
+        headTimes[headWrite] = motionClock;
+        headWrite = (headWrite + 1) % headSamples.Length;
+        if (headCount < headSamples.Length) headCount++;
+        float netSpeed = stepSpeed;
+        float bestSpan = 0f;
+        Vector3 oldest = head;
+        for (int i = 0; i < headCount; i++)
+        {
+            int idx = (headWrite - 1 - i + headSamples.Length) % headSamples.Length;
+            float span = motionClock - headTimes[idx];
+            if (span > 0.32f) break;
+            if (span >= 0.06f && span >= bestSpan) { bestSpan = span; oldest = headSamples[idx]; }
+        }
+        if (bestSpan >= 0.06f) netSpeed = Vector3.Distance(head, oldest) / bestSpan;
+        float effectiveSpeed = Mathf.Min(stepSpeed, netSpeed);
+        filteredSpeed = Mathf.Lerp(filteredSpeed, SimulatingMotion ? 3f : effectiveSpeed, 1f - Mathf.Exp(-dt / .14f));
         bool crossing = movingFast ? filteredSpeed <= .3f : filteredSpeed >= RetreatSpeed;
         sustained = crossing ? sustained + dt : 0f;
         if (sustained < (movingFast ? .6f : .4f)) return;
@@ -1288,6 +1310,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
     }
 
+    bool IsPanelBusy(Panel p) =>
+        (Dragging && selected == p) ||
+        (AeroValueSlider.Active != null && AeroValueSlider.Active.transform.IsChildOf(p.Root)) ||
+        (AeroTelephotoCamera.ActivePan != null && AeroTelephotoCamera.ActivePan.transform.IsChildOf(p.Root)) ||
+        (owner != null && owner.IsPanelInteracting(p.Root));
+
     bool AnimateMotion(Panel p, float dt, bool busy)
     {
         if (p.Retreat == 0 && (!movingFast || busy || !p.MetricOpacity || !p.Root.gameObject.activeSelf ||
@@ -1296,10 +1324,26 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if (movingFast && p.Hidden) return true;
         if (!movingFast && p.ReturnDelay > 0) { p.ReturnDelay -= dt; return true; }
         bool start = p.Retreat == 0;
+        if (start || movingFast != p.WasMovingFast)
+        {
+            if (movingFast)
+            {
+                p.Departure = p.Root.position;
+                p.MotionStartRetreat = p.Retreat;
+                p.MidReturnBlend = false;
+            }
+            else if (!p.Hidden && p.Retreat > 0)
+            {
+                p.ReturnOrigin = p.Root.position;
+                p.MotionStartRetreat = p.Retreat;
+                p.MidReturnBlend = true;
+            }
+            else p.MidReturnBlend = false;
+            p.WasMovingFast = movingFast;
+        }
         p.Retreat = Mathf.MoveTowards(p.Retreat, movingFast ? 1 : 0, dt / (movingFast ? .35f : .65f));
         if (p.Retreat <= 0) { FinishMotion(p); return true; }
         bool hide = p.Retreat >= 1;
-        if (start) p.Departure = p.Root.position;
         if (start || hide != p.Hidden)
         {
             p.Hidden = hide;
@@ -1307,15 +1351,29 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
         if (p.Hidden) return true;
         float t = Mathf.SmoothStep(0, 1, p.Retreat);
-        var offset = p.Follow.Offset.position;
+        var restOffset = p.Follow.Offset.position;
+        var edgeOffset = restOffset;
         // Approach from the edge of the view without crossing the eye plane.
         if (CatchUp)
         {
-            offset.x += (offset.x < 0 ? -1 : 1) * offset.magnitude * 1.2f * t;
-            offset.z += .25f * t;
+            edgeOffset.x += (edgeOffset.x < 0 ? -1 : 1) * edgeOffset.magnitude * 1.2f * t;
+            edgeOffset.z += .25f * t;
         }
-        Vector3 target = eye.transform.position + p.Follow.ViewRotation() * offset;
-        if (movingFast) target = CatchUp ? Vector3.Lerp(p.Departure, target, t) : p.Departure;
+        Vector3 restTarget = eye.transform.position + p.Follow.ViewRotation() * restOffset;
+        Vector3 edgeTarget = eye.transform.position + p.Follow.ViewRotation() * edgeOffset;
+        Vector3 target;
+        if (movingFast)
+        {
+            float seg = Mathf.Clamp01((p.Retreat - p.MotionStartRetreat) / Mathf.Max(0.001f, 1f - p.MotionStartRetreat));
+            float e = Mathf.SmoothStep(0, 1, seg);
+            target = CatchUp ? Vector3.Lerp(p.Departure, edgeTarget, e) : p.Departure;
+        }
+        else if (p.MidReturnBlend)
+        {
+            float seg = Mathf.Clamp01((p.MotionStartRetreat - p.Retreat) / Mathf.Max(0.001f, p.MotionStartRetreat));
+            target = Vector3.Lerp(p.ReturnOrigin, restTarget, Mathf.SmoothStep(0, 1, seg));
+        }
+        else target = edgeTarget;
         p.Root.SetPositionAndRotation(target, eye.transform.rotation);
         p.MetricOpacity.alpha = 1 - t;
         return true;
@@ -1327,7 +1385,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         foreach(var p in panels)
         {
             if(p.Anchor!=AeroWindowAnchor.Follow||AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm))continue;
-            if (!Editing && AnimateMotion(p, dt, held || interacting)) continue;
+            if (!Editing && AnimateMotion(p, dt, IsPanelBusy(p))) continue;
             if(Editing)p.Follow.SyncView();
             else if(held)p.Follow.SuspendMotion();
             else p.Follow.Tick(dt,interacting);
@@ -1651,6 +1709,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             FinishMotion(p);
             OpenShortcut(p.Canvas);
+            if (p.Key == "zoom") { ResetTransientChrome(); transientZoom = true; zoomFromSelection = false; }
+            SetEditUI(false);
+            AeroWindowGenie.PlayOpenIf(p.Root, owner.ToolsEntry?.ShortcutOrigin(key));
+            owner.ClearPresses();
+            Physics.SyncTransforms();
             return true;
         }
         if (AeroWindowGenie.IsClosingOf(p.Root)) AeroWindowGenie.Cancel(p.Root);
