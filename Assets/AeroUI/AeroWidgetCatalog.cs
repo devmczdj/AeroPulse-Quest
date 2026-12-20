@@ -364,7 +364,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         return button;
     }
 
-    RectTransform CreateCanvas(string name, Vector2 size, float scale)
+    internal RectTransform CreateCanvas(string name, Vector2 size, float scale)
     {
         var rect = AeroHudView.NewRect(name, null, Vector2.zero, size);
         rect.localScale = Vector3.one * scale;

@@ -26,8 +26,8 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     readonly TextMeshProUGUI[] rowNames = new TextMeshProUGUI[4], rowStates = new TextMeshProUGUI[4];
     UnityEngine.UI.Button saveButton, newButton, renameButton, previousButton, nextButton, nameSaveButton;
     UnityEngine.UI.Button hoverLeft, hoverRight;
-    UnityEngine.UI.Image pickerGlass;
-    bool quickPrompt;
+    RectTransform quickRoot;
+    public bool QuickOpen => quickRoot && quickRoot.gameObject.activeSelf;
     public bool Picking { get; private set; }
     UnityEngine.UI.Button manage, dismiss;
     string pendingId, draftName = "", message = "";
@@ -54,12 +54,17 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     void Create()
     {
+        quickRoot=catalog.CreateCanvas("QuickProfiles",new Vector2(486,388),.00068f);
+        var canvas=quickRoot.GetComponent<Canvas>();
+        canvas.sortingOrder=120;
+        quickRoot.SetParent(canvas.worldCamera.transform,false);
+        quickRoot.localPosition=new Vector3(0,-.04f,.55f);
+        quickRoot.gameObject.SetActive(false);
         listPanel = AeroHudView.NewRect("ProfileList", catalog.ProfilesPage, Vector2.zero, new Vector2(460, 320));
-        pickerGlass=AeroHudView.AddPanelImage(listPanel,"PickerGlass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
-            Vector2.zero,new Vector2(486,388),new Color(.025f,.055f,.06f,.92f));
+        var pickerGlass=AeroHudView.AddPanelImage(quickRoot,"PickerGlass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
+            Vector2.zero,new Vector2(486,388),new Color(.025f,.055f,.06f,.96f));
         pickerGlass.type=UnityEngine.UI.Image.Type.Sliced;
         pickerGlass.pixelsPerUnitMultiplier=8;
-        pickerGlass.enabled=false;
         activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 132), new Vector2(448, 32), 23);
         stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 100), new Vector2(448, 30), 19);
         for (int i = 0; i < rows.Length; i++)
@@ -77,8 +82,9 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         previousButton = Button(listPanel, "PreviousProfilePage", "上一页", new Vector2(-124, -150), new Vector2(132, 38), () => { page--; Refresh(); });
         nextButton = Button(listPanel, "NextProfilePage", "下一页", new Vector2(124, -150), new Vector2(132, 38), () => { page++; Refresh(); });
         pageLabel = Label(listPanel, "ProfilePageNumber", "", new Vector2(0, -150), new Vector2(100, 36), 20);
-        manage=Button(listPanel,"ManageProfiles","管理档案",new Vector2(-112,-108),new Vector2(210,42),()=>SetPicker(false));
-        dismiss=Button(listPanel,"DismissPicker","取消",new Vector2(112,-108),new Vector2(210,42),()=>owner.Layout.EndEdit());
+        manage=Button(listPanel,"ManageProfiles","管理档案",new Vector2(0,-108),new Vector2(392,42),()=>{CancelModal();owner.OpenLayoutProfiles();});
+        dismiss=Button(listPanel,"DismissPicker","关闭",new Vector2(210,158),new Vector2(42,42),CancelModal);
+        AeroUiIcons.Apply(dismiss,"close",24);
         manage.gameObject.SetActive(false);
         dismiss.gameObject.SetActive(false);
         CreateNaming();
@@ -149,7 +155,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     public bool SaveCurrent()
     {
-        if (!owner.Layout.Editing || owner.Layout.Dragging || KeyboardEscapeMode) return false;
+        if (!(owner.Layout.Editing || QuickOpen) || owner.Layout.Dragging || KeyboardEscapeMode) return false;
         var profile = Store.Find(Store.Data.activeId);
         if (profile == null) { OpenName(false); return false; }
         if (!Store.TryReplace(profile.id, owner.Layout.CaptureLayout())) { Failure("保存失败；原档案保持"); return false; }
@@ -160,7 +166,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     public bool SaveAs(string name)
     {
-        if (!owner.Layout.Editing || owner.Layout.Dragging || KeyboardEscapeMode) return false;
+        if (!(owner.Layout.Editing || QuickOpen) || owner.Layout.Dragging || KeyboardEscapeMode) return false;
         if (!NameValid(name, null, out string error)) { Failure(error); return false; }
         if (!Store.TryAdd(name, owner.Layout.CaptureLayout(), out var profile)) { Failure("保存失败；当前布局保持"); return false; }
         owner.MainVisibilityPreference = owner.PreferredMainVisibility;
@@ -180,16 +186,33 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     public void OpenPicker()
     {
         if(owner.Layout.Editing || owner.Layout.Dragging || ModalOpen)return;
-        owner.OpenLayoutProfiles();
+        ShowQuickPage();
         page=Math.Max(0,Array.FindIndex(Store.Data.profiles,p=>p.id==Store.Data.activeId))/rows.Length;
         SetPicker(true);
+    }
+
+    void ShowQuickPage()
+    {
+        quickRoot.gameObject.SetActive(true);
+        catalog.ProfilesPage.SetParent(quickRoot,false);
+        catalog.ProfilesPage.anchoredPosition=Vector2.zero;
+        catalog.ProfilesPage.gameObject.SetActive(true);
+    }
+
+    void CloseQuickPage()
+    {
+        if(!QuickOpen)return;
+        catalog.ProfilesPage.SetParent(catalog.CatalogRoot,false);
+        catalog.ProfilesPage.anchoredPosition=new Vector2(0,-55);
+        catalog.ProfilesPage.gameObject.SetActive(catalog.ShowingProfiles);
+        quickRoot.gameObject.SetActive(false);
+        owner.ToolsEntry.RefreshAvailability();
+        owner.ClearPresses();
     }
 
     void SetPicker(bool value)
     {
         Picking=value;
-        pickerGlass.enabled=value;
-        listPanel.anchoredPosition=value?new Vector2(0,55):Vector2.zero;
         manage.gameObject.SetActive(value);
         dismiss.gameObject.SetActive(value);
         saveButton.gameObject.SetActive(!value);
@@ -205,7 +228,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         var profiles = Store.Data.profiles;
         if (profiles.Length == 0)
         {
-            owner.OpenLayoutProfiles();
+            OpenPicker();
             owner.Feedback.Notify("请先保存布局档案");
             return;
         }
@@ -214,8 +237,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         if (next.id == Store.Data.activeId) { owner.Feedback.Notify("当前档案 · " + next.name); return; }
         if (IsDirty)
         {
-            owner.OpenLayoutProfiles();
-            quickPrompt = true;
+            ShowQuickPage();
             RequestActivate(next.id);
             return;
         }
@@ -224,11 +246,11 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     public void RequestActivate(string id)
     {
-        if (!owner.Layout.Editing || ModalOpen || owner.Layout.Dragging || Store.Find(id) == null || id == Store.Data.activeId) return;
+        if (!(owner.Layout.Editing || QuickOpen) || ModalOpen || owner.Layout.Dragging || Store.Find(id) == null || id == Store.Data.activeId) return;
         pendingId = id;
         if (IsDirty)
         {
-            catalog.SetPage(true);
+            if(!QuickOpen)catalog.SetPage(true);
             confirming = true; SetModalState();
             confirmLabel.text = "切换到：" + Store.Find(id).name;
         }
@@ -238,14 +260,14 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     public void ResolveSwitch(bool save, bool cancel = false)
     {
         if (!confirming) return;
-        if (cancel) { CancelModal(); ReturnToDaily(); return; }
+        if (cancel) { CancelModal(); return; }
         if (save && Store.Find(Store.Data.activeId) == null) { confirming = false; OpenName(false, true); return; }
         if (save && !SaveCurrent()) return;
         string id = pendingId;
         if (Activate(id))
         {
             pendingId = null; confirming = false; SetModalState();
-            if (quickPrompt) ReturnToDaily();
+            if (QuickOpen) ReturnToDaily();
             else CompleteToolAction();
         }
     }
@@ -283,22 +305,21 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         if(!Picking){RequestActivate(id);return;}
         if(!IsDirty)
         {
-            if(Activate(id))owner.Layout.EndEdit();
+            if(Activate(id)){SetPicker(false);ReturnToDaily();}
             return;
         }
         SetPicker(false);
-        quickPrompt=true;
         RequestActivate(id);
     }
 
     void OpenName(bool rename, bool keepPending = false)
     {
-        if (!owner.Layout.Editing || owner.Layout.Dragging) return;
+        if (!(owner.Layout.Editing || QuickOpen) || owner.Layout.Dragging) return;
         if (!rename && Store.Data.profiles.Length >= AeroLayoutProfileStore.MaxProfiles) { Failure("最多保存 12 个档案"); return; }
         var active = Store.Find(Store.Data.activeId);
         if (rename && active == null) return;
         if (!keepPending) pendingId = null;
-        catalog.SetPage(true);
+        if(!QuickOpen)catalog.SetPage(true);
         naming = true; confirming = false; renaming = rename;
         draftName = rename ? active.name : UniqueName("布局");
         nameTitle.text = rename ? "修改档案名称" : "另存新档案";
@@ -325,22 +346,19 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     void ReturnToDaily()
     {
-        if (!quickPrompt) return;
-        owner.Layout.EndEdit();
+        if (!QuickOpen) return;
+        CloseQuickPage();
         if (!IsDirty) owner.Feedback.Notify(message);
     }
 
-    public void EndEditing()
-    {
-        if(Picking)SetPicker(false);
-        quickPrompt = false;
-        CancelModal();
-    }
+    public void EndEditing()=>CancelModal();
 
     void CancelModal()
     {
+        if(Picking)SetPicker(false);
         CloseKeyboard();
-        naming = confirming = false; pendingId = null; SetModalState(); Refresh();
+        naming = confirming = false; pendingId = null;
+        CloseQuickPage(); SetModalState(); Refresh();
     }
 
     void SetModalState()
@@ -349,6 +367,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         namePanel.gameObject.SetActive(naming);
         confirmPanel.gameObject.SetActive(confirming);
         catalog.SetModal(ModalOpen);
+        if(QuickOpen)owner.ToolsEntry.RefreshAvailability();
         owner.ClearPresses();
         Physics.SyncTransforms();
     }
@@ -402,7 +421,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         }
         if (!KeyboardInputActive) return;
         // The system overlay itself can remove app focus; its result ends this session.
-        if (!naming || catalog == null || !catalog.IsOpen && appFocused)
+        if (!naming || catalog == null || !QuickOpen && !catalog.IsOpen && appFocused)
         { CloseKeyboard(); return; }
         if (keyboard != null) ApplyKeyboardResult(keyboard.status, keyboard.text);
     }
@@ -628,5 +647,5 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 #endif
 
     void OnDisable() { CloseKeyboard(); }
-    void OnDestroy() { CloseKeyboard(); if (catalog != null) catalog.PageChanged -= Refresh; }
+    void OnDestroy() { if(quickRoot)Destroy(quickRoot.gameObject); CloseKeyboard(); if (catalog != null) catalog.PageChanged -= Refresh; }
 }

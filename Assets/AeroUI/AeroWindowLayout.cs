@@ -949,11 +949,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     }
     public bool Raycast(Ray ray,float distance,out RaycastHit hit,Transform ignoreRoot=null)
     {
-        if((!ShortcutInput||shortcuts.Count==0)&&!Editing&&!Dragging&&ignoreRoot==null&&(owner.ToolsEntry==null||!owner.ToolsEntry.Visible))return Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        bool quick=owner.Profiles!=null && owner.Profiles.QuickOpen;
+        if(!quick&&(!ShortcutInput||shortcuts.Count==0)&&!Editing&&!Dragging&&ignoreRoot==null&&(owner.ToolsEntry==null||!owner.ToolsEntry.Visible))return Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         int count=Physics.RaycastNonAlloc(ray,hits,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);hit=default;float nearest=distance+1;bool found=false;int bestPriority=-1;
         for(int i=0;i<count;i++)
         {
             var t=hits[i].transform;
+            if(quick && (!t.TryGetComponent<Button>(out var choice)||!choice.IsInteractable()||!owner.Profiles.AllowButton(choice)))continue;
             if(ignoreRoot!=null&&t.IsChildOf(ignoreRoot)||!CanInteract(t))continue;
             if(Dragging&&t.IsChildOf(selected.Root))continue;
             bool tools=owner.Widgets.IsOpen&&t.IsChildOf(owner.Widgets.CatalogRoot);
@@ -969,7 +971,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             }
             // Match visual overlay ordering while retaining the real ray/collider hit.
             int priority=entry?110:tools?100:ShortcutRank(t);
-            if(!entry&&!Editing&&priority<shortcuts.Count&&ShortcutInput&&CoveredByTools(t,hits[i].point))continue;
+            if(!quick&&!entry&&!Editing&&priority<shortcuts.Count&&ShortcutInput&&CoveredByTools(t,hits[i].point))continue;
             if(priority>bestPriority||priority==bestPriority&&hits[i].distance<nearest)
             {bestPriority=priority;nearest=hits[i].distance;hit=hits[i];found=true;}
         }
@@ -984,6 +986,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
 
     public bool CoveredByTools(Transform target,Vector3 point)
     {
+        if(owner.Profiles!=null && owner.Profiles.QuickOpen)return false;
         // A fingertip can reach a physically nearer, visually covered button first.
         if(!Editing&&ShortcutInput&&shortcuts.Count>0)
         {
