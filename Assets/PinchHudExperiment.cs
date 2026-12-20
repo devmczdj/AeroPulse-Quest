@@ -53,6 +53,7 @@ public class PinchHudExperiment : MonoBehaviour
         public Transform tip;
         public Renderer tipRenderer;
         public readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
+        public readonly MaterialPropertyBlock tipTint = new MaterialPropertyBlock();
         public GazeHotspot target;
         public UnityEngine.UI.Button button;
         public Ray ray;
@@ -613,11 +614,22 @@ public class PinchHudExperiment : MonoBehaviour
         pointer.line.SetPosition(0, position);
         pointer.line.SetPosition(1, end);
         pointer.tip.position = end;
-        Color color = pointer.target != null || pointer.button != null || pointer.handle != null || pointer.zone != null ? Color.cyan : Color.white;
-        pointer.line.startColor = pointer.line.endColor = color;
-        pointer.tint.SetColor("_Color", color);
+        bool interactive = pointer.target != null || pointer.button != null || pointer.handle != null || pointer.zone != null;
+        Color beamColor = interactive
+            ? new Color(AeroUiTokens.Mint.r, AeroUiTokens.Mint.g, AeroUiTokens.Mint.b, pressed ? 0.96f : 0.88f)
+            : new Color(0.92f, 0.97f, 0.96f, 0.72f);
+        Color tipColor = interactive
+            ? (pressed ? AeroUiTokens.Ink : AeroUiTokens.Mint)
+            : new Color(0.95f, 0.98f, 0.98f, 0.92f);
+        float dotScale = interactive ? (pressed ? 0.009f : 0.014f) : 0.011f;
+        pointer.tip.localScale = Vector3.one * dotScale;
+        pointer.line.startColor = pointer.line.endColor = Color.white;
+        pointer.tint.SetTexture("_MainTex", RayBeamTexture());
+        pointer.tint.SetColor("_Color", beamColor);
         pointer.line.SetPropertyBlock(pointer.tint);
-        pointer.tipRenderer.SetPropertyBlock(pointer.tint);
+        pointer.tipTint.SetTexture("_MainTex", Texture2D.whiteTexture);
+        pointer.tipTint.SetColor("_Color", tipColor);
+        pointer.tipRenderer.SetPropertyBlock(pointer.tipTint);
         // Pose and pinch arrive in separate tracking samples. Accept an actual target
         // reached just after the press edge, without delaying a correctly aimed click.
         bool selectable=pointer.button!=null||pointer.handle!=null||pointer.target!=null;
@@ -650,6 +662,32 @@ public class PinchHudExperiment : MonoBehaviour
         if (pointer != null && pointer.target != null) pointer.target.SetGazed(false);
     }
 
+    static Texture2D rayBeamTexture;
+    static Texture2D RayBeamTexture()
+    {
+        if (rayBeamTexture != null) return rayBeamTexture;
+        const int width = 128;
+        var tex = new Texture2D(width, 1, TextureFormat.RGBA32, false)
+        {
+            name = "AeroHandRayBeam",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        var pixels = new Color[width];
+        for (int i = 0; i < width; i++)
+        {
+            float u = i / (float)(width - 1);
+            // Fade in cleanly out of the hand, stay solid in the middle, fade out before the cursor dot.
+            float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.24f, u));
+            float fadeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 0.98f, u));
+            pixels[i] = new Color(1f, 1f, 1f, fadeIn * fadeOut);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply(false, false);
+        return rayBeamTexture = tex;
+    }
+
     HandPointer BuildPointer(string name)
     {
         var go = new GameObject(name);
@@ -657,9 +695,10 @@ public class PinchHudExperiment : MonoBehaviour
         var line = go.AddComponent<LineRenderer>();
         line.sharedMaterial = Resources.Load<Material>("AeroHandRay");
         line.useWorldSpace = true;
+        line.textureMode = LineTextureMode.Stretch;
         line.positionCount = 2;
-        line.startWidth = 0.003f;
-        line.endWidth = 0.0015f;
+        line.startWidth = 0.0022f;
+        line.endWidth = 0.0011f;
         line.sortingOrder = 300;
         line.enabled = false;
         var tip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -670,7 +709,7 @@ public class PinchHudExperiment : MonoBehaviour
         tipRenderer.sharedMaterial = line.sharedMaterial;
         tipRenderer.sortingOrder = 300;
         tip.transform.SetParent(go.transform, false);
-        tip.transform.localScale = Vector3.one * 0.025f;
+        tip.transform.localScale = Vector3.one * 0.012f;
         tip.SetActive(false);
         return new HandPointer { line = line, tip = tip.transform, tipRenderer = tipRenderer };
     }
