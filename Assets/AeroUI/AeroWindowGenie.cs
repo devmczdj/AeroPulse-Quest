@@ -2,24 +2,31 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Lightweight spatial emit/suction transition using transform + CanvasGroup only (zero shaders/RTs).
+// Lightweight spatial transitions using transform + CanvasGroup only (zero shaders/RTs).
 public sealed class AeroWindowGenie : MonoBehaviour
 {
     public const float OpenDuration = 0.22f;
     public const float CloseDuration = 0.16f;
+    public const float MorphOpenDuration = 0.28f;
+    public const float RecedeCloseDuration = 0.20f;
+
+    enum Mode { WristEmit, WristSuction, MorphOpen, RecedeClose }
 
     readonly List<Collider> disabledColliders = new List<Collider>(8);
     CanvasGroup group;
     Transform anchorTransform;
-    Vector3 anchorWorld;
+    Vector3 anchorWorld, fromPos, fromScale, toPos;
     Vector3 restPos, restScale;
     Quaternion restRot;
+    float endScaleRatio = 0.88f;
     Action onComplete;
     float elapsed, duration;
-    bool isPlaying, isClosing;
+    bool isPlaying;
+    Mode mode;
 
+    bool IsClosingMode => mode == Mode.WristSuction || mode == Mode.RecedeClose;
     public bool IsPlaying => isPlaying;
-    public bool IsClosing => isPlaying && isClosing;
+    public bool IsClosing => isPlaying && IsClosingMode;
 
 #if UNITY_EDITOR
     public static bool ForceAnimateForChecks;
@@ -33,7 +40,7 @@ public sealed class AeroWindowGenie : MonoBehaviour
         root != null && root.TryGetComponent<AeroWindowGenie>(out var g) && g.isPlaying;
 
     public static bool IsClosingOf(Transform root) =>
-        root != null && root.TryGetComponent<AeroWindowGenie>(out var g) && g.isPlaying && g.isClosing;
+        root != null && root.TryGetComponent<AeroWindowGenie>(out var g) && g.isPlaying && g.IsClosingMode;
 
     public static void Cancel(Transform root)
     {
@@ -54,22 +61,59 @@ public sealed class AeroWindowGenie : MonoBehaviour
         g.BeginOpen(anchor, duration);
     }
 
+    public static void PlayMorphFromWorldIf(Transform root, Vector3 fromWorldPos, Vector3 fromLocalScale, float duration = MorphOpenDuration)
+    {
+        if (root == null) return;
+        root.TryGetComponent<AeroWindowGenie>(out var g);
+        if (g != null) g.CancelImmediate();
+        if (Instant || duration <= 0f || !root.gameObject.activeInHierarchy)
+        {
+            if (root.TryGetComponent<CanvasGroup>(out var cg)) cg.alpha = 1f;
+            return;
+        }
+        if (g == null) g = root.gameObject.AddComponent<AeroWindowGenie>();
+        g.BeginMorphOpen(fromWorldPos, fromLocalScale, duration);
+    }
+
     public static void PlayCloseIf(Transform root, Transform anchor, Action onComplete, float duration = CloseDuration)
     {
         if (root == null) { onComplete?.Invoke(); return; }
+        if (anchor == null)
+        {
+            PlayRecedeCloseIf(root, root.position + root.forward * 0.08f, 0.88f, onComplete, duration);
+            return;
+        }
         root.TryGetComponent<AeroWindowGenie>(out var g);
         if (g != null && g.isPlaying)
         {
-            if (g.isClosing) return;
+            if (g.IsClosingMode) return;
             g.CancelImmediate();
         }
-        if (anchor == null || Instant || duration <= 0f || !root.gameObject.activeInHierarchy)
+        if (Instant || duration <= 0f || !root.gameObject.activeInHierarchy)
         {
             onComplete?.Invoke();
             return;
         }
         if (g == null) g = root.gameObject.AddComponent<AeroWindowGenie>();
         g.BeginClose(anchor, onComplete, duration);
+    }
+
+    public static void PlayRecedeCloseIf(Transform root, Vector3 toWorldPos, float endScaleRatio, Action onComplete, float duration = RecedeCloseDuration)
+    {
+        if (root == null) { onComplete?.Invoke(); return; }
+        root.TryGetComponent<AeroWindowGenie>(out var g);
+        if (g != null && g.isPlaying)
+        {
+            if (g.IsClosingMode) return;
+            g.CancelImmediate();
+        }
+        if (Instant || duration <= 0f || !root.gameObject.activeInHierarchy)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+        if (g == null) g = root.gameObject.AddComponent<AeroWindowGenie>();
+        g.BeginRecedeClose(toWorldPos, endScaleRatio, onComplete, duration);
     }
 
     void BeginOpen(Transform anchor, float dur)
@@ -81,13 +125,46 @@ public sealed class AeroWindowGenie : MonoBehaviour
         anchorWorld = anchor.position;
         duration = dur;
         elapsed = 0f;
-        isClosing = false;
+        mode = Mode.WristEmit;
         isPlaying = true;
         onComplete = null;
-        ApplyOpen(0f);
+        ApplyWristOpen(0f);
+    }
+
+    void BeginMorphOpen(Vector3 fromWorldPos, Vector3 startLocalScale, float dur)
+    {
+        if (TryGetComponent<HudReveal>(out var reveal)) reveal.Stop();
+        EnsureGroup();
+        CaptureRest();
+        fromPos = ToLocalSpace(fromWorldPos);
+        fromScale = startLocalScale;
+        duration = dur;
+        elapsed = 0f;
+        mode = Mode.MorphOpen;
+        isPlaying = true;
+        onComplete = null;
+        ApplyMorphOpen(0f);
     }
 
     void BeginClose(Transform anchor, Action complete, float dur)
+    {
+        PrepareClose(complete, dur);
+        anchorTransform = anchor;
+        anchorWorld = anchor.position;
+        mode = Mode.WristSuction;
+        ApplyWristClose(0f);
+    }
+
+    void BeginRecedeClose(Vector3 toWorldPos, float ratio, Action complete, float dur)
+    {
+        PrepareClose(complete, dur);
+        toPos = ToLocalSpace(toWorldPos);
+        endScaleRatio = ratio;
+        mode = Mode.RecedeClose;
+        ApplyRecedeClose(0f);
+    }
+
+    void PrepareClose(Action complete, float dur)
     {
         if (TryGetComponent<HudReveal>(out var reveal)) reveal.Stop();
         EnsureGroup();
@@ -99,14 +176,10 @@ public sealed class AeroWindowGenie : MonoBehaviour
             col.enabled = false;
             disabledColliders.Add(col);
         }
-        anchorTransform = anchor;
-        anchorWorld = anchor.position;
         duration = dur;
         elapsed = 0f;
-        isClosing = true;
         isPlaying = true;
         onComplete = complete;
-        ApplyClose(0f);
     }
 
     void EnsureGroup()
@@ -133,13 +206,16 @@ public sealed class AeroWindowGenie : MonoBehaviour
         disabledColliders.Clear();
     }
 
+    Vector3 ToLocalSpace(Vector3 worldPos) =>
+        transform.parent != null ? transform.parent.InverseTransformPoint(worldPos) : worldPos;
+
     Vector3 AnchorLocal()
     {
         if (anchorTransform != null) anchorWorld = anchorTransform.position;
-        return transform.parent != null ? transform.parent.InverseTransformPoint(anchorWorld) : anchorWorld;
+        return ToLocalSpace(anchorWorld);
     }
 
-    void ApplyOpen(float t)
+    void ApplyWristOpen(float t)
     {
         float inv = 1f - t;
         float e = 1f - inv * inv * inv;
@@ -151,7 +227,17 @@ public sealed class AeroWindowGenie : MonoBehaviour
         if (group != null) group.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.55f));
     }
 
-    void ApplyClose(float t)
+    void ApplyMorphOpen(float t)
+    {
+        float inv = 1f - t;
+        float e = 1f - inv * inv * inv;
+        transform.localPosition = Vector3.Lerp(fromPos, restPos, e);
+        transform.localRotation = restRot;
+        transform.localScale = Vector3.Lerp(fromScale, restScale, e);
+        if (group != null) group.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f));
+    }
+
+    void ApplyWristClose(float t)
     {
         float e = t * t * t;
         float sx = Mathf.Lerp(1f, 0.08f, Mathf.Sqrt(t));
@@ -160,6 +246,15 @@ public sealed class AeroWindowGenie : MonoBehaviour
         transform.localRotation = restRot;
         transform.localScale = new Vector3(restScale.x * sx, restScale.y * sy, restScale.z);
         if (group != null) group.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.35f) / 0.65f));
+    }
+
+    void ApplyRecedeClose(float t)
+    {
+        float e = t * t * t;
+        transform.localPosition = Vector3.Lerp(restPos, toPos, e);
+        transform.localRotation = restRot;
+        transform.localScale = restScale * Mathf.Lerp(1f, endScaleRatio, e);
+        if (group != null) group.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.15f) / 0.85f));
     }
 
     void Update()
@@ -172,22 +267,23 @@ public sealed class AeroWindowGenie : MonoBehaviour
     {
         elapsed += Mathf.Max(0f, dt);
         float t = duration <= 0f ? 1f : Mathf.Clamp01(elapsed / duration);
-        if (!isClosing)
+        switch (mode)
         {
-            ApplyOpen(t);
-            if (t >= 1f) FinishOpen();
+            case Mode.WristEmit: ApplyWristOpen(t); break;
+            case Mode.MorphOpen: ApplyMorphOpen(t); break;
+            case Mode.WristSuction: ApplyWristClose(t); break;
+            case Mode.RecedeClose: ApplyRecedeClose(t); break;
         }
-        else
+        if (t >= 1f)
         {
-            ApplyClose(t);
-            if (t >= 1f) FinishClose();
+            if (IsClosingMode) FinishClose();
+            else FinishOpen();
         }
     }
 
     void FinishOpen()
     {
         isPlaying = false;
-        isClosing = false;
         RestoreRest();
         Physics.SyncTransforms();
     }
@@ -197,7 +293,6 @@ public sealed class AeroWindowGenie : MonoBehaviour
         var callback = onComplete;
         onComplete = null;
         isPlaying = false;
-        isClosing = false;
         RestoreRest();
         callback?.Invoke();
     }
@@ -205,7 +300,7 @@ public sealed class AeroWindowGenie : MonoBehaviour
     public void CancelImmediate()
     {
         if (!isPlaying) return;
-        if (isClosing) FinishClose();
+        if (IsClosingMode) FinishClose();
         else FinishOpen();
     }
 
@@ -213,7 +308,6 @@ public sealed class AeroWindowGenie : MonoBehaviour
     {
         if (!isPlaying) return;
         isPlaying = false;
-        isClosing = false;
         onComplete = null;
         RestoreRest();
     }

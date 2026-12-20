@@ -1017,6 +1017,56 @@ public static class AeroV0251Checks
                 Require(cancelCloseDone && !genie.IsPlaying && !elevRoot.gameObject.activeSelf &&
                     Vector3.Distance(elevRoot.localScale, origElevScale) < 0.0001f &&
                     (elevCol == null || elevCol.enabled), "CancelImmediate mid-close failed");
+
+                elevRoot.gameObject.SetActive(true);
+                bool fallbackCloseDone = false;
+                var startElevWorld = elevRoot.position;
+                AeroWindowGenie.PlayCloseIf(elevRoot, null, () => { fallbackCloseDone = true; elevRoot.gameObject.SetActive(false); });
+                Require(genie.IsPlaying && genie.IsClosing, "Hand-lowered fallback close did not animate");
+                genie.StepForChecks(0.08f);
+                Require(Vector3.Distance(elevRoot.position, startElevWorld) > 0.005f,
+                    "Hand-lowered fallback close did not drift away");
+                genie.StepForChecks(0.12f);
+                Require(fallbackCloseDone && !elevRoot.gameObject.activeSelf && !genie.IsPlaying,
+                    "Hand-lowered fallback close did not complete");
+
+                var zoomRoot = hud.Layout.WidgetRoot("zoom");
+                bool prevZoom = zoomRoot.gameObject.activeSelf;
+                try
+                {
+                    hud.Layout.OpenSelection(eye.forward, new Vector2(360, 220), 3f,
+                        eye.position + eye.forward * 1.2f, new Vector2(0.36f, 0.22f));
+                    var zGenie = zoomRoot.GetComponent<AeroWindowGenie>();
+                    Require(zGenie != null && zGenie.IsPlaying && !zGenie.IsClosing,
+                        "Box-select morph open did not start");
+                    float startDist = Vector3.Distance(zoomRoot.position, eye.position);
+                    Require(startDist > 1.1f, $"Box-select morph did not start at selection frame: {startDist:F2}");
+                    zGenie.StepForChecks(0.14f);
+                    float midDist = Vector3.Distance(zoomRoot.position, eye.position);
+                    Require(midDist < 1.15f && midDist > 0.66f,
+                        $"Box-select morph mid-step distance unexpected: {midDist:F2}");
+                    zGenie.StepForChecks(0.20f);
+                    float endDist = Vector3.Distance(zoomRoot.position, eye.position);
+                    Require(!zGenie.IsPlaying && Mathf.Abs(endDist - 0.62f) < 0.03f &&
+                        zoomRoot.GetComponent<CanvasGroup>().alpha > 0.99f,
+                        $"Box-select morph did not settle at 0.62m: {endDist:F2}");
+                    var zoomRestScale = zoomRoot.localScale;
+                    hud.Layout.CloseWidget("zoom");
+                    Require(zGenie.IsPlaying && zGenie.IsClosing, "Box-select recede close did not start");
+                    zGenie.StepForChecks(0.10f);
+                    float recedeDist = Vector3.Distance(zoomRoot.position, eye.position);
+                    Require(recedeDist > 0.66f && zoomRoot.localScale.x < zoomRestScale.x,
+                        $"Box-select recede close did not push back and shrink: dist={recedeDist:F2}");
+                    zGenie.StepForChecks(0.15f);
+                    Require(!zGenie.IsPlaying && !zoomRoot.gameObject.activeSelf &&
+                        Vector3.Distance(zoomRoot.localScale, zoomRestScale) < 0.0001f,
+                        "Box-select recede close did not restore and deactivate");
+                }
+                finally
+                {
+                    AeroWindowGenie.Cancel(zoomRoot);
+                    hud.Widgets.SetItemVisible("zoom", prevZoom);
+                }
             }
             finally
             {

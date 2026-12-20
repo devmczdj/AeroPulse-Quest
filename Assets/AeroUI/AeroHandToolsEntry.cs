@@ -71,6 +71,9 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     }
 
     RectTransform preview;
+    CanvasGroup previewGroup;
+    float previewFade;
+    const float PreviewFadeDuration = 0.12f;
     readonly RectTransform[] borders = new RectTransform[4];
     TextMeshProUGUI estimate;
     Vector3 first;
@@ -110,6 +113,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         var canvas = preview.gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.worldCamera = eye;
+        previewGroup = preview.gameObject.AddComponent<CanvasGroup>();
         for (int i = 0; i < 4; i++)
             borders[i] = AeroHudView.AddPanelImage(preview, "Edge", AeroUiSprites.White, Vector2.zero, Vector2.one, AeroUiTokens.Mint).rectTransform;
         estimate = AeroDemoCards.Label(preview, "Estimate", "", 0, 0, 150, 40, 26, AeroUiTokens.Ink, true);
@@ -269,6 +273,10 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     public void BeginBox()
     {
         if (owner.Layout.Editing || unavailable) return;
+        previewFade = 0f;
+        if (previewGroup != null) previewGroup.alpha = 1f;
+        if (estimate != null) estimate.gameObject.SetActive(true);
+        if (preview != null) preview.gameObject.SetActive(false);
         Selecting=true;
         ready=drawing=false;
         elapsed=0;
@@ -279,6 +287,9 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     public void CancelBox()
     {
         Selecting=drawing=false;
+        previewFade = 0f;
+        if (previewGroup != null) previewGroup.alpha = 1f;
+        if (estimate != null) estimate.gameObject.SetActive(true);
         if(preview)preview.gameObject.SetActive(false);
     }
 
@@ -311,10 +322,18 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         estimate.rectTransform.anchoredPosition=(Vector2)center+Vector2.up*(h*.5f+26);
         estimate.text=power.ToString("0.0")+"×";
         if(pressed)return;
-        CancelBox();
-        if(w<55 || h<45)return;
-        var aim=preview.TransformPoint(center)-eye.transform.position;
-        owner.Layout.OpenSelection(aim,new Vector2(w,h),power);
+        if(w<55 || h<45){CancelBox();return;}
+        Vector3 boxWorldCenter=preview.TransformPoint(center);
+        Vector2 boxWorldSize=new Vector2(w,h)*preview.localScale.x;
+        var aim=boxWorldCenter-eye.transform.position;
+        Selecting=drawing=false;
+        if(!Application.isBatchMode && previewGroup!=null)
+        {
+            if(estimate!=null)estimate.gameObject.SetActive(false);
+            previewFade=PreviewFadeDuration;
+        }
+        else if(preview)preview.gameObject.SetActive(false);
+        owner.Layout.OpenSelection(aim,new Vector2(w,h),power,boxWorldCenter,boxWorldSize);
     }
 
     bool Blocked => !owner.Layout.Editing || unavailable;
@@ -350,6 +369,18 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
 
     void Update()
     {
+        if (previewFade > 0f && preview != null && previewGroup != null)
+        {
+            previewFade -= Time.unscaledDeltaTime;
+            if (previewFade <= 0f)
+            {
+                previewFade = 0f;
+                previewGroup.alpha = 1f;
+                if (estimate != null) estimate.gameObject.SetActive(true);
+                preview.gameObject.SetActive(false);
+            }
+            else previewGroup.alpha = Mathf.Clamp01(previewFade / PreviewFadeDuration);
+        }
         if (subsystem == null || !subsystem.running)
         {
             SubsystemManager.GetSubsystems(subsystems);
