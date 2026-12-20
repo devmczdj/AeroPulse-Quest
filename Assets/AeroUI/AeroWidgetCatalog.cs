@@ -51,6 +51,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     public Action<string> Requested;
     public Action<string> WidgetCloseRequested;
     public Action<string> WidgetRecallRequested;
+    public Action<Transform> WidgetResized;
     public Action Finished;
     public Action Hidden;
 
@@ -59,10 +60,14 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     AeroRouteDemo route;
     TextMeshProUGUI nextValue, nextDetail, timerValue;
     float sessionStart;
-    int lastElapsedSecond = -1;
+    int lastElapsedSecond = -1, lastTimerLen = -1;
     const float PanelWidth = 540f;
     const float PanelHeight = 700f;
     const float PanelScale = .00065f;
+    const float MetricPadX = 20f;
+    const float MetricMinWidth = 280f;
+    const float MetricMaxWidth = 420f;
+    const float MetricMinHeight = 148f;
 
     public static AeroWidgetCatalog Build(Camera camera, AeroRouteDemo route, PinchHudExperiment owner = null)
     {
@@ -109,6 +114,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         nextValue.fontSize = 32;
         nextDetail = nextValue.transform.parent.Find("Disclosure").GetComponent<TextMeshProUGUI>();
         nextDetail.fontSize = 20;
+        FitMetricCard((RectTransform)nextValue.transform.parent, MaxNextCardContentWidth());
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
 
         AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
@@ -281,20 +287,71 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     TextMeshProUGUI AddItem(string id, string title, string iconName, string value, string disclosure)
     {
-        var root = CreateCanvas("Widget_" + id, new Vector2(280, 140), .00075f);
+        var root = CreateCanvas("Widget_" + id, new Vector2(MetricMinWidth, MetricMinHeight), .00075f);
         if (viewCamera != null)
         {
             root.position = viewCamera.transform.TransformPoint(new Vector3(0, 0, .8f));
             root.rotation = viewCamera.transform.rotation;
         }
-        Backing(root, new Vector2(280, 140));
+        Backing(root, new Vector2(MetricMinWidth, MetricMinHeight));
         Label(root, "Title", title, new Vector2(-120, 44), new Vector2(240, 34), 24, AeroUiTokens.Secondary);
         var valueLabel = AeroHudView.Text(root, "Value", value, new Vector2(-120, 0), new Vector2(240, 58),
             40, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0, 0);
         Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 22, AeroUiTokens.Secondary);
+        FitMetricCard(root);
 
         AddRow(id, title, iconName, root, false);
         return valueLabel;
+    }
+
+    float MaxNextCardContentWidth()
+    {
+        if (route == null || nextValue == null || nextDetail == null) return 0f;
+        float maxW = 0f;
+        for (int i = 0; i < route.Count; i++)
+        {
+            var stop = route.StopAt(i);
+            maxW = Mathf.Max(maxW, nextValue.GetPreferredValues(stop.DisplayName).x);
+            if (stop.NextLegKm > 0f)
+            {
+                string climb = stop.NextClimbMeters > 0 ? $"+{stop.NextClimbMeters}m · " : "";
+                string detail = FormattableString.Invariant($"{climb}{stop.NextLegKm:0.0}km · 示意路线");
+                maxW = Mathf.Max(maxW, nextDetail.GetPreferredValues(detail).x);
+            }
+        }
+        maxW = Mathf.Max(maxW, nextValue.GetPreferredValues(route.NextLegSummary).x);
+        maxW = Mathf.Max(maxW, nextValue.GetPreferredValues("—").x);
+        maxW = Mathf.Max(maxW, nextDetail.GetPreferredValues("示意路线").x);
+        return maxW;
+    }
+
+    void FitMetricCard(RectTransform root, float extraContentWidth = 0f)
+    {
+        if (root == null) return;
+        var title = root.Find("Title")?.GetComponent<TextMeshProUGUI>();
+        var value = root.Find("Value")?.GetComponent<TextMeshProUGUI>();
+        var disclosure = root.Find("Disclosure")?.GetComponent<TextMeshProUGUI>();
+        float maxW = extraContentWidth;
+        if (title != null) maxW = Mathf.Max(maxW, title.GetPreferredValues(title.text).x);
+        if (value != null) maxW = Mathf.Max(maxW, value.GetPreferredValues(value.text).x);
+        if (disclosure != null) maxW = Mathf.Max(maxW, disclosure.GetPreferredValues(disclosure.text).x);
+        float width = Mathf.Clamp(Mathf.Ceil(maxW) + MetricPadX * 2f, MetricMinWidth, MetricMaxWidth);
+        var nextSize = new Vector2(width, MetricMinHeight);
+        if (Mathf.Abs(root.sizeDelta.x - nextSize.x) < .5f && Mathf.Abs(root.sizeDelta.y - nextSize.y) < .5f) return;
+        root.sizeDelta = nextSize;
+        var backing = root.Find("Backing") as RectTransform;
+        if (backing != null) backing.sizeDelta = nextSize;
+        var col = root.GetComponent<BoxCollider>();
+        if (col != null) col.size = new Vector3(width, MetricMinHeight, 3f);
+        float contentW = width - MetricPadX * 2f;
+        foreach (var label in new[] { title, value, disclosure })
+        {
+            if (label == null) continue;
+            var rt = label.rectTransform;
+            rt.anchoredPosition = new Vector2(-width * .5f + MetricPadX, rt.anchoredPosition.y);
+            rt.sizeDelta = new Vector2(contentW, rt.sizeDelta.y);
+        }
+        WidgetResized?.Invoke(root);
     }
 
     void AddDemo(string id, string title, string icon, Vector2 size, Action<RectTransform> build)
@@ -425,6 +482,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             var climb = leg.NextClimbMeters > 0 ? $"+{leg.NextClimbMeters}m · " : "";
             nextDetail.text = FormattableString.Invariant($"{climb}{leg.NextLegKm:0.0}km · 示意路线");
         }
+        FitMetricCard((RectTransform)nextValue.transform.parent, MaxNextCardContentWidth());
         RefreshTabs(null, null);
     }
 
@@ -463,6 +521,11 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         timerValue.text = seconds >= 3600
             ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
             : $"{seconds / 60:00}:{seconds % 60:00}";
+        if (timerValue.text.Length != lastTimerLen)
+        {
+            lastTimerLen = timerValue.text.Length;
+            FitMetricCard((RectTransform)timerValue.transform.parent);
+        }
     }
 
     public void RecallPlacement(){PlacementFixed=false;PlaceCatalog();}

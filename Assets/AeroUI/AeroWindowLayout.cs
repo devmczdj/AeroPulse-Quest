@@ -81,10 +81,12 @@ public class AeroWindowLayout : MonoBehaviour
         return 0;
     }
 
-    bool transientZoom,transientExpanded;
-    float transientCollapseTimer,transientBlend;
-    const float CollapseDelay=.35f;
+    bool transientZoom,transientExpanded,transientResizeVisible;
+    float transientCollapseTimer,transientResizeTimer,transientBlend;
+    const float CollapseDelay=.5f;
     public bool TransientChromeExpanded=>transientExpanded;
+    public bool TransientResizeVisible=>transientResizeVisible||transientExpanded;
+    public bool IsHandleHidden(AeroDragHandle h)=>transientZoom&&!Editing&&h!=null&&h.Resize&&!TransientResizeVisible&&h.PanelId=="zoom";
     float BarWidth(Panel p)=>Mathf.Clamp(((RectTransform)p.Root).rect.width*.72f,240f,300f);
     bool IsTransientZoom(Panel p) => transientZoom && !Editing && p != null && p.Telephoto && p.Root.gameObject.activeSelf;
     public bool HasDailyDraggable => transientZoom && IsTransientZoom(FindPanel("zoom"));
@@ -98,7 +100,7 @@ public class AeroWindowLayout : MonoBehaviour
     }
 
     // Scene teardown may destroy independent canvases before the owner is disabled.
-    public void AbandonForTeardown(){ClearGuides();shortcuts.Clear();transientZoom=transientExpanded=false;transientCollapseTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
+    public void AbandonForTeardown(){ClearGuides();shortcuts.Clear();transientZoom=transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
     public Transform WidgetRoot(string key)=>FindPanel(key)?.Root;
     public Button WidgetClose(string key)=>FindPanel(key)?.Close;
     public AeroWindowAnchor MainAnchor=>main.Anchor;
@@ -187,6 +189,7 @@ public class AeroWindowLayout : MonoBehaviour
         owner.Widgets.Hidden=HideTools;
         owner.Widgets.WidgetCloseRequested=CloseWidget;
         owner.Widgets.WidgetRecallRequested=RecallWidget;
+        owner.Widgets.WidgetResized=SyncPanelFrame;
         owner.Widgets.LayerRequested=ToggleLayer;owner.Widgets.RecallRequested=RecallCatalog;
 owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;ResizeHandle=main.Resize;CompactHandle=small.Move;CompactResizeHandle=small.Resize;DepthHandle=main.Depth;CompactDepthHandle=small.Depth;
         WorldZone=LegacyZone(AeroWindowAnchor.World);ViewZone=LegacyZone(AeroWindowAnchor.View);HandZone=LegacyZone(AeroWindowAnchor.Hand);
@@ -506,7 +509,42 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {if(!Editing)return;if(Dragging&&selected==main)CancelDrag("");EnsureSelection();SetEditUI(true);}
     public void SetPaused(bool value)
     {paused=value;RefreshTools();foreach(var p in panels)SetRendering(p,!value&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));}
-    void ResetTransientChrome(){transientExpanded=false;transientCollapseTimer=transientBlend=0;}
+    void ResetTransientChrome(){transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;}
+    void SyncPanelFrame(Transform root)
+    {
+        if(root==null||panels==null)return;
+        foreach(var p in panels)
+        {
+            if(p.Root!=root)continue;
+            var size=((RectTransform)p.Root).rect.size;
+            var bodyCollider=p.Root.GetComponent<BoxCollider>();
+            if(bodyCollider!=null)bodyCollider.size=new Vector3(size.x,size.y,3f);
+            float barW=BarWidth(p),barY=-size.y*.5f-36f;
+            if(p.ChromeBar!=null)p.ChromeBar.anchoredPosition=new Vector2(0,barY);
+            if(p.Move!=null)((RectTransform)p.Move.transform).anchoredPosition=new Vector2(0,barY);
+            if(p.Depth!=null)((RectTransform)p.Depth.transform).anchoredPosition=new Vector2(-barW*.5f+26f,barY);
+            if(p.Resize!=null)((RectTransform)p.Resize.transform).anchoredPosition=new Vector2(size.x*.5f+26f,-size.y*.5f-26f);
+            if(p.Close!=null)DockClose(p,DockedClose(p));
+            return;
+        }
+    }
+    void SetTransientResizeVisual(Panel p,bool visible,bool isTransient)
+    {
+        if(p.Resize==null)return;
+        p.Resize.gameObject.SetActive(true);
+        var col=p.Resize.GetComponent<BoxCollider>();
+        if(col!=null)col.size=isTransient?new Vector3(88f,88f,8f):new Vector3(52f,52f,8f);
+        var icon=p.Resize.transform.Find("Icon")?.GetComponent<Image>();
+        if(icon!=null)icon.enabled=visible;
+        var img=p.Resize.GetComponent<Image>();
+        if(img!=null)
+        {
+            img.enabled=visible;
+            if(!visible)img.color=Color.clear;
+            else if(p.Resize!=owner.Near?.HoverLeft&&p.Resize!=owner.Near?.HoverRight)
+                img.color=AeroUiTokens.ButtonFill;
+        }
+    }
     bool DockedClose(Panel p)=>p!=main&&p!=small&&(IsTransientZoom(p)||(Editing&&p==selected));
     void DockClose(Panel p,bool docked)
     {
@@ -546,7 +584,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         p.Move.GetComponent<BoxCollider>().size=expanded?new Vector3(barW-100f,56f,8f):new Vector3(barW+32f,72f,8f);
         if(p.BarTag!=null)p.BarTag.enabled=expanded;
         p.Depth.gameObject.SetActive(expanded);
-        p.Resize.gameObject.SetActive(expanded);
+        if(IsTransientZoom(p))SetTransientResizeVisual(p,expanded||transientResizeVisible,true);
+        else SetTransientResizeVisual(p,true,false);
         if(p!=main&&p!=small&&p.Close!=null)
         {
             DockClose(p,true);
@@ -554,21 +593,30 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             p.Close.gameObject.SetActive(expanded);
         }
     }
-    bool IsChromeTarget(Panel p,AeroDragHandle h)=>h!=null&&(h==p.Move||h==p.Depth||h==p.Resize);
+    bool IsBarTarget(Panel p,AeroDragHandle h)=>h!=null&&(h==p.Move||h==p.Depth);
     public void UpdateTransientChrome(AeroDragHandle rayL,AeroDragHandle rayR,Button btnL,Button btnR,float dt)
     {
         if(!transientZoom||Editing)return;
         var p=FindPanel("zoom");
         if(!IsTransientZoom(p)||p.ChromeBar==null)return;
-        bool nearL=owner.Near!=null&&IsChromeTarget(p,owner.Near.HoverLeft);
-        bool nearR=owner.Near!=null&&IsChromeTarget(p,owner.Near.HoverRight);
-        bool hovered=Dragging||nearL||nearR||IsChromeTarget(p,rayL)||IsChromeTarget(p,rayR)||btnL==p.Close||btnR==p.Close;
+        var nearL=owner.Near!=null?owner.Near.HoverLeft:null;
+        var nearR=owner.Near!=null?owner.Near.HoverRight:null;
+        bool barHovered=(Dragging&&!resizing)||IsBarTarget(p,nearL)||IsBarTarget(p,nearR)||IsBarTarget(p,rayL)||IsBarTarget(p,rayR)||btnL==p.Close||btnR==p.Close;
+        bool cornerHovered=(Dragging&&resizing)||nearL==p.Resize||nearR==p.Resize||rayL==p.Resize||rayR==p.Resize;
         bool prevExpanded=transientExpanded;
-        if(hovered){transientExpanded=true;transientCollapseTimer=CollapseDelay;}
+        bool prevResize=TransientResizeVisible;
+        float clampedDt=Mathf.Clamp(dt,0f,.25f);
+        if(barHovered){transientExpanded=true;transientCollapseTimer=CollapseDelay;}
         else if(transientExpanded)
         {
-            transientCollapseTimer-=Mathf.Clamp(dt,0f,.25f);
+            transientCollapseTimer-=clampedDt;
             if(transientCollapseTimer<=0f)transientExpanded=false;
+        }
+        if(cornerHovered){transientResizeVisible=true;transientResizeTimer=CollapseDelay;}
+        else if(transientResizeVisible)
+        {
+            transientResizeTimer-=clampedDt;
+            if(transientResizeTimer<=0f)transientResizeVisible=false;
         }
         float target=transientExpanded?1f:0f;
         float step=Mathf.Clamp01(dt*10f);
@@ -579,6 +627,10 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             ApplyChromeControls(p,transientExpanded);
             Physics.SyncTransforms();
+        }
+        else if(prevResize!=TransientResizeVisible)
+        {
+            SetTransientResizeVisual(p,TransientResizeVisible,true);
         }
         if(!Mathf.Approximately(transientBlend,target))
         {

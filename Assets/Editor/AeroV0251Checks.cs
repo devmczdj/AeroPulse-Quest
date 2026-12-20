@@ -429,11 +429,14 @@ public static class AeroV0251Checks
         Require(rightLine.sharedMaterial.renderQueue>=3500 && rightTip.sharedMaterial.renderQueue>=3500 &&
                 rightLine.sortingOrder>=300 && rightTip.sortingOrder>=300,
                 "Hand ray render order must stay above UI canvases");
-        Require(!layout.TransientChromeExpanded && chromeBar.gameObject.activeInHierarchy &&
+        var resizeIcon=resizeHandle.Find("Icon").GetComponent<Image>();
+        var resizeImage=resizeHandle.GetComponent<Image>();
+        Require(!layout.TransientChromeExpanded && !layout.TransientResizeVisible && chromeBar.gameObject.activeInHierarchy &&
                 orbitHandle.gameObject.activeInHierarchy && orbitHandle.GetComponent<Collider>().enabled &&
-                !depthHandle.gameObject.activeInHierarchy && !resizeHandle.gameObject.activeInHierarchy &&
-                !close.gameObject.activeInHierarchy && !barTag.enabled,
-                "Daily transient chrome should start collapsed to the grab bar");
+                resizeHandle.gameObject.activeInHierarchy && resizeHandle.GetComponent<Collider>().enabled &&
+                !resizeIcon.enabled && !resizeImage.enabled && resizeImage.color.a==0f &&
+                !depthHandle.gameObject.activeInHierarchy && !close.gameObject.activeInHierarchy && !barTag.enabled,
+                "Daily transient chrome should start collapsed with hidden corner resize sensor");
         Require(orbitHandle.GetComponent<Image>().type == Image.Type.Sliced &&
             depthHandle.GetComponent<Image>().type == Image.Type.Sliced &&
             chromeBar.GetComponent<Image>().type == Image.Type.Sliced,
@@ -450,6 +453,16 @@ public static class AeroV0251Checks
         }
         layout.DeltaForChecks=.05f;
         Physics.SyncTransforms();
+        Aim(eye.position,resizeHandle.TransformPoint(new Vector3(16f,-16f,0f))-eye.position,false);
+        Require(layout.TransientResizeVisible && !layout.TransientChromeExpanded && resizeIcon.enabled && resizeImage.enabled,
+            "Hovering bottom-right corner zone did not reveal resize handle independently");
+        layout.UpdateTransientChrome(null,null,null,null,.2f);
+        layout.UpdateTransientChrome(null,null,null,null,.2f);
+        Require(layout.TransientResizeVisible && resizeIcon.enabled && resizeImage.enabled,
+            "Resize handle disappeared before 0.5s hysteresis");
+        layout.UpdateTransientChrome(null,null,null,null,.2f);
+        Require(!layout.TransientResizeVisible && !resizeIcon.enabled && !resizeImage.enabled && resizeImage.color.a==0f,
+            "Resize handle did not hide after 0.5s hysteresis");
         Aim(eye.position,root.position-eye.position,false);
         Require(rightLine.enabled && Vector3.Distance(rightLine.GetPosition(1),root.position)<.05f,
             "Zoom backdrop did not stop hand ray");
@@ -571,11 +584,29 @@ public static class AeroV0251Checks
         hud.DirectTouch.Sample(false,default,false,default,.02f);
         hud.Near.Sample(false,default,default,false,default,default,.02f);
         layout.UpdateTransientChrome(null,null,null,null,.2f);
-        Require(layout.TransientChromeExpanded,"Chrome bar collapsed before 0.35s hysteresis");
-        layout.UpdateTransientChrome(null,null,null,null,.25f);
-        Require(!layout.TransientChromeExpanded && !depthHandle.gameObject.activeInHierarchy &&
-            !resizeHandle.gameObject.activeInHierarchy && !close.gameObject.activeInHierarchy,
-            "Chrome bar did not collapse after 0.35s");
+        layout.UpdateTransientChrome(null,null,null,null,.2f);
+        Require(layout.TransientChromeExpanded,"Chrome bar collapsed before 0.5s hysteresis");
+        layout.UpdateTransientChrome(null,null,null,null,.2f);
+        Require(!layout.TransientChromeExpanded && !layout.TransientResizeVisible &&
+            !depthHandle.gameObject.activeInHierarchy && !resizeIcon.enabled &&
+            !close.gameObject.activeInHierarchy,
+            "Chrome bar did not collapse after 0.5s");
+        var nextRoot=(RectTransform)layout.WidgetRoot("next");
+        bool nextWasOpen=nextRoot.gameObject.activeSelf;
+        nextRoot.gameObject.SetActive(true);
+        hud.Widgets.Refresh();
+        Require(nextRoot.sizeDelta.x>280f && ((RectTransform)nextRoot.Find("Backing")).sizeDelta==nextRoot.sizeDelta,
+            $"Widget_next did not expand responsively: {nextRoot.sizeDelta}");
+        foreach(var name in new[]{"Title","Value","Disclosure"})
+        {
+            var t=nextRoot.Find(name).GetComponent<TMPro.TextMeshProUGUI>();
+            t.ForceMeshUpdate();
+            float leftMargin=t.rectTransform.anchoredPosition.x+nextRoot.rect.width*.5f;
+            float rightMargin=nextRoot.rect.width*.5f-(t.rectTransform.anchoredPosition.x+t.preferredWidth);
+            Require(leftMargin>=19f && rightMargin>=19f,
+                $"Widget_next {name} margin uneven/clipped: left={leftMargin:F1} right={rightMargin:F1}");
+        }
+        nextRoot.gameObject.SetActive(nextWasOpen);
         Physics.SyncTransforms();
         Aim(eye.position,orbitHandle.TransformPoint(new Vector3(0f,30f,0f))-eye.position,false);
         Require(layout.TransientChromeExpanded && close.gameObject.activeInHierarchy,

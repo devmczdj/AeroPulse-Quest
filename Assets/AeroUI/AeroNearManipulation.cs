@@ -200,16 +200,18 @@ public sealed class AeroNearManipulation : MonoBehaviour
         if(!owner.Layout.HasDailyDraggable)return;
         foreach(var t in targets)
             if(t.Image && t!=capturedTarget && owner.Layout.CanDragHandle(t.Handle))
-                t.Image.color=t.Handle==a || t.Handle==b || t.Handle==HoverLeft || t.Handle==HoverRight
-                    ? AeroUiTokens.ButtonHover : t.RestColor;
+                t.Image.color=owner.Layout.IsHandleHidden(t.Handle)?Color.clear
+                    :t.Handle==a || t.Handle==b || t.Handle==HoverLeft || t.Handle==HoverRight
+                        ? AeroUiTokens.ButtonHover : t.RestColor;
     }
 
     void Paint(Target lt, Target rt)
     {
         foreach (var target in targets)
             if (target.Image != null)
-                target.Image.color = target == capturedTarget ? new Color(.13f, .38f, .32f, .98f) :
-                    target == lt || target == rt ? AeroUiTokens.ButtonHover : target.RestColor;
+                target.Image.color = owner != null && owner.Layout != null && owner.Layout.IsHandleHidden(target.Handle) ? Color.clear
+                    : target == capturedTarget ? new Color(.13f, .38f, .32f, .98f)
+                    : target == lt || target == rt ? AeroUiTokens.ButtonHover : target.RestColor;
     }
     static bool Finite(Vector3 p) => !float.IsNaN(p.x) && !float.IsNaN(p.y) && !float.IsNaN(p.z) &&
         !float.IsInfinity(p.x) && !float.IsInfinity(p.y) && !float.IsInfinity(p.z);
