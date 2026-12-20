@@ -16,6 +16,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     public const float SensorHorizontalFov = 60f, SensorVerticalFov = 40f;
     public static AeroTelephotoCamera ActivePan { get; private set; }
     public Button PanSurface { get; private set; }
+    public Button TopCloseButton { get; private set; }
     public bool Panning => panOwner != null;
     public string PanOwner => panOwner;
     public Vector2 PanAngles => panAngles;
@@ -67,7 +68,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
                 case "Backing": part.sizeDelta = size; break;
                 case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
                 case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
-                case "ZoomFreeze": case "AimLock": part.anchoredPosition += delta; break;
+                case "ZoomFreeze": case "AimLock": case "ZoomTopClose": part.anchoredPosition += delta; break;
                 case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
                 case "ZoomWaiting": break;
                 default: part.anchoredPosition -= Vector2.up * delta.y; break;
@@ -255,7 +256,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
 
         two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-170, -115), new Vector2(44, 38), () => SetMagnification(2));
         four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-120, -115), new Vector2(44, 38), () => SetMagnification(4));
-        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(82, 116), new Vector2(44, 38), ToggleFrozen);
+        freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(78, 116), new Vector2(44, 38), ToggleFrozen);
         caption = freeze.GetComponentInChildren<TextMeshProUGUI>();
         caption.fontSize = 15;
         AeroUiIcons.Apply(freeze, "pause", 22);
@@ -278,12 +279,15 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         data.allowXRRendering = false;
         data.renderShadows = false;
         data.renderPostProcessing = false;
-        lockButton=AeroDemoCards.Action(transform,"AimLock","随镜",new Vector2(132,116),new Vector2(44,38),()=>{
+        lockButton=AeroDemoCards.Action(transform,"AimLock","随镜",new Vector2(130,116),new Vector2(44,38),()=>{
             if(Locked){EndPan();Locked=false;panAngles=Vector2.zero;MarkFrameStale();}
             else Lock(AimDirection,Magnification);
         });
         lockButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
         AeroUiIcons.Apply(lockButton, "crosshair", 22);
+        TopCloseButton = AeroDemoCards.Action(transform, "ZoomTopClose", "关闭", new Vector2(182, 116), new Vector2(44, 38), () => {});
+        TopCloseButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
+        AeroUiIcons.Apply(TopCloseButton, "close", 22);
         ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(16,-109),new Vector2(204,40),
             1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
         var value = (RectTransform)ZoomSlider.transform.Find("Value");
@@ -399,6 +403,13 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             : lockHover ? AeroUiTokens.ButtonHover
             : Locked ? new Color(.20f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
         AeroUiIcons.Tint(lockButton, Locked ? AeroUiTokens.Mint : (lockButton.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
+        if (TopCloseButton != null)
+        {
+            TopCloseButton.gameObject.SetActive(!panEditingBlocked);
+            bool topCloseHover = TopCloseButton == hoverLeft || TopCloseButton == hoverRight;
+            TopCloseButton.GetComponent<Image>().color = topCloseHover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
+            AeroUiIcons.Tint(TopCloseButton, topCloseHover ? AeroUiTokens.Mint : AeroUiTokens.Ink);
+        }
         ZoomSlider.SetInteractable(!Frozen);
         two.interactable = four.interactable = !Frozen;
         bool twoSelected = Mathf.Approximately(Magnification, 2f);

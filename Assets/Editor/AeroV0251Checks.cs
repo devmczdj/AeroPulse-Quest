@@ -627,6 +627,11 @@ public static class AeroV0251Checks
             mRoot.gameObject.SetActive(metricWasOpen[i]);
         }
         Physics.SyncTransforms();
+        Require(zoom.TopCloseButton!=null && zoom.TopCloseButton.gameObject.activeInHierarchy,
+            "Telephoto top-right close button missing in daily mode");
+        var topCloseRect=(RectTransform)zoom.TopCloseButton.transform;
+        Require(topCloseRect.anchoredPosition.x+topCloseRect.rect.width*.5f<=((RectTransform)root).rect.xMax+1f,
+            "Telephoto top-right close button clipped past right edge");
         Aim(eye.position,orbitHandle.TransformPoint(new Vector3(0f,30f,0f))-eye.position,false);
         Require(layout.TransientChromeExpanded && close.gameObject.activeInHierarchy,
             "Chrome bar did not re-expand near upper edge of capture zone");
@@ -637,6 +642,10 @@ public static class AeroV0251Checks
         AeroHandRayChecks.Set(MetaAimHand.right,false,false,default,Quaternion.identity);
         Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.HasDailyDraggable &&
             !hud.Profiles.IsDirty && !layout.WidgetClose("heart").gameObject.activeInHierarchy,"Close leaked controls or dirty state");
+        layout.OpenSelection(eye.forward,new Vector2(380,200),3);
+        zoom.TopCloseButton.onClick.Invoke();
+        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.HasDailyDraggable &&
+            !hud.Profiles.IsDirty,"Top-right close button did not close temporary telephoto cleanly");
     }
 
     static float CheckZoom(PinchHudExperiment hud, Camera eye, Transform root, AeroTelephotoCamera zoom)

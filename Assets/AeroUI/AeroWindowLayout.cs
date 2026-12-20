@@ -182,7 +182,9 @@ public class AeroWindowLayout : MonoBehaviour
             panel.MetricOpacity = item.Root.gameObject.AddComponent<CanvasGroup>();
             var size=((RectTransform)item.Root).sizeDelta;
             panel.Close=AeroHudView.ActionButton(item.Root,"CloseWidget_"+item.Id,"关闭",new Vector2(size.x*.5f-24f,size.y*.5f-24f),new Vector2(40,40),new Vector3(48,48,8));AeroUiIcons.Apply(panel.Close,"close",28);
-            string key=item.Id;panel.Close.onClick.AddListener(()=>CloseWidget(key));all.Add(panel);
+            string key=item.Id;panel.Close.onClick.AddListener(()=>CloseWidget(key));
+            if(panel.Telephoto!=null&&panel.Telephoto.TopCloseButton!=null)panel.Telephoto.TopCloseButton.onClick.AddListener(()=>CloseWidget(key));
+            all.Add(panel);
         }
         panels=all.ToArray();
         foreach(var panel in panels){panel.Move.PanelId=panel.Depth.PanelId=panel.Resize.PanelId=panel.Key;if(panel.BarTag!=null)panel.BarTag.text=panel.Title;}
