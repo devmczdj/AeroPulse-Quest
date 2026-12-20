@@ -1035,7 +1035,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                 if(!control)continue;
             }
             // Match visual overlay ordering while retaining the real ray/collider hit.
-            int priority=entry?110:tools?100:ShortcutRank(t);
+            bool quickModal=quick&&owner.Profiles.ActiveModalRoot!=null&&t.IsChildOf(owner.Profiles.ActiveModalRoot);
+            int priority=quickModal?120:entry?110:tools?100:ShortcutRank(t);
             if(!quick&&!entry&&!Editing&&priority<shortcuts.Count&&ShortcutInput&&CoveredByTools(t,hits[i].point))continue;
             if(priority>bestPriority||priority==bestPriority&&hits[i].distance<nearest)
             {bestPriority=priority;nearest=hits[i].distance;hit=hits[i];found=true;}

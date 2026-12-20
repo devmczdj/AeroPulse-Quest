@@ -61,10 +61,10 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         quickRoot.localPosition=new Vector3(0,-.04f,.55f);
         quickRoot.gameObject.SetActive(false);
         listPanel = AeroHudView.NewRect("ProfileList", catalog.ProfilesPage, Vector2.zero, new Vector2(460, 320));
-        var pickerGlass=AeroHudView.AddPanelImage(quickRoot,"PickerGlass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
-            Vector2.zero,new Vector2(486,388),new Color(.025f,.055f,.06f,.96f));
+        var pickerGlass=AeroHudView.AddPanelImage(quickRoot,"PickerGlass",AeroUiSprites.SolidPanel,
+            Vector2.zero,new Vector2(486,388),new Color(.03f,.06f,.065f,1f));
         pickerGlass.type=UnityEngine.UI.Image.Type.Sliced;
-        pickerGlass.pixelsPerUnitMultiplier=8;
+        pickerGlass.pixelsPerUnitMultiplier=3f;
         activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 141), new Vector2(448, 32), 23);
         stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 109), new Vector2(448, 30), 22);
         for (int i = 0; i < rows.Length; i++)
@@ -128,7 +128,9 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     public bool AllowButton(UnityEngine.UI.Button button) =>
         (KeyboardEscapeMode ? button == nameCancelButton : !KeyboardEscapeMode) &&
-        (!ModalOpen || (button != null && ActiveModalRoot != null && button.transform.IsChildOf(ActiveModalRoot)));
+        (!ModalOpen || (button != null && (
+            (ActiveModalRoot != null && button.transform.IsChildOf(ActiveModalRoot)) ||
+            (Picking && owner != null && owner.ToolsEntry != null && button == owner.ToolsEntry.DockButton("profiles")))));
 
     public void MarkChanged()
     {
@@ -183,6 +185,12 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         message = "名称已更新"; Refresh(); CompleteToolAction(); return true;
     }
 
+    public void ToggleQuickPicker()
+    {
+        if (QuickOpen) CancelModal();
+        else OpenPicker();
+    }
+
     public void OpenPicker()
     {
         if(owner.Layout.Editing || owner.Layout.Dragging || ModalOpen)return;
@@ -220,28 +228,6 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         renameButton.gameObject.SetActive(!value);
         SetModalState();
         Refresh();
-    }
-
-    public void QuickSwitch()
-    {
-        if (owner.Layout.Editing || ModalOpen || owner.Layout.Dragging) return;
-        var profiles = Store.Data.profiles;
-        if (profiles.Length == 0)
-        {
-            OpenPicker();
-            owner.Feedback.Notify("请先保存布局档案");
-            return;
-        }
-        int index = Array.FindIndex(profiles, p => p.id == Store.Data.activeId);
-        var next = profiles[(index + 1) % profiles.Length];
-        if (next.id == Store.Data.activeId) { owner.Feedback.Notify("当前档案 · " + next.name); return; }
-        if (IsDirty)
-        {
-            ShowQuickPage();
-            RequestActivate(next.id);
-            return;
-        }
-        if (Activate(next.id)) owner.Feedback.Notify("已启用 · " + next.name);
     }
 
     public void RequestActivate(string id)
@@ -303,6 +289,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         if(index>=Store.Data.profiles.Length)return;
         var id=Store.Data.profiles[index].id;
         if(!Picking){RequestActivate(id);return;}
+        if(id==Store.Data.activeId){CancelModal();return;}
         if(!IsDirty)
         {
             if(Activate(id)){SetPicker(false);ReturnToDaily();}

@@ -835,40 +835,36 @@ public static class AeroV0251Checks
             {
                 var profiles = hud.Profiles;
                 var snapshot = hud.Layout.CaptureLayout();
-                profiles.QuickSwitch();
-                Require(!hud.Layout.Editing && profiles.Picking,"Empty profile list entered editing");
-                hud.ActivateButton(profiles.ActiveModalRoot.Find("ManageProfiles").GetComponent<UnityEngine.UI.Button>());
-                Require(hud.Layout.Editing && !profiles.ModalOpen,"Manage button did not enter editor");
-                hud.Layout.EndEdit();
-                var heart = Array.Find(snapshot.panels,p=>p.id=="heart");
-                heart.visible=true;
-                Require(profiles.Store.TryAdd("A",snapshot,out var a),"Cannot save A");
-                profiles.QuickSwitch();
-                Require(!hud.Layout.Editing && profiles.Store.Data.activeId==a.id,"Single profile changed mode");
-                var other=AeroLayoutProfileStore.Clone(snapshot);
-                Array.Find(other.panels,p=>p.id=="heart").visible=false;
-                Require(profiles.Store.TryAdd("B",other,out var b),"Cannot save B");
-                Require(tools.TogglePin("profiles"),"Cannot pin profiles");
+                Require(tools.TogglePin("profiles"), "Cannot pin profiles");
                 tools.ReloadShortcutsForChecks();
-                Require(tools.IsPinned("profiles"),"Lost profile shortcut after reload");
-                tools.DockButton("profiles").onClick.Invoke();
-                Require(!hud.Layout.Editing && profiles.Store.Data.activeId==a.id,"Dock failed to cycle profiles");
+                Require(tools.IsPinned("profiles"), "Lost profile shortcut after reload");
                 var key = tools.DockButton("profiles").transform;
-                var ring = key.Find("ProfileHold").GetComponent<Image>();
+                Require(key.Find("ProfileHold") == null, "Legacy ProfileHold ring should be removed");
+                tools.DockButton("profiles").onClick.Invoke();
+                Require(!hud.Layout.Editing && profiles.QuickOpen && profiles.Picking,
+                    "Empty profile list did not open quick picker directly");
+                hud.ActivateButton(profiles.ActiveModalRoot.Find("ManageProfiles").GetComponent<UnityEngine.UI.Button>());
+                Require(hud.Layout.Editing && !profiles.ModalOpen, "Manage button did not enter editor");
+                hud.Layout.EndEdit();
+                var heart = Array.Find(snapshot.panels, p => p.id == "heart");
+                heart.visible = true;
+                Require(profiles.Store.TryAdd("A", snapshot, out var a), "Cannot save A");
+                var other = AeroLayoutProfileStore.Clone(snapshot);
+                Array.Find(other.panels, p => p.id == "heart").visible = false;
+                Require(profiles.Store.TryAdd("B", other, out var b), "Cannot save B");
+
                 void Touch(Vector3 tip) => hud.DirectTouch.Sample(true, tip, false, default, .1f);
                 var press = key.position + key.forward * .002f;
                 Touch(key.position - key.forward * .035f);
-                for (int i = 0; i < 4; i++) Touch(press);
-                Require(ring.enabled && ring.fillAmount > .4f && ring.fillAmount < .7f, "Touch progress missing");
-                eye.rotation = Quaternion.LookRotation(key.position - eye.position);
-                AeroJourneyCapture.Save("Logs/Preview/settings-Hold.png");
-                eye.rotation = savedRot;
-                Touch(press + key.right * .1f);
                 Touch(press);
+                Require(profiles.QuickOpen && profiles.Picking && !hud.Layout.Editing,
+                    "Single direct touch did not open quick profile picker immediately");
                 Touch(key.position - key.forward * .035f);
-                Require(!ring.enabled && !profiles.Picking && profiles.Store.Data.activeId == a.id,
-                    "Leaving button triggered touch shortcut");
+                Touch(press);
+                Require(!profiles.QuickOpen && !profiles.ModalOpen,
+                    "Second direct touch did not close quick profile picker");
                 hud.DirectTouch.Sample(false, default, false, default, .02f);
+
                 void Aim(Vector3 point, bool pressed)
                 {
                     AeroHandRayChecks.Frame(MetaAimHand.left, eye.position, Quaternion.LookRotation(point - eye.position), pressed, eye.parent);
@@ -876,62 +872,83 @@ public static class AeroV0251Checks
                 }
                 Aim(key.position, false);
                 Aim(key.position, true);
-                hud.StepProfileHold(true, true, .1f);
-                hud.StepProfileHold(true, true, .1f);
-                Aim(key.position + eye.up * .2f, true);
-                Require(!ring.enabled, "Ray did not cancel when leaving shortcut");
-                Aim(key.position, false);
-                Require(!profiles.Picking && profiles.Store.Data.activeId == a.id, "Cancelled ray cycled profiles");
+                Require(profiles.QuickOpen && profiles.Picking,
+                    "Single ray pinch did not open quick profile picker immediately");
                 AeroHandRayChecks.Set(MetaAimHand.left, false, false, Vector3.zero, Quaternion.identity);
-                hud.StepProfileHold(true,true,.1f);
-                Require(hud.StepProfileHold(false,false,.02f)&&profiles.Store.Data.activeId==a.id&&!hud.Layout.Editing,"Tracking loss switched layout");
-                for(int i=0;i<5;i++)Require(!hud.StepProfileHold(true,true,.1f),"Early picker");
-                Require(hud.StepProfileHold(true,true,.1f)&&profiles.Picking&&!ring.enabled,"Picker failed or left progress visible");
-                Require(!hud.Layout.Editing && profiles.QuickOpen && !hud.Widgets.IsOpen,"Picker entered editing");
+                hud.ProcessInput();
                 hud.ActivateButton(profiles.ActiveModalRoot.Find("DismissPicker").GetComponent<UnityEngine.UI.Button>());
-                hud.Layout.OpenSelection(Camera.main.transform.forward,new Vector2(380,200),3);
-                var oldPos=hud.Widgets.CatalogRoot.position;
-                hud.Widgets.CatalogRoot.position=Camera.main.transform.position-Camera.main.transform.forward;
+
+                hud.Layout.OpenSelection(Camera.main.transform.forward, new Vector2(380, 200), 3);
+                var oldPos = hud.Widgets.CatalogRoot.position;
+                hud.Widgets.CatalogRoot.position = Camera.main.transform.position - Camera.main.transform.forward;
                 profiles.OpenPicker();
-                Require(Camera.main.WorldToViewportPoint(profiles.ActiveModalRoot.position).z>0,"Picker behind user");
+                Require(Camera.main.WorldToViewportPoint(profiles.ActiveModalRoot.position).z > 0, "Picker behind user");
                 hud.ActivateButton(profiles.ActiveModalRoot.Find("DismissPicker").GetComponent<UnityEngine.UI.Button>());
-                Require(hud.Layout.HasDailyDraggable && !profiles.ModalOpen,"Picker cancel lost temporary zoom");
-                hud.Widgets.CatalogRoot.position=oldPos;
+                Require(hud.Layout.HasDailyDraggable && !profiles.ModalOpen, "Picker cancel lost temporary zoom");
+                hud.Widgets.CatalogRoot.position = oldPos;
+
                 profiles.OpenPicker();
                 AeroJourneyCapture.Save("Logs/Preview/settings-Picker.png");
-                var choice=profiles.ActiveModalRoot.Find("ProfileRow1");
-                var rayToChoice=new Ray(Camera.main.transform.position,choice.position-Camera.main.transform.position);
-                Require(hud.Layout.Raycast(rayToChoice,3f,out var choiceHit) && choiceHit.transform==choice,"Picker blocked by scene");
+                Require(!profiles.ActiveModalRoot.Find("ProfileRow1").GetComponent<UnityEngine.UI.Button>().interactable,
+                    "Active row B should not be interactable");
+                var choice = profiles.ActiveModalRoot.Find("ProfileRow0");
+                var rayToChoice = new Ray(Camera.main.transform.position, choice.position - Camera.main.transform.position);
+                Require(hud.Layout.Raycast(rayToChoice, 3f, out var choiceHit) && choiceHit.transform == choice,
+                    "Picker blocked by scene");
                 hud.ActivateButton(choiceHit.collider.GetComponent<UnityEngine.UI.Button>());
-                Require(!hud.Layout.Editing && profiles.Store.Data.activeId==b.id,"Picker failed to select and return");
-                hud.StepProfileHold(true,false,.02f);
-                Require(profiles.Store.Data.activeId==a.id,"Short tap failed");
+                Require(!hud.Layout.Editing && !profiles.QuickOpen && profiles.Store.Data.activeId == a.id &&
+                    hud.Layout.WidgetRoot("heart").gameObject.activeSelf,
+                    "Picker failed to switch B->A and return");
+
+                tools.DockButton("profiles").onClick.Invoke();
+                Require(profiles.QuickOpen && profiles.Picking, "Dock failed to reopen picker after switch");
+                hud.ActivateButton(profiles.ActiveModalRoot.Find("ProfileRow1").GetComponent<UnityEngine.UI.Button>());
+                Require(!hud.Layout.Editing && !profiles.QuickOpen && profiles.Store.Data.activeId == b.id &&
+                    !hud.Layout.WidgetRoot("heart").gameObject.activeSelf,
+                    "Repeat picker switch A->B failed");
+
                 profiles.MarkChanged();
                 tools.DockButton("profiles").onClick.Invoke();
-                Require(profiles.ModalOpen && profiles.Store.Data.activeId==a.id,"Dirty layout silently replaced");
+                Require(profiles.QuickOpen && profiles.Picking, "Dirty layout failed to open picker");
+                Require(!profiles.ActiveModalRoot.Find("ProfileRow1").GetComponent<UnityEngine.UI.Button>().interactable,
+                    "Active row B should stay disabled while dirty");
+                hud.ActivateButton(profiles.ActiveModalRoot.Find("ProfileRow0").GetComponent<UnityEngine.UI.Button>());
+                Require(profiles.ModalOpen && !profiles.Picking && profiles.Store.Data.activeId == b.id,
+                    "Dirty layout did not open confirm modal");
                 AeroJourneyCapture.Save("Logs/Preview/settings-QuickConfirm.png");
-                profiles.ResolveSwitch(false,true);
-                Require(!hud.Layout.Editing && profiles.IsDirty && profiles.Store.Data.activeId==a.id,"Cancel leaked editing");
-                profiles.QuickSwitch(); profiles.ResolveSwitch(true);
-                Require(!hud.Layout.Editing && !profiles.IsDirty && profiles.Store.Data.activeId==b.id &&
-                    !hud.Layout.WidgetRoot("heart").gameObject.activeSelf,"Save and switch did not apply B");
-                profiles.MarkChanged(); profiles.QuickSwitch(); profiles.ResolveSwitch(false);
-                Require(!hud.Layout.Editing && hud.Layout.WidgetRoot("heart").gameObject.activeSelf,"Discard failed to restore A");
-                hud.OpenLayoutProfiles(); profiles.MarkChanged(); profiles.RequestActivate(b.id); profiles.ResolveSwitch(false,true);
-                Require(hud.Layout.Editing,"Manual edit closed unexpectedly");
+                profiles.ResolveSwitch(false, true);
+                Require(!hud.Layout.Editing && profiles.IsDirty && profiles.Store.Data.activeId == b.id,
+                    "Cancel leaked editing");
+
+                profiles.OpenPicker();
+                hud.ActivateButton(profiles.ActiveModalRoot.Find("ProfileRow0").GetComponent<UnityEngine.UI.Button>());
+                profiles.ResolveSwitch(true);
+                Require(!hud.Layout.Editing && !profiles.IsDirty && profiles.Store.Data.activeId == a.id &&
+                    hud.Layout.WidgetRoot("heart").gameObject.activeSelf, "Save and switch did not apply A");
+
+                profiles.MarkChanged();
+                profiles.OpenPicker();
+                hud.ActivateButton(profiles.ActiveModalRoot.Find("ProfileRow1").GetComponent<UnityEngine.UI.Button>());
+                profiles.ResolveSwitch(false);
+                Require(!hud.Layout.Editing && profiles.Store.Data.activeId == b.id &&
+                    !hud.Layout.WidgetRoot("heart").gameObject.activeSelf, "Discard failed to restore B");
+
+                hud.OpenLayoutProfiles(); profiles.MarkChanged(); profiles.RequestActivate(a.id); profiles.ResolveSwitch(false, true);
+                Require(hud.Layout.Editing, "Manual edit closed unexpectedly");
                 hud.Layout.EndEdit();
-                for(int i=2;i<AeroLayoutProfileStore.MaxProfiles;i++)
-                    Require(profiles.Store.TryAdd("P"+i,other,out _),"Cannot fill profile list");
-                profiles.QuickSwitch(); profiles.ResolveSwitch(false);
-                Require(profiles.Store.Data.activeId==a.id && !hud.Layout.Editing,"Full list did not wrap");
-                Directory.CreateDirectory(quickPath+".tmp");
+
+                Directory.CreateDirectory(quickPath + ".tmp");
                 try
                 {
-                    profiles.QuickSwitch();
-                    Require(!string.IsNullOrEmpty(profiles.Store.LastError) && profiles.Store.Data.activeId==a.id &&
-                        hud.Layout.WidgetRoot("heart").gameObject.activeSelf && !hud.Layout.Editing,"Failed write lost active layout");
+                    profiles.OpenPicker();
+                    hud.ActivateButton(profiles.ActiveModalRoot.Find("ProfileRow0").GetComponent<UnityEngine.UI.Button>());
+                    if (profiles.ModalOpen && !profiles.Picking) profiles.ResolveSwitch(false);
+                    Require(!string.IsNullOrEmpty(profiles.Store.LastError) && profiles.Store.Data.activeId == b.id &&
+                        !hud.Layout.WidgetRoot("heart").gameObject.activeSelf && !hud.Layout.Editing,
+                        "Failed write lost active layout");
+                    profiles.EndEditing();
                 }
-                finally { Directory.Delete(quickPath+".tmp"); }
+                finally { Directory.Delete(quickPath + ".tmp"); }
             }
             foreach (var label in tools.Root.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {

@@ -116,15 +116,6 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         preview.gameObject.SetActive(false);
     }
 
-    Image holdRing;
-    static Sprite ringSprite;
-    public void ShowProfileHold(float progress)
-    {
-        if (!holdRing) return;
-        holdRing.enabled = progress > 0;
-        holdRing.fillAmount = progress;
-    }
-
     void BuildDock()
     {
         dockButtons[0] = BoxTool;
@@ -136,18 +127,6 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
             dockButtons[i] = MakeIconAction(dock, "RightShortcut_" + id, spec.Label, spec.Icon, Vector2.zero,
                 new Vector2(CellW, CellH), 24, () => RunShortcut(id));
         }
-        if (!ringSprite)
-        {
-            var texture = GazeInteractor.MakeRingTexture();
-            ringSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Vector2.one * .5f);
-        }
-        holdRing = AeroHudView.AddPanelImage(DockButton("profiles").transform, "ProfileHold",
-            ringSprite, Vector2.zero, Vector2.one * CellH, AeroUiTokens.Mint);
-        holdRing.raycastTarget = false;
-        holdRing.type = Image.Type.Filled;
-        holdRing.fillMethod = Image.FillMethod.Radial360;
-        holdRing.fillOrigin = (int)Image.Origin360.Top;
-        ShowProfileHold(0);
         LoadShortcuts();
     }
 
@@ -156,7 +135,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         if (owner == null || unavailable || owner.Layout.Editing) return;
         switch (id)
         {
-            case "profiles": owner.Profiles.QuickSwitch(); break;
+            case "profiles": owner.Profiles.ToggleQuickPicker(); break;
             case "hud": owner.ToggleFromHand(); break;
             case "sky": owner.ToggleSkyMap(); break;
             case "zoom": owner.ToggleDailyWidget("zoom"); break;
@@ -175,6 +154,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         {
             case "box": return Selecting;
             case "fov": return Lab != null && (Lab.HasVisibleUi || Lab.Selected >= 0);
+            case "profiles": return owner.Profiles != null && owner.Profiles.QuickOpen;
             case "hud": return owner.IsCardOpen;
             case "sky": return owner.Sky != null && owner.Sky.Visible;
             case "zoom": return owner.Layout != null && owner.Layout.WidgetRoot("zoom").gameObject.activeSelf;
@@ -333,7 +313,7 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
     bool Blocked => !owner.Layout.Editing || unavailable;
     bool unavailable => paused || owner == null || !owner.isActiveAndEnabled || owner.Layout == null ||
         owner.Layout.Dragging || AeroValueSlider.Active != null ||
-        owner.Profiles != null && (owner.Profiles.ModalOpen || owner.Profiles.KeyboardEscapeMode);
+        owner.Profiles != null && ((owner.Profiles.ModalOpen && !owner.Profiles.Picking) || owner.Profiles.KeyboardEscapeMode);
 
     public void Initialize(Camera camera, PinchHudExperiment hud)
     {
