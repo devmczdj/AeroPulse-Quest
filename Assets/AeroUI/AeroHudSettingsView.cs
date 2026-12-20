@@ -15,6 +15,10 @@ public class AeroHudSettingsView : MonoBehaviour
     public AeroValueSlider HeightSlider { get; private set; }
     public UnityEngine.UI.Button EditShortcutsButton, DoneShortcutsButton;
     RectTransform shortcutEditor;
+    public UnityEngine.UI.Button MotionButton;
+    public UnityEngine.UI.Button[] RetreatOptions, ReturnOptions, SimulationOptions;
+    public AeroValueSlider SpeedSlider;
+    RectTransform motion;
     RectTransform detail,systemReset,about,debugPanel,bindings,choices;
     PinchHudExperiment.ResetScope pending;
     TextMeshProUGUI resetTitle,resetText,choiceTitle;
@@ -175,9 +179,10 @@ public class AeroHudSettingsView : MonoBehaviour
         view.EditCardButton=view.Button(layout,"EditCard","编辑位置",new Vector2(16,-54),new Vector2(232,52));
         view.EditCardButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.Layout.BeginEdit(false);});
 
-        view.ProfilesButton=view.Button(layout,"LayoutProfiles","布局档案",new Vector2(-106,-120),new Vector2(476,48));
+        view.ProfilesButton=view.Button(layout,"LayoutProfiles","布局档案",new Vector2(-228,-120),new Vector2(232,48));
         AeroUiIcons.Label(view.ProfilesButton,"browser","布局档案",22,24);
         view.ProfilesButton.onClick.AddListener(()=>view.owner.OpenLayoutProfiles());
+        view.BuildMotion(root, layout);
         view.BuildSystem(root);
         view.BuildBindings(root);
 
@@ -196,6 +201,37 @@ public class AeroHudSettingsView : MonoBehaviour
     }
 
     RectTransform Panel(Transform root,string name)=>AeroHudView.NewRect(name,root,new Vector2(106,-20),new Vector2(476,308));
+    void BuildMotion(Transform root, Transform layout)
+    {
+        motion = AeroHudView.NewRect("MotionSettings", root, pages[2].anchoredPosition, pages[2].sizeDelta);
+        MotionButton = Button(layout,"MotionOptions","运动隐退",new Vector2(16,-120),new Vector2(232,48));
+        AeroUiIcons.Label(MotionButton,"fast-forward","运动隐退",22,24);
+        MotionButton.onClick.AddListener(() => ShowDetail(motion));
+        Heading(motion,"RetreatTitle","运动隐退",122);
+        RetreatOptions = Options(motion,"Retreat",new[]{"关闭","开启"},122);
+        Heading(motion,"SpeedTitle","触发速度",54);
+        SpeedSlider = AeroValueSlider.Build(motion,"RetreatSpeed",new Vector2(-16,45),new Vector2(296,40),
+            .6f,2.5f,1.2f,.1f,value=>value.ToString("F1")+" m/s",
+            value=>{owner.Layout.ConfigureMotion(true,value,owner.Layout.CatchUp); Refresh();});
+        Heading(motion,"ReturnTitle","恢复方式",-20);
+        ReturnOptions = Options(motion,"ReturnStyle",new[]{"显示","追上"},-20);
+        Heading(motion,"SimulationTitle","模拟行进",-84);
+        SimulationOptions = Options(motion,"MotionSimulation",new[]{"关闭","开启"},-84);
+        Text(motion,"MotionNote","仅环境跟随组件 · 停止后自动恢复",new Vector2(-344,-138),
+            new Vector2(476,34),20,AeroUiTokens.Secondary);
+        for (int i = 0; i < 2; i++)
+        {
+            bool on = i == 1;
+            RetreatOptions[i].onClick.AddListener(() => {
+                owner.Layout.ConfigureMotion(on, owner.Layout.RetreatSpeed, owner.Layout.CatchUp); Refresh();
+            });
+            ReturnOptions[i].onClick.AddListener(() => {
+                owner.Layout.ConfigureMotion(true, owner.Layout.RetreatSpeed, on); Refresh();
+            });
+            SimulationOptions[i].onClick.AddListener(() => { owner.Layout.SimulateMotion(on); Refresh(); });
+        }
+    }
+
     void BuildSystem(Transform root)
     {
         var system=pages[3];
@@ -374,6 +410,7 @@ public class AeroHudSettingsView : MonoBehaviour
         about.gameObject.SetActive(detail==about);
         bindings.gameObject.SetActive(detail==bindings);
         choices.gameObject.SetActive(detail==choices);
+        motion.gameObject.SetActive(detail==motion);
     }
     void OnEnable() { if(systemReset){ApplyVisibility();Refresh();} }
     void OnDisable() { detail=null;ResetConfirmationOpen=false; }
@@ -425,6 +462,17 @@ public class AeroHudSettingsView : MonoBehaviour
                 RefreshGlassTransparency();
             }
             bool attached=owner.Layout.MainAnchor==AeroWindowAnchor.Hand||owner.Layout.MainAnchor==AeroWindowAnchor.View;
+            if (detail == motion)
+            {
+                var layout = owner.Layout;
+                Select(RetreatOptions, layout.RetreatEnabled ? 1 : 0);
+                Select(ReturnOptions, layout.CatchUp ? 1 : 0);
+                Select(SimulationOptions, layout.SimulatingMotion ? 1 : 0);
+                SpeedSlider.SetValueWithoutNotify(layout.RetreatSpeed);
+                SpeedSlider.SetInteractable(layout.RetreatEnabled);
+                foreach (var button in ReturnOptions) button.interactable = layout.RetreatEnabled;
+                foreach (var button in SimulationOptions) button.interactable = layout.RetreatEnabled;
+            }
             Select(ModeOptions,attached?-1:(int)owner.Follow.Mode);
             foreach(var mode in ModeOptions)mode.interactable=!attached;
             CurrentModeLabel.text=owner.Layout.MainAnchor==AeroWindowAnchor.Hand?"随左手：用编辑中的离手调整。":

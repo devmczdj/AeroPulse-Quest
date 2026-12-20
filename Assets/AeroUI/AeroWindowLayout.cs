@@ -190,6 +190,9 @@ public class AeroWindowLayout : MonoBehaviour
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
         public RectTransform ChromeBar;public Image ChromeBarImage;public TextMeshProUGUI BarTag;
         public CanvasGroup MetricOpacity;
+        public float Retreat, ReturnDelay;
+        public Vector3 Departure;
+        public bool Hidden;
         public AeroTelephotoCamera Telephoto;
         public Transform[] Detail;
         public bool Reduced;
@@ -220,6 +223,9 @@ public class AeroWindowLayout : MonoBehaviour
     public void Initialize(PinchHudExperiment hud,Camera camera,Transform detail,Transform sky)
     {
         owner=hud;eye=camera;
+        RetreatEnabled = PlayerPrefs.GetInt(RetreatKey, 1) != 0;
+        CatchUp = PlayerPrefs.GetInt(RetreatKey + ".Chase", 1) != 0;
+        RetreatSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(RetreatKey + ".Speed", 1.2f), .6f, 2.5f);
         ShortcutFront=PlayerPrefs.GetInt(FrontKey,1)!=0;
         PreferShortcutInput=PlayerPrefs.GetInt(InputKey,1)!=0;
         main=MakePanel(detail,owner.Follow,AeroWindowAnchor.Follow,false);
@@ -345,6 +351,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void BeginEdit(bool isSky)
     {
         if(isSky){owner.RecenterSky();return;}if(Dragging)CancelDrag("");
+        ResetMotion();
         UndockMainFromPalm(false);
         CancelAllGenies();
         if(!Editing&&owner.IsCardOpen){owner.ShowDetailForLayout();selected=main;}
@@ -572,6 +579,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void OpenSelection(Vector3 aim,Vector2 extent,float power,Vector3? boxWorldCenter,Vector2 boxWorldSize)
     {
         var panel=FindPanel("zoom");
+        if (panel.Retreat > 0) FinishMotion(panel);
         AeroWindowGenie.Cancel(panel.Root);
         owner.Widgets.SetItemVisible("zoom",true);
         panel.Anchor=AeroWindowAnchor.View;
@@ -623,7 +631,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(!Editing)return;EnsureSelection();SetEditUI(true);
     }
     public void SetPaused(bool value)
-    {paused=value;RefreshTools();foreach(var p in panels)SetRendering(p,!value&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));}
+    {paused=value;if(value)ResetMotion();RefreshTools();foreach(var p in panels)SetRendering(p,!value&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));}
     void ResetTransientChrome(){FindPanel("zoom").Chrome.Reset();}
     void SyncPanelFrame(Transform root)
     {
@@ -1094,6 +1102,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             bool want = Array.IndexOf(keep, p.Key) >= 0;
             bool isOn = p.Root.gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(p.Root);
             if (want == isOn) continue;
+            if (p.Retreat > 0) FinishMotion(p);
             if (want)
             {
                 AeroWindowGenie.Cancel(p.Root);
@@ -1152,18 +1161,19 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         Physics.SyncTransforms();
     }
 
-    public void ResetAll(){UndockMainFromPalm(false);ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
+    public void ResetAll(){ResetMotion();UndockMainFromPalm(false);ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
+        show &= !p.Hidden;
         show&=!Editing||LayerEnabled(LayerOf(p))||p==main;p.Canvas.enabled=show;if(p.Telephoto!=null)p.Telephoto.SetCanvasVisible(show);
         if(p.Colliders==null)p.Colliders=p.Root.GetComponentsInChildren<Collider>(true);
         foreach(var c in p.Colliders)
             if(c!=null&&!c.transform.IsChildOf(toolbar))
             {
                 if(p.Telephoto!=null&&p.Telephoto.PanSurface!=null&&c.gameObject==p.Telephoto.PanSurface.gameObject)
-                    c.enabled=show&&p.Telephoto.CanPan;
+                    c.enabled=show&&p.Retreat==0&&p.Telephoto.CanPan;
                 else
-                    c.enabled=show&&(Editing||p==main||p==small||
+                    c.enabled=show&&p.Retreat==0&&(Editing||p==main||p==small||
                         IsTransientZoom(p)&&(c.GetComponent<AeroDragHandle>()||c.gameObject==p.Close.gameObject)||
                         p.Interactive&&(c.gameObject==p.Root.gameObject||c.TryGetComponent<Button>(out var button)&&button!=p.Body&&button!=p.Close));
             }
@@ -1177,6 +1187,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         owner.Widgets.SetHandAvailable(owner.HandEntry.AnchorTracked);
         foreach(var p in panels)
         {
+            if (p.Retreat > 0) continue;
             if(p.Anchor==AeroWindowAnchor.Hand)
             {
                 bool tracked=owner.HandEntry.AnchorTracked;
@@ -1208,12 +1219,116 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
         if(Editing)RefreshEditor();
     }
+    const string RetreatKey = "AeroPulse.MotionRetreat";
+    public bool RetreatEnabled { get; private set; } = true;
+    public bool CatchUp { get; private set; } = true;
+    public float RetreatSpeed { get; private set; } = 1.2f;
+    public bool SimulatingMotion { get; private set; }
+    bool movingFast, sampledHead;
+    Vector3 previousHead;
+    float filteredSpeed, sustained;
+
+    public void ConfigureMotion(bool enabled, float threshold, bool chase)
+    {
+        RetreatEnabled = enabled;
+        RetreatSpeed = Mathf.Clamp(threshold, .6f, 2.5f);
+        CatchUp = chase;
+        PlayerPrefs.SetInt(RetreatKey, enabled ? 1 : 0);
+        PlayerPrefs.SetFloat(RetreatKey + ".Speed", RetreatSpeed);
+        PlayerPrefs.SetInt(RetreatKey + ".Chase", chase ? 1 : 0);
+        PlayerPrefs.Save();
+        if (!enabled) ResetMotion();
+    }
+
+    public void SimulateMotion(bool moving)
+    {
+        SimulatingMotion = moving && RetreatEnabled;
+        sampledHead = false;
+        sustained = 0;
+    }
+
+    void ResetMotion()
+    {
+        SimulatingMotion = movingFast = sampledHead = false;
+        sustained = filteredSpeed = 0;
+        foreach (var p in panels)
+            if (p.Retreat > 0) FinishMotion(p);
+    }
+
+    void FinishMotion(Panel p)
+    {
+        p.Retreat = p.ReturnDelay = 0;
+        p.Hidden = false;
+        p.MetricOpacity.alpha = 1;
+        p.Follow.ResumeAtView();
+        SetRendering(p, !paused);
+        if (!paused) owner.Widgets.RefreshReadouts();
+    }
+
+    public void SampleMotion(Vector3 head, bool tracked, float dt)
+    {
+        if (!RetreatEnabled || Editing || paused) return;
+        if (!tracked || dt <= 0 || dt > .25f) { ResetMotion(); return; }
+        head.y = 0;
+        float speed = sampledHead ? Vector3.Distance(head, previousHead) / dt : 0;
+        previousHead = head;
+        sampledHead = true;
+        // Ignore tracking-origin jumps. Simulated speed never feeds session data.
+        if (speed > 12f || float.IsNaN(speed)) { ResetMotion(); return; }
+        filteredSpeed = Mathf.Lerp(filteredSpeed, SimulatingMotion ? 3f : speed, 1f - Mathf.Exp(-dt / .14f));
+        bool crossing = movingFast ? filteredSpeed <= .3f : filteredSpeed >= RetreatSpeed;
+        sustained = crossing ? sustained + dt : 0f;
+        if (sustained < (movingFast ? .6f : .4f)) return;
+        movingFast = !movingFast;
+        sustained = 0;
+        if (!movingFast)
+        {
+            float delay = 0;
+            foreach (var p in panels)
+                if (p.Retreat > 0) { p.ReturnDelay = delay; delay += .06f; }
+        }
+    }
+
+    bool AnimateMotion(Panel p, float dt, bool busy)
+    {
+        if (p.Retreat == 0 && (!movingFast || busy || !p.MetricOpacity || !p.Root.gameObject.activeSelf ||
+            p.Follow.Mode == HudSoftFollow.FollowMode.Fixed || IsTransientZoom(p) || shortcuts.Contains(p.Canvas))) return false;
+        if (!p.Root.gameObject.activeSelf) { FinishMotion(p); return false; }
+        if (movingFast && p.Hidden) return true;
+        if (!movingFast && p.ReturnDelay > 0) { p.ReturnDelay -= dt; return true; }
+        bool start = p.Retreat == 0;
+        p.Retreat = Mathf.MoveTowards(p.Retreat, movingFast ? 1 : 0, dt / (movingFast ? .35f : .65f));
+        if (p.Retreat <= 0) { FinishMotion(p); return true; }
+        bool hide = p.Retreat >= 1;
+        if (start) p.Departure = p.Root.position;
+        if (start || hide != p.Hidden)
+        {
+            p.Hidden = hide;
+            SetRendering(p, !paused);
+        }
+        if (p.Hidden) return true;
+        float t = Mathf.SmoothStep(0, 1, p.Retreat);
+        var offset = p.Follow.Offset.position;
+        // Approach from the edge of the view without crossing the eye plane.
+        if (CatchUp)
+        {
+            offset.x += (offset.x < 0 ? -1 : 1) * offset.magnitude * 1.2f * t;
+            offset.z += .25f * t;
+        }
+        Vector3 target = eye.transform.position + p.Follow.ViewRotation() * offset;
+        if (movingFast) target = CatchUp ? Vector3.Lerp(p.Departure, target, t) : p.Departure;
+        p.Root.SetPositionAndRotation(target, eye.transform.rotation);
+        p.MetricOpacity.alpha = 1 - t;
+        return true;
+    }
+
     public void Tick(float dt,bool interacting)
     {
         bool held=Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null;
         foreach(var p in panels)
         {
             if(p.Anchor!=AeroWindowAnchor.Follow||AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm))continue;
+            if (!Editing && AnimateMotion(p, dt, held || interacting)) continue;
             if(Editing)p.Follow.SyncView();
             else if(held)p.Follow.SuspendMotion();
             else p.Follow.Tick(dt,interacting);
@@ -1400,7 +1515,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         bool show = catalog.IsOpen && TryViewportBounds((RectTransform)catalog.CatalogRoot, out catalogBounds);
         foreach (var panel in panels)
         {
-            if (panel.MetricOpacity == null) continue;
+            if (panel.MetricOpacity == null || panel.Retreat > 0) continue;
             float distance=Vector3.Distance(eye.transform.position,panel.Root.position);
             bool reduce = !Editing && distance > (panel.Reduced ? .7f : 1.3f);
             if(reduce!=panel.Reduced)
@@ -1488,6 +1603,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
         UndockMainFromPalm(false);
+        ResetMotion();
         ActiveViewportMode=-1;
         CancelAllGenies();
         main.Chrome.Reset(); ResetTransientChrome();transientZoom=zoomFromSelection=false;
@@ -1532,6 +1648,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         var p = FindPanel(key);
         if (p == null || p == main || p == small || Editing || Dragging) return false;
+        if (p.Retreat > 0)
+        {
+            FinishMotion(p);
+            OpenShortcut(p.Canvas);
+            return true;
+        }
         if (AeroWindowGenie.IsClosingOf(p.Root)) AeroWindowGenie.Cancel(p.Root);
         if (p.Root.gameObject.activeSelf)
         {
@@ -1573,7 +1695,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     {
         if(owner.ToolsEntry!=null&&t.IsChildOf(owner.ToolsEntry.Root))return Editing ? t==owner.ToolsEntry.Button.transform : owner.ToolsEntry.IsDailyControl(t);
         if(t.IsChildOf(owner.Widgets.CatalogRoot))return Editing;
-        foreach(var p in panels)if(t.IsChildOf(p.Root))return p.Canvas.enabled;
+        foreach(var p in panels)if(t.IsChildOf(p.Root))return p.Canvas.enabled && p.Retreat == 0;
         return true;
     }
     public bool IsOwnPanel(Transform t)

@@ -204,7 +204,7 @@ public class AeroHudView : MonoBehaviour
         if (distanceLabel != null) distanceLabel.text = SimulatedDistanceKm.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    void Update() => TickSession(Time.unscaledDeltaTime);
+
 
     static string FormatTime(int seconds) => seconds >= 3600
         ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"

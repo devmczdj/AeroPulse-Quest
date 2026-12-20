@@ -48,6 +48,13 @@ public class HudSoftFollow : MonoBehaviour
         referenceRotation=ViewRotation();Offset=new Pose(new Vector3(0,0,Distance),Quaternion.identity);
         ApplyOffset();outsideTime=pressFreezeTime=0;moving=false;SyncView();ApplyScale();
     }
+    public void ResumeAtView()
+    {
+        referenceRotation = ViewRotation();
+        outsideTime = pressFreezeTime = 0;
+        moving = false;
+        ApplyOffset();
+    }
     public void ApplyOffset(){transform.SetPositionAndRotation(view.position+referenceRotation*Offset.position,view.rotation);SyncView();}
     // Keep the held panel stationary while the user leans, without losing its delayed heading.
     public void SuspendMotion()

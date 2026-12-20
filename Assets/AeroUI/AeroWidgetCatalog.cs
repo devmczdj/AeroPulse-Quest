@@ -96,17 +96,21 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         SyncLiveMetrics();
     }
 
+    static bool Visible(TextMeshProUGUI text) => text && text.canvas && text.canvas.isActiveAndEnabled;
+
     void SyncLiveMetrics()
     {
         if (sessionView == null) return;
         float hr = sessionView.SimulatedHeartRate;
-        if (heartValue != null) heartValue.text = Mathf.RoundToInt(hr).ToString();
-        if (heartArc != null) heartArc.fillAmount = Mathf.InverseLerp(60f, 200f, hr);
-        if (heartZone != null) heartZone.text = "Z" + (sessionView.CurrentHeartZone() + 1);
-        if (distanceValue != null)
-            distanceValue.text = sessionView.SimulatedDistanceKm.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-        var distRoot = items.Find(item => item.Id == "distance")?.Root as RectTransform;
-        if (distRoot != null) SyncDistanceBar(distRoot.rect.width - MetricPadX * 2f);
+        if (Visible(heartValue))
+        {
+            heartValue.text = Mathf.RoundToInt(hr).ToString();
+            if (heartArc != null) heartArc.fillAmount = Mathf.InverseLerp(60f, 200f, hr);
+            if (heartZone != null) heartZone.text = "Z" + (sessionView.CurrentHeartZone() + 1);
+        }
+        if (!Visible(distanceValue)) return;
+        distanceValue.text = sessionView.SimulatedDistanceKm.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        SyncDistanceBar(((RectTransform)distanceValue.transform.parent).rect.width - MetricPadX * 2f);
     }
 
     public static AeroWidgetCatalog Build(Camera camera, AeroRouteDemo route, PinchHudExperiment owner = null)
@@ -591,6 +595,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         {
             if (item.Id != id) continue;
             item.Root.gameObject.SetActive(visible);
+            if (visible) RefreshReadouts();
             Refresh();
             Physics.SyncTransforms();
             return;
@@ -607,9 +612,17 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     void Update()
     {
+        // The session continues when the main HUD is closed.
+        if (sessionView != null) sessionView.TickSession(Time.unscaledDeltaTime);
         UpdateTimer();
         if (!IsOpen || viewCamera == null || CatalogRoot == null) return;
         CatalogRoot.rotation = viewCamera.transform.rotation;
+    }
+
+    internal void RefreshReadouts()
+    {
+        lastElapsedSecond = -1;
+        UpdateTimer();
     }
 
     void UpdateTimer()
@@ -619,10 +632,11 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         int seconds = Mathf.FloorToInt(elapsed);
         if (seconds == lastElapsedSecond) return;
         lastElapsedSecond = seconds;
+        SyncLiveMetrics();
+        if (!Visible(timerValue)) return;
         timerValue.text = seconds >= 3600
             ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
             : $"{seconds / 60:00}:{seconds % 60:00}";
-        SyncLiveMetrics();
         if (timerValue.text.Length != lastTimerLen)
         {
             lastTimerLen = timerValue.text.Length;

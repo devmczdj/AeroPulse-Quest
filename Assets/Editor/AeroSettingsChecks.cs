@@ -104,6 +104,23 @@ public static class AeroSettingsChecks
         h.SetGlassTransparency(.34f);Require(Mathf.Approximately(h.GlassOpacity.EffectiveTransparency,.34f),"Manual glass slider value not applied");
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
+        Click(s.MotionButton);
+        Require(s.RetreatOptions[0].gameObject.activeInHierarchy && h.Layout.RetreatEnabled && h.Layout.CatchUp,
+            "Motion defaults missing");
+        Fit(s.transform); Preview("Motion");
+        Require(s.SpeedSlider.BeginInteraction("test"), "Cannot adjust retreat speed");
+        s.SpeedSlider.SetFromWorldPoint(s.SpeedSlider.transform.TransformPoint(Vector3.right * 138));
+        s.SpeedSlider.EndInteraction("test");
+        Require(Mathf.Approximately(h.Layout.RetreatSpeed,2.5f),"Speed slider did not commit");
+        h.Layout.ConfigureMotion(true,1.2f,true);
+        Click(s.RetreatOptions[0]);
+        Require(!h.Layout.RetreatEnabled && !s.SpeedSlider.Button.IsInteractable(), "Disable motion failed");
+        Click(s.RetreatOptions[1]); Click(s.ReturnOptions[0]);
+        Require(!h.Layout.CatchUp, "Fade selection failed");
+        Click(s.ReturnOptions[1]); Click(s.SimulationOptions[1]);
+        Require(h.Layout.SimulatingMotion, "Missing simulated motion");
+        Click(s.SimulationOptions[0]); Click(v.SettingsButton);
+        Require(!h.Layout.SimulatingMotion && s.ProfilesButton.gameObject.activeInHierarchy,"Motion back failed");
         Click(s.ProfilesButton);
         Require(h.Layout.Editing&&h.Widgets.IsOpen&&h.Widgets.ShowingProfiles,"Layouts shortcut did not open profile selection");
         h.Layout.EndEdit();Click(v.SettingsButton);Click(s.TabButtons[1]);

@@ -37,6 +37,69 @@ public static class AeroWidgets020Checks
             context + ": visual orientation does not match the eye");
     }
 
+    static void CheckMotion(Fixture f)
+    {
+        f.Reset();
+        var layout = f.Hud.Layout;
+        layout.ApplyViewportMode(1);
+        layout.BeginEdit(false);
+        layout.AddWidget("zoom");
+        var zoom = layout.WidgetRoot("zoom").GetComponent<AeroTelephotoCamera>();
+        layout.SelectWidget("pace");
+        layout.TogglePin();
+        layout.EndEdit();
+        var heart = layout.WidgetRoot("heart");
+        var pace = layout.WidgetRoot("pace");
+        var follow = heart.GetComponent<HudSoftFollow>();
+        var canvas = heart.GetComponent<Canvas>();
+        var eye = f.Eye.transform;
+        var offset = follow.Offset.position;
+        var scale = heart.localScale;
+        var dirty = f.Hud.Profiles.IsDirty;
+        var position = eye.position;
+        void Steps(int count, Vector3 velocity)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                position += velocity * .02f;
+                layout.SampleMotion(position, true, .02f);
+                layout.Tick(.02f, false);
+            }
+        }
+        Steps(60, Vector3.up * 2);
+        Steps(15, Vector3.forward * 2);
+        Require(canvas.enabled && canvas.GetComponent<CanvasGroup>().alpha == 1, "Brief or vertical motion hid cards");
+        Steps(55, Vector3.forward * 2);
+        Require(!canvas.enabled && !heart.GetComponent<Collider>().enabled && pace.GetComponent<Canvas>().enabled &&
+            f.Hud.IsCardVisible && heart.gameObject.activeSelf, "Motion did not isolate following widgets");
+        Require(!zoom.ZoomCamera.enabled && !zoom.GetComponent<Canvas>().enabled, "Hidden camera still rendering");
+        AeroJourneyCapture.Save("Logs/Preview/motion-hidden.png");
+        Steps(40, Vector3.forward * .6f);
+        Require(!canvas.enabled, "Hysteresis failed");
+        eye.rotation = Quaternion.Euler(0,45,0);
+        Steps(50, Vector3.zero);
+        Require(canvas.enabled && !heart.GetComponent<Collider>().enabled && heart.GetComponent<CanvasGroup>().alpha < 1,
+            "No return transition or early interaction");
+        Steps(7, Vector3.zero);
+        AeroJourneyCapture.Save("Logs/Preview/motion-return.png");
+        Steps(53, Vector3.zero);
+        zoom.TickForChecks(.02f);
+        Require(zoom.ZoomCamera.enabled, "Restored camera stayed disabled");
+        Require(Near(heart.position,eye.position + follow.ViewRotation()*offset) && Near(scale,heart.localScale) &&
+            layout.ActiveViewportMode == 1 && dirty == f.Hud.Profiles.IsDirty, "Motion changed layout");
+        AeroJourneyCapture.Save("Logs/Preview/motion-restored.png");
+        layout.SimulateMotion(true);
+        Steps(65, Vector3.zero);
+        layout.SampleMotion(position, false, .02f);
+        Require(canvas.enabled && !layout.SimulatingMotion, "Tracking loss kept stale motion");
+        layout.SimulateMotion(true);
+        Steps(65, Vector3.zero);
+        Require(!canvas.enabled, "Simulation did not hide cards");
+        layout.BeginEdit(false);
+        Require(canvas.enabled && !layout.SimulatingMotion, "Edit did not restore visibility");
+        layout.EndEdit();
+    }
+
     public static void Run()
     {
         Require(Application.isPlaying, "Enter Play Mode first");
@@ -44,6 +107,8 @@ public static class AeroWidgets020Checks
         {
             var h = f.Hud; var l = h.Layout; var w = h.Widgets; var eye = f.Eye;
             Require(w.Items.Count == 9, "Expected five metric widgets and four demo cards");
+            CheckMotion(f);
+            f.Reset();
             var roots = new Dictionary<string, Transform>();
             foreach (var item in w.Items)
             {

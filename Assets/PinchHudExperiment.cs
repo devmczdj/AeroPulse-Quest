@@ -265,7 +265,16 @@ public class PinchHudExperiment : MonoBehaviour
     {
         if(Layout!=null){Layout.PrepareFrame();Layout.UpdateWidgetOcclusion();}
         if(Sky!=null)Sky.Tick(Time.unscaledDeltaTime);
-        if (focused && Layout!=null) Layout.Tick(Time.unscaledDeltaTime, FollowPaused);
+        if (focused && Layout != null)
+        {
+            if (Layout.RetreatEnabled && !Layout.Editing)
+            {
+                var head = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.CenterEye);
+                bool tracked = head.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool valid) && valid;
+                Layout.SampleMotion(view.transform.position, tracked || Layout.SimulatingMotion || Application.isEditor, Time.unscaledDeltaTime);
+            }
+            Layout.Tick(Time.unscaledDeltaTime, FollowPaused);
+        }
     }
 
     public bool FollowPaused => (IsCardOpen || Layout.HasVisibleWidgets) &&
@@ -404,6 +413,7 @@ public class PinchHudExperiment : MonoBehaviour
         if(scope==ResetScope.All||scope==ResetScope.Layout)
         {
             Compact.SetPlacement(AeroCompactHud.Placement.Hidden);
+            Layout.ConfigureMotion(true, 1.2f, true);
             Layout.ResetAll();
         }
         if(scope==ResetScope.All)Feedback.SetSoundEnabled(true);
