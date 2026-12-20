@@ -130,13 +130,20 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
         LoadShortcuts();
     }
 
+    public Transform ShortcutOrigin(string id)
+    {
+        if (Root == null || !Root.gameObject.activeInHierarchy) return null;
+        var btn = id == "fov" ? Lab?.Tool : DockButton(id);
+        return btn != null && btn.gameObject.activeInHierarchy ? btn.transform : null;
+    }
+
     void RunShortcut(string id)
     {
         if (owner == null || unavailable || owner.Layout.Editing) return;
         switch (id)
         {
             case "profiles": owner.Profiles.ToggleQuickPicker(); break;
-            case "hud": owner.ToggleFromHand(); break;
+            case "hud": owner.ToggleFromHand(ShortcutOrigin("hud")); break;
             case "sky": owner.ToggleSkyMap(); break;
             case "zoom": owner.ToggleDailyWidget("zoom"); break;
             case "elevation": owner.ToggleDailyWidget("elevation"); break;
@@ -157,9 +164,9 @@ public sealed class AeroHandToolsEntry : MonoBehaviour
             case "profiles": return owner.Profiles != null && owner.Profiles.QuickOpen;
             case "hud": return owner.IsCardOpen;
             case "sky": return owner.Sky != null && owner.Sky.Visible;
-            case "zoom": return owner.Layout != null && owner.Layout.WidgetRoot("zoom").gameObject.activeSelf;
-            case "elevation": return owner.Layout != null && owner.Layout.WidgetRoot("elevation").gameObject.activeSelf;
-            case "fusion": return owner.Layout != null && owner.Layout.WidgetRoot("fusion").gameObject.activeSelf;
+            case "zoom": return owner.Layout != null && owner.Layout.WidgetRoot("zoom").gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(owner.Layout.WidgetRoot("zoom"));
+            case "elevation": return owner.Layout != null && owner.Layout.WidgetRoot("elevation").gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(owner.Layout.WidgetRoot("elevation"));
+            case "fusion": return owner.Layout != null && owner.Layout.WidgetRoot("fusion").gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(owner.Layout.WidgetRoot("fusion"));
             case "brightness": return owner.GlassOpacity != null && owner.GlassOpacity.ReadabilityPresetActive;
             default: return false;
         }

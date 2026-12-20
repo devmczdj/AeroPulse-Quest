@@ -28,6 +28,8 @@ public class HudReveal : MonoBehaviour
         playing = true;
     }
 
+    public void Stop() => playing = false;
+
     void Update()
     {
         if (!playing) return;

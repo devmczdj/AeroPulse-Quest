@@ -14,7 +14,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public RectTransform CollapsedPill { get; private set; }
     public Button CollapseButton { get; private set; }
     public Button ExpandButton { get; private set; }
-    public bool HasVisibleUi => (Panel != null && Panel.gameObject.activeSelf) || (CollapsedPill != null && CollapsedPill.gameObject.activeSelf);
+    public bool HasVisibleUi => (Panel != null && Panel.gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(Panel)) || (CollapsedPill != null && CollapsedPill.gameObject.activeSelf);
     public bool Owns(Transform t) => t != null && ((Panel != null && t.IsChildOf(Panel)) || (CollapsedPill != null && t.IsChildOf(CollapsedPill)));
     public Button Tool { get; private set; }
     public int Selected { get; private set; } = -1;
@@ -149,6 +149,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void Collapse()
     {
         if(Panel==null || CollapsedPill==null)return;
+        AeroWindowGenie.Cancel(Panel);
         UpdateCollapsedLabel();
         hud.Layout.CloseShortcut(Panel.GetComponent<Canvas>());
         Panel.gameObject.SetActive(false);
@@ -161,10 +162,14 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void Expand()
     {
         if(Panel==null || CollapsedPill==null)return;
+        Transform origin=CollapsedPill.gameObject.activeSelf?CollapsedPill.transform:hud.ToolsEntry?.ShortcutOrigin("fov");
+        AeroWindowGenie.Cancel(Panel);
+        Panel.localPosition=new Vector3(0,-.23f,.85f);
         hud.Layout.CloseShortcut(CollapsedPill.GetComponent<Canvas>());
         CollapsedPill.gameObject.SetActive(false);
         Panel.gameObject.SetActive(true);
         hud.Layout.OpenShortcut(Panel.GetComponent<Canvas>());
+        AeroWindowGenie.PlayOpenIf(Panel,origin);
         RefreshButtons();
         hud.ClearPresses();
         Physics.SyncTransforms();
@@ -179,7 +184,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
 
     public void Toggle()
     {
-        if(Panel.gameObject.activeSelf) Hide();
+        if(Panel.gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(Panel)) Hide();
         else if(CollapsedPill!=null && CollapsedPill.gameObject.activeSelf) Expand();
         else Expand();
     }
@@ -190,8 +195,13 @@ public sealed class AeroSpatialLab : MonoBehaviour
         ReleaseResources();
         hud.Layout.CloseShortcut(Panel.GetComponent<Canvas>());
         hud.Layout.CloseShortcut(CollapsedPill.GetComponent<Canvas>());
-        Panel.gameObject.SetActive(false);
         if(CollapsedPill)CollapsedPill.gameObject.SetActive(false);
+        if(Panel.gameObject.activeSelf)
+            AeroWindowGenie.PlayCloseIf(Panel,hud.ToolsEntry?.ShortcutOrigin("fov"),()=>
+            {
+                if(Panel)Panel.gameObject.SetActive(false);
+                Physics.SyncTransforms();
+            });
     }
 
     public void SetEyepiece(bool value)

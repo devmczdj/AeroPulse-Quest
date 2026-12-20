@@ -27,7 +27,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     UnityEngine.UI.Button saveButton, newButton, renameButton, previousButton, nextButton, nameSaveButton;
     UnityEngine.UI.Button hoverLeft, hoverRight;
     RectTransform quickRoot;
-    public bool QuickOpen => quickRoot && quickRoot.gameObject.activeSelf;
+    public bool QuickOpen => quickRoot && quickRoot.gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(quickRoot);
     public bool Picking { get; private set; }
     UnityEngine.UI.Button manage, dismiss;
     string pendingId, draftName = "", message = "";
@@ -82,8 +82,8 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         previousButton = Button(listPanel, "PreviousProfilePage", "上一页", new Vector2(-124, -150), new Vector2(132, 38), () => { page--; Refresh(); });
         nextButton = Button(listPanel, "NextProfilePage", "下一页", new Vector2(124, -150), new Vector2(132, 38), () => { page++; Refresh(); });
         pageLabel = Label(listPanel, "ProfilePageNumber", "", new Vector2(0, -150), new Vector2(100, 36), 20);
-        manage=Button(listPanel,"ManageProfiles","管理档案",new Vector2(0,-108),new Vector2(392,42),()=>{CancelModal();owner.OpenLayoutProfiles();});
-        dismiss=Button(listPanel,"DismissPicker","关闭",new Vector2(210,158),new Vector2(42,42),CancelModal);
+        manage=Button(listPanel,"ManageProfiles","管理档案",new Vector2(0,-108),new Vector2(392,42),()=>{CancelModal(false);owner.OpenLayoutProfiles();});
+        dismiss=Button(listPanel,"DismissPicker","关闭",new Vector2(210,158),new Vector2(42,42),()=>CancelModal(true));
         AeroUiIcons.Apply(dismiss,"close",24);
         manage.gameObject.SetActive(false);
         dismiss.gameObject.SetActive(false);
@@ -187,7 +187,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     public void ToggleQuickPicker()
     {
-        if (QuickOpen) CancelModal();
+        if (QuickOpen) CancelModal(true);
         else OpenPicker();
     }
 
@@ -201,15 +201,30 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
 
     void ShowQuickPage()
     {
+        AeroWindowGenie.Cancel(quickRoot);
+        quickRoot.localPosition=new Vector3(0,-.04f,.55f);
         quickRoot.gameObject.SetActive(true);
         catalog.ProfilesPage.SetParent(quickRoot,false);
         catalog.ProfilesPage.anchoredPosition=Vector2.zero;
         catalog.ProfilesPage.gameObject.SetActive(true);
+        AeroWindowGenie.PlayOpenIf(quickRoot,owner.ToolsEntry?.ShortcutOrigin("profiles"));
     }
 
-    void CloseQuickPage()
+    void CloseQuickPage(bool animate=false)
     {
-        if(!QuickOpen)return;
+        if(!quickRoot||!quickRoot.gameObject.activeSelf)return;
+        if(animate)
+        {
+            AeroWindowGenie.PlayCloseIf(quickRoot,owner.ToolsEntry?.ShortcutOrigin("profiles"),FinishCloseQuickPage);
+            return;
+        }
+        AeroWindowGenie.Cancel(quickRoot);
+        FinishCloseQuickPage();
+    }
+
+    void FinishCloseQuickPage()
+    {
+        if(!quickRoot||!quickRoot.gameObject.activeSelf)return;
         catalog.ProfilesPage.SetParent(catalog.CatalogRoot,false);
         catalog.ProfilesPage.anchoredPosition=new Vector2(0,-55);
         catalog.ProfilesPage.gameObject.SetActive(catalog.ShowingProfiles);
@@ -289,7 +304,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         if(index>=Store.Data.profiles.Length)return;
         var id=Store.Data.profiles[index].id;
         if(!Picking){RequestActivate(id);return;}
-        if(id==Store.Data.activeId){CancelModal();return;}
+        if(id==Store.Data.activeId){CancelModal(true);return;}
         if(!IsDirty)
         {
             if(Activate(id)){SetPicker(false);ReturnToDaily();}
@@ -334,18 +349,20 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     void ReturnToDaily()
     {
         if (!QuickOpen) return;
-        CloseQuickPage();
+        CloseQuickPage(true);
         if (!IsDirty) owner.Feedback.Notify(message);
     }
 
-    public void EndEditing()=>CancelModal();
+    public void EndEditing()=>CancelModal(false);
 
-    void CancelModal()
+    void CancelModal()=>CancelModal(false);
+
+    void CancelModal(bool animate)
     {
         if(Picking)SetPicker(false);
         CloseKeyboard();
         naming = confirming = false; pendingId = null;
-        CloseQuickPage(); SetModalState(); Refresh();
+        CloseQuickPage(animate); SetModalState(); Refresh();
     }
 
     void SetModalState()

@@ -950,6 +950,69 @@ public static class AeroV0251Checks
                 }
                 finally { Directory.Delete(quickPath + ".tmp"); }
             }
+            var elevRoot = hud.Layout.WidgetRoot("elevation");
+            var elevAnchor = tools.ShortcutOrigin("elevation");
+            Require(elevAnchor != null, "Missing elevation wrist origin for genie check");
+            bool prevElev = elevRoot.gameObject.activeSelf;
+            AeroWindowGenie.Cancel(elevRoot);
+            if (prevElev) hud.Widgets.SetItemVisible("elevation", false);
+            var origElevScale = elevRoot.localScale;
+            var origElevPos = elevRoot.localPosition;
+            bool oldForce = AeroWindowGenie.ForceAnimateForChecks;
+            try
+            {
+                AeroWindowGenie.ForceAnimateForChecks = true;
+                elevRoot.gameObject.SetActive(true);
+                AeroWindowGenie.PlayOpenIf(elevRoot, elevAnchor);
+                var genie = elevRoot.GetComponent<AeroWindowGenie>();
+                Require(genie != null && genie.IsPlaying && !genie.IsClosing, "Genie open did not start");
+                Require(Vector3.Distance(elevRoot.position, elevAnchor.position) < 0.01f,
+                    "Genie open did not emit from wrist anchor");
+                genie.StepForChecks(0.11f);
+                Require(genie.IsPlaying, "Genie open finished too early");
+                float openSx = elevRoot.localScale.x / origElevScale.x;
+                float openSy = elevRoot.localScale.y / origElevScale.y;
+                Require(openSx < openSy, $"Genie open lacked non-uniform stretch: sx={openSx:F2} sy={openSy:F2}");
+                genie.StepForChecks(0.15f);
+                Require(!genie.IsPlaying && Vector3.Distance(elevRoot.localScale, origElevScale) < 0.0001f &&
+                    elevRoot.GetComponent<CanvasGroup>().alpha > 0.99f, "Genie open did not snap to exact rest pose");
+
+                bool closeDone = false;
+                AeroWindowGenie.PlayCloseIf(elevRoot, elevAnchor, () => { closeDone = true; elevRoot.gameObject.SetActive(false); });
+                Require(genie.IsPlaying && genie.IsClosing, "Genie close did not start");
+                var elevCol = elevRoot.GetComponent<BoxCollider>();
+                Require(elevCol == null || !elevCol.enabled, "Genie close did not disable collider immediately");
+                genie.StepForChecks(0.08f);
+                float closeSx = elevRoot.localScale.x / origElevScale.x;
+                float closeSy = elevRoot.localScale.y / origElevScale.y;
+                Require(closeSx < closeSy, $"Genie close did not pinch narrow: sx={closeSx:F2} sy={closeSy:F2}");
+                genie.StepForChecks(0.12f);
+                Require(closeDone && !genie.IsPlaying && !elevRoot.gameObject.activeSelf &&
+                    Vector3.Distance(elevRoot.localScale, origElevScale) < 0.0001f &&
+                    elevRoot.GetComponent<CanvasGroup>().alpha > 0.99f &&
+                    (elevCol == null || elevCol.enabled), "Genie close did not restore state and complete");
+
+                elevRoot.gameObject.SetActive(true);
+                AeroWindowGenie.PlayOpenIf(elevRoot, elevAnchor);
+                genie.CancelImmediate();
+                Require(!genie.IsPlaying && Vector3.Distance(elevRoot.localScale, origElevScale) < 0.0001f &&
+                    elevRoot.GetComponent<CanvasGroup>().alpha > 0.99f, "CancelImmediate mid-open left stale state");
+
+                bool cancelCloseDone = false;
+                AeroWindowGenie.PlayCloseIf(elevRoot, elevAnchor, () => { cancelCloseDone = true; elevRoot.gameObject.SetActive(false); });
+                genie.CancelImmediate();
+                Require(cancelCloseDone && !genie.IsPlaying && !elevRoot.gameObject.activeSelf &&
+                    Vector3.Distance(elevRoot.localScale, origElevScale) < 0.0001f &&
+                    (elevCol == null || elevCol.enabled), "CancelImmediate mid-close failed");
+            }
+            finally
+            {
+                AeroWindowGenie.ForceAnimateForChecks = oldForce;
+                AeroWindowGenie.Cancel(elevRoot);
+                elevRoot.localPosition = origElevPos;
+                elevRoot.localScale = origElevScale;
+                hud.Widgets.SetItemVisible("elevation", prevElev);
+            }
             foreach (var label in tools.Root.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {
                 label.ForceMeshUpdate();

@@ -9,7 +9,7 @@ using UnityEngine.XR.Hands;
 public class PinchHudExperiment : MonoBehaviour
 {
     public bool HasTrackedHand { get; private set; }
-    public bool IsCardOpen => card != null && card.activeSelf;
+    public bool IsCardOpen => card != null && card.activeSelf && !AeroWindowGenie.IsClosingOf(card.transform);
     public bool IsCardVisible => IsCardOpen&&cardCanvas!=null&&cardCanvas.enabled;
     // Before the first layout is saved, use the current card state as its default.
     internal bool? MainVisibilityPreference { get; set; }
@@ -322,11 +322,12 @@ public class PinchHudExperiment : MonoBehaviour
     // Profile restoration does not replay the user's open/close gesture or mark dirty.
     public void RestoreMainVisibility(bool visible)
     {
+        AeroWindowGenie.Cancel(card.transform);
         card.SetActive(visible);entry.gameObject.SetActive(false);
         if(visible)hudView.PlayReveal();
     }
 #if UNITY_EDITOR
-    public void CloseCardForChecks() => CloseCard();
+    public void CloseCardForChecks() { AeroWindowGenie.Cancel(card.transform); CloseCard((Transform)null); }
     public bool DirectInputForChecks;
 #endif
     public void OpenOrRecall() { if(Compact.ToolsFallbackVisible){Layout.ToggleTools();return;}if(Layout.NeedsRecall){if(!IsCardOpen)OpenFromHand();Recenter();}else if(IsCardOpen)Recenter();else OpenFromHand(); }
@@ -405,6 +406,7 @@ public class PinchHudExperiment : MonoBehaviour
     }
     public void ShowDetailForLayout()
     {
+        AeroWindowGenie.Cancel(card.transform);
         if(hudView.IsSettingsOpen)hudView.ShowMap(false);card.SetActive(true);Layout.PlaceOpenedCard();
     }
     public void ToggleHandEntry()
@@ -462,7 +464,16 @@ public class PinchHudExperiment : MonoBehaviour
 
     public void OpenDataFromShortcut() { if(!IsCardOpen)OpenFromHand();hudView.ShowMap(false); }
 
-    public void ToggleFromHand() { if(Layout.Dragging||Profiles!=null&&Profiles.ModalOpen)return;if(Layout.Editing&&IsCardOpen&&!IsCardVisible){Layout.SelectWidget("main");return;}if (IsCardOpen) CloseCard(); else OpenFromHand(); }
+    public void ToggleFromHand() => ToggleFromHand(null);
+
+    public void ToggleFromHand(Transform source)
+    {
+        if(Layout.Dragging||Profiles!=null&&Profiles.ModalOpen)return;
+        if(Layout.Editing&&IsCardOpen&&!IsCardVisible){Layout.SelectWidget("main");return;}
+        if(AeroWindowGenie.IsClosingOf(card.transform))AeroWindowGenie.Cancel(card.transform);
+        if(IsCardOpen)CloseCard(source);
+        else OpenFromHand(source);
+    }
 
     bool UpdatePointer(HandPointer pointer, MetaAimHand hand, out bool valid)
     {
@@ -647,13 +658,16 @@ public class PinchHudExperiment : MonoBehaviour
         Layout.PlaceOpenedCard();hudView.PlayReveal();ResetPresses();Physics.SyncTransforms();
     }
 
-    public void OpenFromHand()
+    public void OpenFromHand() => OpenFromHand(null);
+
+    public void OpenFromHand(Transform source)
     {
         if (IsCardOpen) return;
         // A touch that opens the card must not also click a newly visible button.
         ClearPresses();
         HandEntry.RequireRelease();
         OpenCard(null);
+        if (source != null) AeroWindowGenie.PlayOpenIf(card.transform, source);
         if(Feedback!=null)Feedback.Notify("主卡已打开；近处用食指点按");
     }
 
@@ -668,6 +682,7 @@ public class PinchHudExperiment : MonoBehaviour
 
     void OpenCard(GazeHotspot target)
     {
+        AeroWindowGenie.Cancel(card.transform);
         RecordMainVisibilityEdit(true);
         card.SetActive(true);
         if(Layout!=null)Layout.PlaceOpenedCard();else follow.SnapToView();
@@ -685,13 +700,22 @@ public class PinchHudExperiment : MonoBehaviour
         if (changed) Profiles.MarkChanged();
     }
 
-    void CloseCard()
+    void CloseCard() => CloseCard(null);
+
+    void CloseCard(Transform sink)
     {
         if (!IsCardOpen || Layout.Dragging || Profiles.ModalOpen) return;
         RecordMainVisibilityEdit(false);
         ClearPresses();
-
         if (HandEntry != null) HandEntry.RequireRelease();
+        if (sink != null)
+            AeroWindowGenie.PlayCloseIf(card.transform, sink, FinishCloseCard);
+        else
+            FinishCloseCard();
+    }
+
+    void FinishCloseCard()
+    {
         card.SetActive(false);if(Layout!=null)Layout.MainHidden();
         var forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
@@ -738,7 +762,7 @@ public class PinchHudExperiment : MonoBehaviour
         ClearHover(rightPointer);
         foreach (var pointer in new[] { leftPointer, rightPointer })
             if (pointer != null) { pointer.line.enabled = false; pointer.tip.gameObject.SetActive(false); }
-        if (card != null) card.SetActive(false);
+        if (card != null) { AeroWindowGenie.Cancel(card.transform); card.SetActive(false); }
         if (Sky != null) Sky.SetPaused(true);
         if (entry != null) entry.gameObject.SetActive(false);
     }
