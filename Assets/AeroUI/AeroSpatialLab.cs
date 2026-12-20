@@ -42,7 +42,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
     public void UpdateGuide()
     {
         var route=hud.Sky.Route;
-        var point=route.Destination;
+        var point=route.GuidancePoint;
         if(!point.HasValue || point.Value==route.Current.Position)
         {
             aligned=false;

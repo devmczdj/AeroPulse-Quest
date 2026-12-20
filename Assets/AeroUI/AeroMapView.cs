@@ -121,7 +121,7 @@ public class AeroMapView : MonoBehaviour
         AeroHudView.AddPanelImage(CurrentMarker, "CurrentCore", AeroUiSprites.Dot, Vector2.zero,
             new Vector2(13, 13), new Color(0.03f, 0.09f, 0.09f, 1));
         NextMarker = (RectTransform)AeroHudView.AddPanelImage(board, "NextMarker", AeroUiSprites.White,
-            Vector2.zero, new Vector2(17, 17), AeroUiTokens.Amber).transform;
+            Vector2.zero, new Vector2(17, 17), AeroUiTokens.Mint).transform;
         NextMarker.localRotation = Quaternion.Euler(0, 0, 45);
         target = AeroHudView.AddPanelImage(board, "Picked", AeroUiSprites.Dot, Vector2.zero,
             new Vector2(20, 20), AeroUiTokens.Amber).rectTransform;
@@ -191,10 +191,12 @@ public class AeroMapView : MonoBehaviour
         if (route.NextIndex >= 0) NextMarker.anchoredPosition = route.StopAt(route.NextIndex).Position;
         if (plannedLine != null)
         {
-            plannedLine.gameObject.SetActive(hasDest);
-            if (hasDest)
+            var guidance = route.GuidancePoint;
+            plannedLine.gameObject.SetActive(guidance.HasValue);
+            if (guidance.HasValue)
             {
-                Vector2 a = route.Current.Position, b = route.Destination.Value;
+                Vector2 a = route.Current.Position, b = guidance.Value;
+                plannedLine.GetComponent<UnityEngine.UI.Image>().color = hasDest ? AeroUiTokens.Amber : AeroUiTokens.Mint;
                 plannedLine.anchoredPosition = (a + b) * .5f;
                 plannedLine.sizeDelta = new Vector2((b - a).magnitude, 4f);
                 plannedLine.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
@@ -214,8 +216,10 @@ public class AeroMapView : MonoBehaviour
                 }
                 else
                 {
-                    PickedLabel.text = "点按地图标定目的地";
-                    PickedLabel.color = AeroUiTokens.Secondary;
+                    PickedLabel.text = route.GuidancePoint.HasValue
+                        ? $"{route.Current.NextLegKm:0.0}km · {route.StopAt(route.NextIndex).ElevationMeters}m"
+                        : route.NextIndex < 0 ? "已到终点" : "点按地图标定目的地";
+                    PickedLabel.color = route.GuidancePoint.HasValue ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
                 }
             }
             AeroUiIcons.Set(AdvanceButton, route.NextIndex < 0 ? "rotate-ccw" : "arrow-right");

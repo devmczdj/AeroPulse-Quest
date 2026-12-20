@@ -38,6 +38,8 @@ public sealed class AeroRouteDemo
 
     public const string Disclosure = "示意地形 · 模拟海拔";
     public Vector2? Destination { get; private set; }
+    // Manual pins override guidance without changing route progress.
+    public Vector2? GuidancePoint => Destination ?? (LegacySigns || NextIndex < 0 ? (Vector2?)null : stops[NextIndex].Position);
     public bool LegacySigns { get; private set; }
     public float DistanceKm(Vector2 point) => Vector2.Distance(Current.Position, point) * .008f;
 

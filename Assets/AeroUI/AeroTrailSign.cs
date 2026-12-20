@@ -27,7 +27,7 @@ public sealed class AeroTrailSign : MonoBehaviour
 
     void Refresh()
     {
-        bool selected = route.Destination.HasValue && name == "Trail Junction";
+        bool selected = route.GuidancePoint.HasValue && name == "Trail Junction";
         var face = (RectTransform)canvas.transform;
         face.sizeDelta = new Vector2(selected ? 640 : boardWidth * 100, selected ? 200 : 180);
         face.Find("SignBacking").GetComponent<RectTransform>().sizeDelta = face.sizeDelta;
@@ -40,12 +40,13 @@ public sealed class AeroTrailSign : MonoBehaviour
             label.text = caption;
             return;
         }
-        var point = route.Destination.Value;
+        var point = route.GuidancePoint.Value;
         var delta = point - route.Current.Position;
         var direction = new Vector3(delta.x, 0, delta.y).normalized;
         if (direction == Vector3.zero) direction = Vector3.forward;
         transform.SetPositionAndRotation(eye.transform.position + direction * 40, Quaternion.LookRotation(direction));
-        label.text = $"{route.PlaceName(point)} · {route.DistanceKm(point):0.00}km\n{AeroRouteDemo.Disclosure} {route.Elevation(point)}m";
+        var distance = route.Destination.HasValue ? $"{route.DistanceKm(point):0.00}" : $"{route.Current.NextLegKm:0.0}";
+        label.text = $"{route.PlaceName(point)} · {distance}km\n{AeroRouteDemo.Disclosure} {route.Elevation(point)}m";
     }
 
     void Awake()

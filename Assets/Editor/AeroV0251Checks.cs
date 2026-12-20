@@ -35,17 +35,29 @@ public static class AeroV0251Checks
         var route = hud.Sky.Route;
         var signs = UnityEngine.Object.FindObjectsByType<AeroTrailSign>(FindObjectsInactive.Exclude);
         int Visible() => System.Array.FindAll(signs, s => s.GetComponentInChildren<Canvas>().enabled).Length;
-        Require(Visible() == 0, "Landmarks on cold start");
+        var nextSign = signs.Single(s => s.name == "Trail Junction");
+        var caption = nextSign.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+        var guide = hud.ToolsEntry.Lab;
+        Require(Visible()==1 && !route.Destination.HasValue && route.GuidancePoint==route.StopAt(1).Position &&
+            caption.text.Contains("CP2") && caption.text.Contains("1.8km"), "Missing next leg on cold start");
+        eye.rotation=Quaternion.Euler(0,-90,0);
+        guide.UpdateGuide();
+        Require(guide.Guide.gameObject.activeSelf,"No next leg bearing");
+        eye.rotation=Quaternion.LookRotation(nextSign.transform.position-eye.position);
+        guide.UpdateGuide();
+        Require(!guide.Guide.gameObject.activeSelf,"Next leg bearing obscures sign");
+        Save("next-leg");
+        eye.rotation=Quaternion.identity;
         for (int i = 0; i < route.Count; ++i)
             Require(route.Elevation(route.StopAt(i).Position) == route.StopAt(i).ElevationMeters, "Stop elevation");
         var point = route.Current.Position + Vector2.up * 100;
         Require(Mathf.Approximately(route.DistanceKm(point), .8f) && route.Elevation(point) > 1420 &&
             route.Elevation(point) < 2080, "Simulated terrain");
         route.SetDestination(point);
-        Require(Visible() == 1 && hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination count");
+        Require(Visible() == 1 && route.GuidancePoint==point && caption.text.Contains("0.80km") && hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination count");
         Save("destination");
         route.SetDestination(null);
-        Require(Visible() == 0 && !hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination not cleared");
+        Require(Visible() == 1 && caption.text.Contains("CP2") && !hud.Sky.DestinationMarker.gameObject.activeSelf, "Destination not cleared");
         var palm = eye.position + Vector3.forward * .45f;
         var pose = Quaternion.Euler(90,0,0);
         hud.HandEntry.Sample(true,palm,pose,false,default,.1f);
@@ -56,6 +68,8 @@ public static class AeroV0251Checks
         Physics.SyncTransforms();
         var clearBtn = map.transform.Find("ClearPoint").GetComponent<Button>();
         Require(!clearBtn.interactable, "Clear point should be disabled without destination");
+        Require(map.PickedLabel.text.Contains("1.8km") && map.PickedLabel.text.Contains("1665m"),"No palm leg estimate");
+        Save("palm-next");
         var spot = map.Board.TransformPoint(route.StopAt(2).Position);
         hud.DirectTouch.Sample(false,default,true,spot-Vector3.forward*.035f,.02f);
         hud.DirectTouch.Sample(false,default,true,spot+Vector3.forward*.002f,.02f);
@@ -66,12 +80,19 @@ public static class AeroV0251Checks
         AeroJourneyCapture.Save("Logs/Preview/0.26-1b-palm.png");
         AeroJourneyCapture.Save("Docs/11_Releases/0.26-5-palm-map.png");
         hud.ActivateButton(clearBtn);
-        Require(!route.Destination.HasValue && Visible()==0 && !clearBtn.interactable,"Clear point");
+        Require(!route.Destination.HasValue && Visible()==1 && !clearBtn.interactable,"Clear point");
         hud.HandEntry.Sample(false,palm,pose,false,default,.01f);
         hud.DirectTouch.Sample(false,default,false,default,.02f);
         Require(!map.isActiveAndEnabled,"Tracking lost");
+        route.Advance();
+        Require(caption.text.Contains("CP3") && route.GuidancePoint==route.StopAt(2).Position,"Next leg did not advance");
+        for(int i=2;i<route.Count;i++)route.Advance();
+        guide.UpdateGuide();
+        Require(Visible()==0 && !guide.Guide.gameObject.activeSelf && !route.GuidancePoint.HasValue,"Guide after finish");
+        route.Advance();
+        Require(Visible()==1 && caption.text.Contains("CP2"),"Restart failed");
         route.ToggleLegacy();
-        Require(Visible() == 3, "Legacy sign count");
+        Require(!route.GuidancePoint.HasValue && Visible() == 3, "Legacy sign count");
         Save("landmarks");
         hud.OpenFromHand();
         var main = (RectTransform)hud.Follow.transform;
