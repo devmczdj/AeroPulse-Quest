@@ -467,6 +467,9 @@ public class PinchHudExperiment : MonoBehaviour
 
     public void OpenDataFromShortcut() { if(!IsCardOpen)OpenFromHand();hudView.ShowMap(false); }
 
+    public void CloseFromNavigation() =>
+        CloseCard(ToolsEntry != null ? ToolsEntry.ShortcutOrigin("hud") : null);
+
     public void ToggleFromHand() => ToggleFromHand(null);
 
     public void ToggleFromHand(Transform source)

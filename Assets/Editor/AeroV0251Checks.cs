@@ -851,19 +851,34 @@ public static class AeroV0251Checks
             Require(!view.SkyButton.gameObject.activeInHierarchy, "Sky button should be removed from main card");
             Require(view.transform.Find("MainClose") != null && view.SettingsButton.transform.localPosition.x < view.CloseButton.transform.localPosition.x,
                 "Main card top-right controls should be [Settings][Close]");
+            Require(view.transform.Find("DataSource").GetComponent<TMPro.TextMeshProUGUI>().color.a <= 0.25f,
+                "DataSource watermark should be ultra-low opacity");
+            Require(view.PrevPageButton != null && view.transform.Find("PageDot0") != null && view.transform.Find("PageDot1") != null,
+                "Main card 2-page pager controls missing");
             var hubZoom = hud.Layout.WidgetRoot("zoom").gameObject;
             bool hubZoomWas = hubZoom.activeSelf;
             hubZoom.SetActive(false);
-            AeroJourneyCapture.Save("Logs/Preview/0.26-main-hub.png");
+            AeroJourneyCapture.Save("Logs/Preview/0.26-main-page1.png");
+            view.ShowMap(true);
+            AeroJourneyCapture.Save("Logs/Preview/0.26-main-page2.png");
+            view.ShowMap(false);
             hubZoom.SetActive(hubZoomWas);
-            var elevHubBtn = view.transform.Find("Content/DataContent/MainWidget_elevation").GetComponent<Button>();
-            bool elevBeforeHub = hud.Layout.WidgetRoot("elevation").gameObject.activeSelf;
-            elevHubBtn.onClick.Invoke();
-            Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf != elevBeforeHub,
-                "Main card widget dispatch failed to toggle elevation");
-            elevHubBtn.onClick.Invoke();
-            Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf == elevBeforeHub,
-                "Main card widget dispatch failed to restore elevation");
+            bool dirtyBeforePreset = hud.Profiles.IsDirty;
+            string[] allWidgets = { "heart", "pace", "distance", "next", "timer", "zoom", "elevation", "fusion", "temple" };
+            bool[] savedWidgets = new bool[allWidgets.Length];
+            for (int i = 0; i < allWidgets.Length; i++) savedWidgets[i] = hud.Layout.WidgetRoot(allWidgets[i]).gameObject.activeSelf;
+            view.PresetCards[0].onClick.Invoke();
+            Require(hud.Layout.ActiveViewportMode == 0 && hud.Layout.WidgetRoot("heart").gameObject.activeSelf &&
+                hud.Layout.WidgetRoot("next").gameObject.activeSelf &&
+                !hud.Layout.WidgetRoot("elevation").gameObject.activeSelf &&
+                hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 0 failed or dirtied profile");
+            view.PresetCards[1].onClick.Invoke();
+            Require(hud.Layout.ActiveViewportMode == 1 && hud.Layout.WidgetRoot("elevation").gameObject.activeSelf &&
+                hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 1 failed");
+            view.PresetCards[2].onClick.Invoke();
+            Require(hud.Layout.ActiveViewportMode == 2 && !hud.Layout.WidgetRoot("heart").gameObject.activeSelf &&
+                !hud.Layout.WidgetRoot("next").gameObject.activeSelf &&
+                hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 2 failed");
             Require(!view.SessionPaused && view.SessionLap == 1 && view.SessionMarks == 0,
                 "Unexpected initial session state");
             view.PauseButton.onClick.Invoke();
@@ -883,6 +898,14 @@ public static class AeroV0251Checks
                 hud.Layout.WidgetRoot("pace").Find("PaceBar/CurrentDot") != null &&
                 hud.Layout.WidgetRoot("distance").Find("DistanceBar/Fill") != null,
                 "Basic metric widget micro-gauges missing");
+            view.ShowMap(true);
+            view.MapView.StartNavButton.onClick.Invoke();
+            Require(view.Navigating && hud.Sky.Visible && hud.Layout.WidgetRoot("next").gameObject.activeSelf && !hud.IsCardOpen,
+                "Start navigation did not enable sky/next widget and close main card");
+            view.MapView.SetNavigating(false);
+            view.ShowMap(false);
+            hud.SetSkyVisible(oldSky);
+            for (int i = 0; i < allWidgets.Length; i++) hud.Widgets.SetItemVisible(allWidgets[i], savedWidgets[i]);
             if (!wasCard) hud.CloseCardForChecks();
 
             tools.DockButton("elevation").onClick.Invoke();

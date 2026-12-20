@@ -1006,7 +1006,80 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         shortcuts.Clear();
     }
 
-    public void ResetAll(){CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
+    public int ActiveViewportMode { get; private set; } = -1;
+
+    public void ApplyViewportMode(int mode)
+    {
+        if (Editing || Dragging) return;
+        ActiveViewportMode = Mathf.Clamp(mode, 0, 2);
+        string[] keep = mode == 0 ? new[] { "heart", "next" }
+            : mode == 1 ? new[] { "heart", "pace", "distance", "next", "elevation" }
+            : Array.Empty<string>();
+        foreach (var p in panels)
+        {
+            if (p == main || p == small) continue;
+            bool want = Array.IndexOf(keep, p.Key) >= 0;
+            bool isOn = p.Root.gameObject.activeSelf && !AeroWindowGenie.IsClosingOf(p.Root);
+            if (want == isOn) continue;
+            if (want)
+            {
+                AeroWindowGenie.Cancel(p.Root);
+                bool needsPlace = !p.Placed || NeedsRecallFor(p) || (p.Anchor == AeroWindowAnchor.Hand && !owner.HandEntry.AnchorTracked);
+                if (needsPlace)
+                {
+                    if (!TryWidgetPosition(p, AeroWindowAnchor.Follow, out var pos))
+                        pos = eye.transform.TransformPoint(PreferredWidgetPosition(p));
+                    p.Anchor = AeroWindowAnchor.Follow;
+                    p.Pinned = false;
+                    p.Follow.SetMode(p.Speed);
+                    PlaceWidget(p, pos);
+                }
+                owner.Widgets.SetItemVisible(p.Key, true);
+                SetRendering(p, !paused);
+                AeroWindowGenie.PlayMorphFromWorldIf(p.Root, p.Root.position + eye.transform.forward * 0.06f, p.Root.localScale * 0.92f, 0.18f);
+            }
+            else
+            {
+                if (p.Key == "zoom") { transientZoom = zoomFromSelection = false; ResetTransientChrome(); }
+                CloseShortcut(p.Canvas);
+                string key = p.Key;
+                AeroWindowGenie.PlayRecedeCloseIf(p.Root, p.Root.position + eye.transform.forward * 0.06f, 0.90f, () =>
+                {
+                    owner.Widgets.SetItemVisible(key, false);
+                    SetEditUI(false);
+                    Physics.SyncTransforms();
+                }, 0.16f);
+            }
+        }
+        SetEditUI(false);
+        owner.ClearPresses();
+        Physics.SyncTransforms();
+    }
+
+    public void EnsureWidgetVisibleForNav(string key)
+    {
+        var p = FindPanel(key);
+        if (p == null || p == main || p == small || Editing || Dragging) return;
+        if (AeroWindowGenie.IsClosingOf(p.Root)) AeroWindowGenie.Cancel(p.Root);
+        if (p.Root.gameObject.activeSelf) return;
+        bool needsPlace = !p.Placed || NeedsRecallFor(p) || (p.Anchor == AeroWindowAnchor.Hand && !owner.HandEntry.AnchorTracked);
+        if (needsPlace)
+        {
+            if (!TryWidgetPosition(p, AeroWindowAnchor.Follow, out var pos))
+                pos = eye.transform.TransformPoint(PreferredWidgetPosition(p));
+            p.Anchor = AeroWindowAnchor.Follow;
+            p.Pinned = false;
+            p.Follow.SetMode(p.Speed);
+            PlaceWidget(p, pos);
+        }
+        owner.Widgets.SetItemVisible(key, true);
+        SetRendering(p, !paused);
+        AeroWindowGenie.PlayMorphFromWorldIf(p.Root, p.Root.position + eye.transform.forward * 0.06f, p.Root.localScale * 0.92f, 0.18f);
+        SetEditUI(false);
+        Physics.SyncTransforms();
+    }
+
+    public void ResetAll(){ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
         show&=!Editing||LayerEnabled(LayerOf(p))||p==main;p.Canvas.enabled=show;if(p.Telephoto!=null)p.Telephoto.SetCanvasVisible(show);
@@ -1325,6 +1398,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public bool ApplyLayout(AeroLayoutState state)
     {
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
+        ActiveViewportMode=-1;
         CancelAllGenies();
         ResetTransientChrome();transientZoom=zoomFromSelection=false;
         ClearShortcuts();
