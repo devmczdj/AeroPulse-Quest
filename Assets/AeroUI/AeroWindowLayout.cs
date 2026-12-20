@@ -140,7 +140,7 @@ public class AeroWindowLayout : MonoBehaviour
     PinchHudExperiment owner;Camera eye;Panel main,small,selected;Panel[] panels;
     RectTransform environmentOptions;
     Button followButton;
-    RectTransform toolbar;TextMeshProUGUI sizeLabel;
+    RectTransform toolbar;
     Collider[] toolbarColliders;
     readonly List<Button> buttons=new List<Button>();
     string dragOwner;float holdTime,startProjection,startRadius,minRadius,maxRadius;
@@ -203,7 +203,6 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         toolbarColliders=toolbar.GetComponentsInChildren<Collider>(true);
         DoneButton=owner.Widgets.DoneButton;
         // Retired sidebar controls remain absent; Done belongs to the shared catalog.
-        sizeLabel=AeroHudView.Text(detail,"ResizeValue","",Vector2.zero,new Vector2(140,40),24,AeroUiFonts.Interface,AeroUiTokens.Ink,TextAlignmentOptions.Right,0,0);
         main.Follow.SnapToView();ApplyAttached(small);SetEditUI(false);
     }
     Panel MakePanel(Transform t,HudSoftFollow f,AeroWindowAnchor anchor,bool compact)
@@ -613,8 +612,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(depthCaption!=null)depthCaption.text=p.Anchor==AeroWindowAnchor.Hand?"离手":"远近";
         }
         toolbar.SetParent(selected.Root,false);toolbar.anchoredPosition=new Vector2(0,-((RectTransform)selected.Root).rect.height*.5f-106f);
-        sizeLabel.transform.SetParent(selected.Root,false);sizeLabel.rectTransform.anchoredPosition=new Vector2(((RectTransform)selected.Root).rect.width/2-140,-((RectTransform)selected.Root).rect.height/2-32);
-        toolbar.gameObject.SetActive(visible&&ActiveInScope(selected));SetToolbarRendering(!paused&&selected.Canvas.enabled);sizeLabel.gameObject.SetActive(false);
+        toolbar.gameObject.SetActive(visible&&ActiveInScope(selected));SetToolbarRendering(!paused&&selected.Canvas.enabled);
         main.Root.GetComponent<AeroHudView>().SetLayoutEditing(visible);var group=main.Close.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;
         foreach (var p in panels)
         {
@@ -778,7 +776,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(catalogMoving)
         {
             if(!valid){CancelDrag("");return;}
-            if(!pressed){catalogMoving=false;resizing=false;depthMoving=false;dragOwner=null;owner.Widgets.FixPlacement();owner.Widgets.SetOpen(true,false);sizeLabel.gameObject.SetActive(false);RefreshEditor();owner.ClearPresses();return;}
+            if(!pressed){catalogMoving=false;resizing=false;depthMoving=false;dragOwner=null;owner.Widgets.FixPlacement();owner.Widgets.SetOpen(true,false);RefreshEditor();owner.ClearPresses();return;}
             if(catalogMovePlane.Raycast(ray,out float hit)&&hit>0)
             {
                 if(resizing)
@@ -810,18 +808,19 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             ClearGuides();
             if(holdTime<.15f){CancelDrag("");return;}
             if(creating&&!catalogBefore.Placed&&Vector3.Distance(selected.Root.position,before.World.position)<.02f)selected.Root.SetPositionAndRotation(catalogSpawn.position,catalogSpawn.rotation);
-            if(catalogMoving){catalogMoving=false;owner.Widgets.FixPlacement();owner.Widgets.SetOpen(true,false);dragOwner=null;sizeLabel.gameObject.SetActive(false);RefreshEditor();owner.ClearPresses();return;}
+            if(catalogMoving){catalogMoving=false;owner.Widgets.FixPlacement();owner.Widgets.SetOpen(true,false);dragOwner=null;RefreshEditor();owner.ClearPresses();return;}
+            RestoreBarTitle();
             if(!Editing)
             {
                 Remember(selected);
                 dragOwner=null;
                 nearDragging=false;
                 Face(selected);
-                sizeLabel.gameObject.SetActive(false);
+
                 owner.ClearPresses();
                 return;
             }
-            bool addedNew=creating&&!wasVisible;selected.Undo=creating?catalogBefore:before;selected.HasUndo=true;Remember(selected);dragOwner=null;nearDragging=false;creating=false;Face(selected);toolsRequested=toolsBeforeDrag;sizeLabel.gameObject.SetActive(false);RefreshEditor();owner.ClearPresses();owner.RefreshSettings();Changed();if(addedNew)ToolActionCompleted();else RefreshTools();return;
+            bool addedNew=creating&&!wasVisible;selected.Undo=creating?catalogBefore:before;selected.HasUndo=true;Remember(selected);dragOwner=null;nearDragging=false;creating=false;Face(selected);toolsRequested=toolsBeforeDrag;RefreshEditor();owner.ClearPresses();owner.RefreshSettings();Changed();if(addedNew)ToolActionCompleted();else RefreshTools();return;
         }
 #if UNITY_EDITOR
         if(DeltaForChecks>0)dt=DeltaForChecks;
@@ -842,7 +841,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             float size=Mathf.Clamp(before.Size*ratio,HudSoftFollow.MinScale,HudSoftFollow.MaxScale);
             selected.Follow.SetUserScale(size);selected.Root.localScale=before.Scale*(size/before.Size);
             var rect=(RectTransform)selected.Root;selected.Root.position+=pivot-selected.Root.TransformPoint(new Vector3(rect.rect.xMin,rect.rect.yMax,0));
-            sizeLabel.gameObject.SetActive(true);sizeLabel.text=Mathf.RoundToInt(size*100)+"%";
+            selected.BarTag.color=AeroUiTokens.Ink;selected.BarTag.text=Mathf.RoundToInt(size*100)+"%";
         }
         else if(depthMoving)
         {
@@ -853,7 +852,9 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                 selected.Root.SetPositionAndRotation(before.World.position-handNormal*(height-handHeight),Facing(selected));radius=height;
             }
             else selected.Root.SetPositionAndRotation(orbitCenter+radial*radius,Facing(selected));
-            sizeLabel.gameObject.SetActive(true);sizeLabel.text=radius.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" m";
+            if (!handPlane) radius = Vector3.Distance(eye.transform.position, selected.Root.position);
+            selected.BarTag.color = AeroUiTokens.Ink;
+            selected.BarTag.text=radius.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" m";
         }
         else
         {
@@ -866,6 +867,13 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         ShowGuides();
         Physics.SyncTransforms();
     }
+    void RestoreBarTitle()
+    {
+        if (!depthMoving && !resizing) return;
+        selected.BarTag.text = selected.Title;
+        selected.BarTag.color = AeroUiTokens.Ink;
+    }
+
     public void CancelDrag(string reason)
     {
         ClearGuides();
@@ -882,7 +890,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             owner.ClearPresses();
             return;
         }
-        dragOwner=null;nearDragging=false;Restore(selected,creating?catalogBefore:before);if(creating&&!wasVisible)owner.Widgets.SetItemVisible(creatingPanel.Key,false);creating=false;toolsRequested=toolsBeforeDrag;RefreshTools();sizeLabel.gameObject.SetActive(false);SetEditUI(Editing);
+        RestoreBarTitle();
+        dragOwner=null;nearDragging=false;Restore(selected,creating?catalogBefore:before);if(creating&&!wasVisible)owner.Widgets.SetItemVisible(creatingPanel.Key,false);creating=false;toolsRequested=toolsBeforeDrag;RefreshTools();SetEditUI(Editing);
     }
     public void Undo(){if(!Editing)return;if(Dragging)CancelDrag("");if(!selected.HasUndo)return;Restore(selected,selected.Undo);selected.HasUndo=false;owner.ClearPresses();RefreshEditor();owner.RefreshSettings();Physics.SyncTransforms();Changed();}
     public void ResetSelected(){if(!Editing)return;if(Dragging)CancelDrag("");SaveUndo(selected);ResetPanel(selected);SetEditUI(Editing);owner.ClearPresses();owner.RefreshSettings();Changed();}
@@ -1099,7 +1108,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         }
         for(int i=0;i<guides.Length;i++)
             if((used&(1<<i))==0 && guides[i] && guides[i].gameObject.activeSelf)guides[i].gameObject.SetActive(false);
-        if(depthMoving && sameDepth && !handPlane)sizeLabel.text="= "+sizeLabel.text;
+        if (depthMoving && sameDepth && !handPlane)
+        {
+            selected.BarTag.color = AeroUiTokens.Mint;
+            selected.BarTag.text = "= " + selected.BarTag.text;
+        }
     }
 
     readonly Vector3[] projectionCorners = new Vector3[4];
@@ -1181,9 +1194,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         foreach(var p in panels)
         {
             if(p==small)continue;
-            Vector3 position=p.Anchor==AeroWindowAnchor.Follow
-                ? (Editing && p.Root.gameObject.activeSelf ? p.Follow.OffsetFrom(editHeading) : p.Follow.Offset.position)
-                :p.Anchor==AeroWindowAnchor.World?eye.transform.InverseTransformPoint(p.Root.position):p.Local.position;
+            Vector3 position = p.Local.position;
+            if (p.Anchor == AeroWindowAnchor.World)
+                position = p.Follow.OffsetFrom(Editing ? editHeading : p.Follow.ViewRotation());
+            else if (p.Anchor == AeroWindowAnchor.Follow)
+                position = Editing && p.Root.gameObject.activeSelf ? p.Follow.OffsetFrom(editHeading) : p.Follow.Offset.position;
             states.Add(new AeroPanelState{frame=p.Telephoto?p.Telephoto.FrameSize:default,id=p.Key,visible=p==main?owner.PreferredMainVisibility:p.Root.gameObject.activeSelf,placed=p.Placed,
                 anchor=(int)p.Anchor,position=position,physicalScale=p.Root.localScale.x,userScale=p.Follow.UserScale,
                 followMode=(int)p.Follow.Mode,speed=(int)p.Speed,pinned=p.Pinned});
@@ -1210,12 +1225,8 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                 var offset=new Pose(saved.position,Quaternion.identity);
                 p.Follow.RestoreOptions(Mathf.Max(.01f,saved.position.magnitude),saved.userScale,offset,
                     (HudSoftFollow.FollowMode)saved.followMode,saved.physicalScale);
-                if(p.Anchor==AeroWindowAnchor.Follow)p.Follow.ApplyOffset();
-                else if(p.Anchor==AeroWindowAnchor.World)
-                {
-                    p.Root.SetPositionAndRotation(eye.transform.TransformPoint(saved.position),eye.transform.rotation);
-                    p.Follow.CaptureOffset();
-                }
+                // Both environment modes share the same roll-free basis on load.
+                if (IsEnvironment(p)) p.Follow.ApplyOffset();
                 else ApplyAttached(p);
                 p.Root.localScale=Vector3.one*saved.physicalScale;
                 if (p == main)

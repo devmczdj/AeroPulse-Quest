@@ -175,6 +175,26 @@ public static class AeroWidgets020Checks
                 Require(!detail.isTextOverflowing && !Value(next).isTextOverflowing,"Next stop label overflow");
             }
             f.Reset(); l.BeginEdit(false);
+            l.AddWidget("heart");
+            l.AddWidget("pace");
+            var fixedCard = l.WidgetRoot("pace");
+            var followCard = l.WidgetRoot("heart");
+            var mainCanvas = h.Follow.GetComponent<Canvas>();
+            mainCanvas.enabled = false;
+            f.Tap(l.PinButton);
+            mainCanvas.enabled = true;
+            Require(fixedCard.GetComponent<HudSoftFollow>().Mode == HudSoftFollow.FollowMode.Fixed,
+                "Reparented toolbar still gated by hidden main canvas");
+            fixedCard.position = eye.transform.TransformPoint(new Vector3(.18f, 0, .85f));
+            followCard.position = eye.transform.TransformPoint(new Vector3(-.18f, 0, .85f));
+            eye.transform.rotation = Quaternion.Euler(0, 32, 0);
+            var mixed = l.CaptureLayout();
+            eye.transform.rotation = Quaternion.Euler(-34, 12, 23);
+            Require(l.ApplyLayout(mixed), "Cannot restore mixed layout");
+            var heading = h.Follow.ViewRotation();
+            Require(Near(fixedCard.position - followCard.position, heading * Vector3.right * .36f),
+                "Saving while looking away split fixed and following cards");
+            f.Reset(); l.BeginEdit(false);
             var initial = eye.transform.rotation;
             l.AddWidget("heart");
             var heartCard = l.WidgetRoot("heart");
@@ -237,6 +257,22 @@ public static class AeroWidgets020Checks
             middle.position=eye.transform.TransformPoint(new Vector3(0,0,.82f));
             heartCard.position=eye.transform.TransformPoint(new Vector3(-.28f,0,.82f));
             l.WidgetRoot("distance").position=eye.transform.TransformPoint(new Vector3(.28f,0,.82f));
+            var depthGrip = middle.Find("DepthHandle").GetComponent<AeroDragHandle>();
+            var depthRay = Aim(depthGrip.transform);
+            l.StartDrag("right", depthGrip, depthRay, .15f);
+            var eyeStart = eye.transform.position;
+            eye.transform.position += eye.transform.forward * .1f;
+            var heartStart = heartCard.position;
+            heartCard.position = eye.transform.TransformPoint(new Vector3(-.32f, 0, .645f));
+            for (int i = 0; i < 10; i++) l.StepDrag(true, true, depthRay, null, .02f);
+            var label = middle.Find("OrbitHandle/BarTag").GetComponent<TextMeshProUGUI>();
+            Require(label.gameObject.activeSelf && label.text == "= 0.72 m" && label.color == AeroUiTokens.Mint,
+                "Depth mismatch after leaning: " + label.text);
+            AeroJourneyCapture.Save("Logs/Preview/settings-Depth.png");
+            l.StepDrag(true, false, depthRay, null, .02f);
+            Require(label.text == "配速" && label.color == AeroUiTokens.Ink, "Depth replaced widget title after release");
+            eye.transform.position = eyeStart;
+            heartCard.position = heartStart;
             var grip=Handle(middle);
             var aim=Aim(grip.transform);
             var guideOrigin=middle.position;

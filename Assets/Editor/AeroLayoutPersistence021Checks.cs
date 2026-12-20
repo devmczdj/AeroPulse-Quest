@@ -191,8 +191,10 @@ public static class AeroLayoutPersistence021Checks
             Require(layout.ApplyLayout(saved), "Repeated enable failed");
             foreach (var p in saved.panels)
                 Require(Close(roots[p.id].position, onceRebased[p.id]), "Repeated enable accumulated a transform for " + p.id);
-            Require(Close(roots["main"].position, eye.transform.TransformPoint(Panel(saved, "main").position)),
-                "Re-enabling World layout did not use the newly moved view");
+            var levelHeading = Quaternion.Euler(-12, 89, 0);
+            foreach (var id in new[] { "main", "heart" })
+                Require(Close(roots[id].position, eye.transform.position + levelHeading * Panel(saved, id).position),
+                    "Re-enabling environment layout lost heading or inherited roll: " + id);
 
             // Missing hand hides a requested-visible widget without losing its saved local pose.
             hud.HandEntry.Sample(false, palm, handRotation, false, Vector3.zero, .02f);

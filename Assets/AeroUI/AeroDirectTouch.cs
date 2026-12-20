@@ -330,8 +330,16 @@ public sealed class AeroDirectTouch : MonoBehaviour
         }
         return selected;
     }
+    static bool CanvasVisible(Target t)
+    {
+        // Selection and quick picking move existing controls between canvases.
+        if (t.Canvas && !t.Rect.IsChildOf(t.Canvas.transform))
+            t.Canvas = t.Rect.GetComponentInParent<Canvas>(true);
+        return !t.Canvas || t.Canvas.enabled;
+    }
+
     bool Usable(Target t) => t!=null&&t.Button!=null&&t.Button.isActiveAndEnabled&&t.Button.IsInteractable()&&
-        (t.Canvas==null||t.Canvas.enabled)&&(t.Collider==null||t.Collider.enabled)&&
+        CanvasVisible(t)&&(t.Collider==null||t.Collider.enabled)&&
         (owner==null||owner.Layout==null||!owner.Layout.Dragging&&owner.Layout.CanInteract(t.Rect))&&
         (owner==null||owner.Profiles==null||owner.Profiles.AllowButton(t.Button));
     static Vector3 Origin(Target t) => t.Rect.TransformPoint(t.Rect.rect.center);
