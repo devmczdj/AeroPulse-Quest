@@ -843,6 +843,36 @@ public static class AeroV0251Checks
             Require(tools.IsPinned("elevation") && !tools.IsPinned("sky"), "Dock shortcuts did not persist");
             view.SettingsView.DoneShortcutsButton.onClick.Invoke();
             if (!wasSettings) view.ToggleSettings();
+            if (view.IsMapOpen) view.ShowMap(false);
+            view.GetComponent<CanvasGroup>().alpha = 1f;
+            view.transform.SetPositionAndRotation(eye.position + eye.forward * .62f, eye.rotation);
+            view.transform.localScale = Vector3.one * .00075f;
+            view.RefreshHub();
+            Require(!view.SkyButton.gameObject.activeInHierarchy, "Sky button should be removed from main card");
+            Require(view.transform.Find("MainClose") != null && view.SettingsButton.transform.localPosition.x < view.CloseButton.transform.localPosition.x,
+                "Main card top-right controls should be [Settings][Close]");
+            var hubZoom = hud.Layout.WidgetRoot("zoom").gameObject;
+            bool hubZoomWas = hubZoom.activeSelf;
+            hubZoom.SetActive(false);
+            AeroJourneyCapture.Save("Logs/Preview/0.26-main-hub.png");
+            hubZoom.SetActive(hubZoomWas);
+            var elevHubBtn = view.transform.Find("Content/DataContent/MainWidget_elevation").GetComponent<Button>();
+            bool elevBeforeHub = hud.Layout.WidgetRoot("elevation").gameObject.activeSelf;
+            elevHubBtn.onClick.Invoke();
+            Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf != elevBeforeHub,
+                "Main card widget dispatch failed to toggle elevation");
+            elevHubBtn.onClick.Invoke();
+            Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf == elevBeforeHub,
+                "Main card widget dispatch failed to restore elevation");
+            Require(!view.SessionPaused && view.SessionLap == 1 && view.SessionMarks == 0,
+                "Unexpected initial session state");
+            view.PauseButton.onClick.Invoke();
+            Require(view.SessionPaused, "Session pause failed");
+            view.LapButton.onClick.Invoke();
+            view.MarkButton.onClick.Invoke();
+            Require(view.SessionLap == 2 && view.SessionMarks == 1, "Session lap/mark failed");
+            view.PauseButton.onClick.Invoke();
+            Require(!view.SessionPaused, "Session resume failed");
             if (!wasCard) hud.CloseCardForChecks();
 
             tools.DockButton("elevation").onClick.Invoke();

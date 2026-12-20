@@ -18,6 +18,16 @@ public class AeroHudView : MonoBehaviour
     public bool IsSettingsOpen => SettingsView != null && SettingsView.gameObject.activeSelf;
     public bool IsMapOpen => !IsSettingsOpen && mapMode;
 
+    public bool SessionPaused { get; private set; }
+    public int SessionLap { get; private set; } = 1;
+    public int SessionMarks { get; private set; }
+    public float SessionElapsed { get; private set; }
+    public event Action SessionChanged;
+
+    public Button PauseButton { get; private set; }
+    public Button LapButton { get; private set; }
+    public Button MarkButton { get; private set; }
+
     static readonly (string id, string label)[] HubWidgets =
     {
         ("heart", "心率"), ("pace", "配速"), ("distance", "距离"),
@@ -25,17 +35,34 @@ public class AeroHudView : MonoBehaviour
         ("elevation", "海拔"), ("fusion", "纠偏"),
     };
 
+    static readonly Color[] ZoneColors =
+    {
+        new Color(.22f, .34f, .34f, 1f),
+        new Color(.28f, .52f, .48f, 1f),
+        AeroUiTokens.Mint,
+        new Color(1f, .71f, .36f, .65f),
+        AeroUiTokens.Amber,
+    };
+
+    readonly float[] zoneSeconds = { 72f, 168f, 270f, 78f, 12f };
+    readonly RectTransform[] zoneBars = new RectTransform[5];
+    readonly TextMeshProUGUI[] zoneLabels = new TextMeshProUGUI[5];
+    readonly Image[] routeDots = new Image[5];
+    readonly Image[] routeCores = new Image[5];
+    readonly TextMeshProUGUI[] routeLabels = new TextMeshProUGUI[5];
+    RectTransform routeFill;
+
     readonly Button[] profileSlots = new Button[3];
     readonly string[] profileSlotIds = new string[3];
     readonly Button[] widgetButtons = new Button[8];
-    readonly List<Button> hubButtons = new List<Button>(14);
+    readonly List<Button> hubButtons = new List<Button>(18);
     Button moreProfilesButton, manageButton;
     PinchHudExperiment boundHud;
 
     bool mapMode, skyVisible, layoutEditing;
     Button lastLeft, lastRight;
     bool hoverInitialized;
-    TextMeshProUGUI settingsLabel, wordmark;
+    TextMeshProUGUI settingsLabel, wordmark, zoneHeading;
     RectTransform dataBody;
     TextMeshProUGUI sourceLabel, mapButtonLabel, nextSummaryLabel;
     Image closeFill;
@@ -49,6 +76,48 @@ public class AeroHudView : MonoBehaviour
         var view = card.AddComponent<AeroHudView>();
         view.Create(card);
         return view;
+    }
+
+    public void ToggleSessionPause()
+    {
+        SessionPaused = !SessionPaused;
+        RefreshSessionControls();
+        SessionChanged?.Invoke();
+        if (boundHud != null && boundHud.Feedback != null)
+            boundHud.Feedback.Notify(SessionPaused ? "会话已暂停" : "会话已开始");
+    }
+
+    public void RecordSessionLap()
+    {
+        SessionLap++;
+        SessionChanged?.Invoke();
+        if (boundHud != null && boundHud.Feedback != null)
+            boundHud.Feedback.Notify($"已计第 {SessionLap} 段");
+    }
+
+    public void RecordSessionMark()
+    {
+        SessionMarks++;
+        SessionChanged?.Invoke();
+        if (boundHud != null && boundHud.Feedback != null)
+            boundHud.Feedback.Notify($"已标第 {SessionMarks} 个补给点");
+    }
+
+    void RefreshSessionControls()
+    {
+        if (PauseButton == null) return;
+        AeroUiIcons.Label(PauseButton, SessionPaused ? "play" : "pause", SessionPaused ? "开始" : "暂停", 18, 18);
+        var label = PauseButton.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null) label.font = AeroUiFonts.Interface;
+        PaintHub(lastLeft, lastRight);
+    }
+
+    void Update()
+    {
+        if (SessionPaused) return;
+        float dt = Time.unscaledDeltaTime;
+        SessionElapsed += dt;
+        zoneSeconds[2] += dt;
     }
 
     public void SetCloseHover(bool hover)
@@ -170,12 +239,8 @@ public class AeroHudView : MonoBehaviour
 
     public void RefreshHub()
     {
-        if (nextSummaryLabel != null && Route != null)
-        {
-            nextSummaryLabel.text = Route.NextIndex >= 0
-                ? $"下一站 · {Route.NextLegSummary}"
-                : "已到终点";
-        }
+        RefreshZones();
+        RefreshRouteProgress();
         var profiles = boundHud != null && boundHud.Profiles != null ? boundHud.Profiles.Store.Data.profiles : null;
         string activeId = boundHud != null && boundHud.Profiles != null ? boundHud.Profiles.Store.Data.activeId : null;
         for (int i = 0; i < profileSlots.Length; i++)
@@ -189,14 +254,12 @@ public class AeroHudView : MonoBehaviour
                 btn.gameObject.SetActive(true);
                 string name = profiles[i].name;
                 label.text = name.Length > 4 ? name.Substring(0, 4) : name;
-                label.color = profiles[i].id == activeId ? AeroUiTokens.Mint : AeroUiTokens.Ink;
             }
             else if (i == 0 && (profiles == null || profiles.Length == 0))
             {
                 profileSlotIds[i] = null;
                 btn.gameObject.SetActive(true);
                 label.text = "管理档案";
-                label.color = AeroUiTokens.Secondary;
             }
             else
             {
@@ -207,6 +270,61 @@ public class AeroHudView : MonoBehaviour
         if (moreProfilesButton != null)
             moreProfilesButton.gameObject.SetActive(profiles != null && profiles.Length > 0);
         PaintHub(lastLeft, lastRight);
+    }
+
+    void RefreshZones()
+    {
+        if (zoneBars[0] == null) return;
+        float total = 0f;
+        for (int i = 0; i < zoneSeconds.Length; i++) total += zoneSeconds[i];
+        total = Mathf.Max(1f, total);
+        const float barWidth = 360f, gap = 2f;
+        float netWidth = barWidth - gap * 4f;
+        float cursor = -344f;
+        for (int i = 0; i < 5; i++)
+        {
+            float frac = zoneSeconds[i] / total;
+            float w = Mathf.Max(14f, netWidth * frac);
+            zoneBars[i].anchoredPosition = new Vector2(cursor + w * .5f, 16f);
+            zoneBars[i].sizeDelta = new Vector2(w, 14f);
+            cursor += w + gap;
+            int pct = Mathf.RoundToInt(frac * 100f);
+            zoneLabels[i].text = $"Z{i + 1} {pct}%";
+            zoneLabels[i].color = i == 2 ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        }
+        if (zoneHeading != null) zoneHeading.text = "心率档位 · 当前 Z3";
+    }
+
+    void RefreshRouteProgress()
+    {
+        if (Route == null || routeDots[0] == null) return;
+        if (nextSummaryLabel != null)
+        {
+            if (Route.NextIndex >= 0)
+            {
+                var next = Route.StopAt(Route.NextIndex);
+                int etaMin = Mathf.Max(1, Mathf.RoundToInt(Route.Current.NextLegKm * 5.33f));
+                string climb = Route.Current.NextClimbMeters > 0 ? $"+{Route.Current.NextClimbMeters}m · " : "";
+                nextSummaryLabel.text = $"{next.DisplayName} {climb}预计 {etaMin}m";
+            }
+            else nextSummaryLabel.text = "已到终点";
+        }
+        float progress = Route.Count > 1 ? Route.CurrentIndex / (float)(Route.Count - 1) : 1f;
+        if (routeFill != null)
+        {
+            float fw = 356f * progress;
+            routeFill.anchoredPosition = new Vector2(-342f + fw * .5f, -82f);
+            routeFill.sizeDelta = new Vector2(fw, 4f);
+        }
+        for (int i = 0; i < routeDots.Length; i++)
+        {
+            bool done = i < Route.CurrentIndex;
+            bool cur = i == Route.CurrentIndex;
+            routeDots[i].rectTransform.sizeDelta = cur ? new Vector2(14f, 14f) : new Vector2(10f, 10f);
+            routeDots[i].color = cur ? AeroUiTokens.Ink : done ? AeroUiTokens.Mint : AeroUiTokens.Tertiary;
+            routeCores[i].gameObject.SetActive(cur);
+            routeLabels[i].color = cur || done ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        }
     }
 
     void PaintHub(Button left, Button right)
@@ -242,6 +360,24 @@ public class AeroHudView : MonoBehaviour
             bool hover = extra == left || extra == right;
             extra.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
             extra.GetComponentInChildren<TextMeshProUGUI>(true).color = hover ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+        }
+        if (PauseButton != null)
+        {
+            bool hover = PauseButton == left || PauseButton == right;
+            PauseButton.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover
+                : SessionPaused ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
+            Color tint = hover ? AeroUiTokens.Mint : SessionPaused ? AeroUiTokens.Amber : AeroUiTokens.Ink;
+            PauseButton.GetComponentInChildren<TextMeshProUGUI>(true).color = tint;
+            AeroUiIcons.Tint(PauseButton, tint);
+        }
+        foreach (var sBtn in new[] { LapButton, MarkButton })
+        {
+            if (sBtn == null) continue;
+            bool hover = sBtn == left || sBtn == right;
+            sBtn.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
+            Color tint = hover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
+            sBtn.GetComponentInChildren<TextMeshProUGUI>(true).color = tint;
+            AeroUiIcons.Tint(sBtn, tint);
         }
     }
 
@@ -321,16 +457,50 @@ public class AeroHudView : MonoBehaviour
         dataBody = NewRect("DataContent", content, Vector2.zero,
             new Vector2(AeroUiTokens.PanelWidth, AeroUiTokens.PanelHeight));
         Hairline(dataBody, "HeaderDivider", new Vector2(0f, 140f), 692f, 1.5f);
-        Hairline(dataBody, "ColumnDivider", new Vector2(46f, 2f), 1.5f, 256f);
+        Hairline(dataBody, "ColumnDivider", new Vector2(46f, 4f), 1.5f, 252f);
+        Hairline(dataBody, "FooterDivider", new Vector2(0f, -134f), 692f, 1.5f);
 
-        // Compact single-line context row (keeps HeartRate/Pace/Distance contract without 95pt duplication).
+        // Left Zone: Compact context metrics + HR zone bar + 5-stop route progress.
         MetricMini(dataBody, "Heart", "心率", "142", "BPM", -344f, 114f, 64f);
         MetricMini(dataBody, "Pace", "配速", "5:20", "/km", -212f, 114f, 66f);
         MetricMini(dataBody, "Distance", "距离", "3.20", "km", -78f, 114f, 66f);
+        Hairline(dataBody, "MetricDivider", new Vector2(-162f, 66f), 364f, 1f);
 
-        nextSummaryLabel = Text(dataBody, "NextSummary", "下一站 · 示意路线", new Vector2(-344f, -12f),
-            new Vector2(374f, 34f), 20f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
+        zoneHeading = Text(dataBody, "ZoneHeading", "心率档位 · 当前 Z3", new Vector2(-344f, 44f),
+            new Vector2(360f, 26f), 18f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
             TextAlignmentOptions.Left, 0f, 0f);
+        for (int i = 0; i < 5; i++)
+        {
+            var seg = AddPanelImage(dataBody, "ZoneBar" + i, AeroUiSprites.White,
+                new Vector2(-344f, 16f), new Vector2(68f, 14f), ZoneColors[i]);
+            zoneBars[i] = seg.rectTransform;
+            zoneLabels[i] = Text(dataBody, "ZonePct" + i, $"Z{i + 1}",
+                new Vector2(-308f + i * 72f, -10f), new Vector2(68f, 24f), 16f,
+                AeroUiFonts.Interface, AeroUiTokens.Secondary, TextAlignmentOptions.Center, 0f, 0f, true);
+        }
+
+        Hairline(dataBody, "RouteDivider", new Vector2(-162f, -32f), 364f, 1f);
+        Text(dataBody, "RouteHeading", "赛段进度", new Vector2(-344f, -52f),
+            new Vector2(92f, 26f), 18f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
+            TextAlignmentOptions.Left, 0f, 0f);
+        nextSummaryLabel = Text(dataBody, "NextSummary", "示意路线", new Vector2(-248f, -52f),
+            new Vector2(268f, 26f), 16f, AeroUiFonts.Interface, AeroUiTokens.Mint,
+            TextAlignmentOptions.Right, 0f, 0f);
+        AddPanelImage(dataBody, "RouteTrack", AeroUiSprites.White,
+            new Vector2(-164f, -82f), new Vector2(356f, 4f), new Color(1f, 1f, 1f, .18f));
+        routeFill = AddPanelImage(dataBody, "RouteFill", AeroUiSprites.White,
+            new Vector2(-342f, -82f), new Vector2(1f, 4f), AeroUiTokens.Mint).rectTransform;
+        for (int i = 0; i < 5; i++)
+        {
+            float sx = -342f + i * 89f;
+            routeDots[i] = AddPanelImage(dataBody, "RouteStop" + i, AeroUiSprites.Dot,
+                new Vector2(sx, -82f), new Vector2(10f, 10f), AeroUiTokens.Tertiary);
+            routeCores[i] = AddPanelImage(dataBody, "RouteCore" + i, AeroUiSprites.Dot,
+                new Vector2(sx, -82f), new Vector2(8f, 8f), AeroUiTokens.Mint);
+            routeLabels[i] = Text(dataBody, "RouteCP" + i, $"CP{i + 1}",
+                new Vector2(sx, -108f), new Vector2(54f, 24f), 16f, AeroUiFonts.Interface,
+                AeroUiTokens.Secondary, TextAlignmentOptions.Center, 0f, 0f, true);
+        }
 
         // Right Zone: Profile quick-switch + 3x3 spatial widget dispatch.
         Text(dataBody, "ProfilesHeading", "布局档案", new Vector2(64f, 116f), new Vector2(180f, 28f),
@@ -367,6 +537,23 @@ public class AeroHudView : MonoBehaviour
             {
                 if (boundHud != null) boundHud.OpenLayoutProfiles();
             });
+
+        // Footer: Session controls (Pause/Lap/Mark) + single-line simulated hardware health.
+        PauseButton = HubButton(dataBody, "SessionPause", "暂停", new Vector2(-296f, -170f),
+            new Vector2(96f, 40f), 18f, ToggleSessionPause);
+        AeroUiIcons.Label(PauseButton, "pause", "暂停", 18, 18);
+        PauseButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        LapButton = HubButton(dataBody, "SessionLap", "计段", new Vector2(-192f, -170f),
+            new Vector2(92f, 40f), 18f, RecordSessionLap);
+        AeroUiIcons.Label(LapButton, "steps", "计段", 18, 18);
+        LapButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        MarkButton = HubButton(dataBody, "SessionMark", "标点", new Vector2(-90f, -170f),
+            new Vector2(92f, 40f), 18f, RecordSessionMark);
+        AeroUiIcons.Label(MarkButton, "pushpin", "标点", 18, 18);
+        MarkButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        Text(dataBody, "HardwareSummary", "双动脉PPG 优 · ANT+ 2 · 11h 模拟", new Vector2(56f, -170f),
+            new Vector2(296f, 30f), 16f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
+            TextAlignmentOptions.Right, 0f, 0f);
 
         Route = new AeroRouteDemo();
         MapView = AeroMapView.Build(content, Route);

@@ -189,7 +189,7 @@ public class AeroWindowLayout : MonoBehaviour
         panels=all.ToArray();
         foreach(var panel in panels){panel.Move.PanelId=panel.Depth.PanelId=panel.Resize.PanelId=panel.Key;if(panel.BarTag!=null)panel.BarTag.text=panel.Title;}
         main.Close=main.Root.GetComponent<AeroHudView>().CloseButton;
-        var mainClose=(RectTransform)main.Close.transform;mainClose.anchoredPosition=new Vector2(348,184);mainClose.sizeDelta=new Vector2(44,44);main.Close.GetComponent<BoxCollider>().size=new Vector3(52,52,8);AeroUiIcons.Apply(main.Close,"close",28);
+        var mainClose=(RectTransform)main.Close.transform;mainClose.anchoredPosition=new Vector2(330,172);mainClose.sizeDelta=new Vector2(44,44);main.Close.GetComponent<BoxCollider>().size=new Vector3(52,52,8);AeroUiIcons.Apply(main.Close,"close",24);
         owner.Widgets.Requested=AddWidget;owner.Widgets.Finished=EndEdit;
         owner.Widgets.Hidden=HideTools;
         owner.Widgets.WidgetCloseRequested=CloseWidget;

@@ -58,7 +58,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     readonly List<Item> items = new List<Item>();
     Camera viewCamera;
     AeroRouteDemo route;
-    TextMeshProUGUI nextValue, nextDetail, timerValue;
+    TextMeshProUGUI nextValue, nextDetail, timerValue, timerDetail;
+    AeroHudView sessionView;
     float sessionStart;
     int lastElapsedSecond = -1, lastTimerLen = -1;
     const float PanelWidth = 540f;
@@ -68,6 +69,23 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     const float MetricMinWidth = 220f;
     const float MetricMaxWidth = 420f;
     const float MetricMinHeight = 148f;
+
+    public void BindSession(AeroHudView view)
+    {
+        if (sessionView != null) sessionView.SessionChanged -= SyncTimerSession;
+        sessionView = view;
+        if (sessionView != null) sessionView.SessionChanged += SyncTimerSession;
+        SyncTimerSession();
+    }
+
+    void SyncTimerSession()
+    {
+        if (timerDetail == null || sessionView == null) return;
+        timerDetail.text = sessionView.SessionPaused
+            ? $"已暂停 · 第 {sessionView.SessionLap} 段"
+            : $"第 {sessionView.SessionLap} 段 · 运行中";
+        FitMetricCard((RectTransform)timerValue.transform.parent);
+    }
 
     public static AeroWidgetCatalog Build(Camera camera, AeroRouteDemo route, PinchHudExperiment owner = null)
     {
@@ -116,6 +134,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         nextDetail.fontSize = 20;
         FitMetricCard((RectTransform)nextValue.transform.parent);
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
+        timerDetail = timerValue.transform.parent.Find("Disclosure").GetComponent<TextMeshProUGUI>();
 
         AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
             root => AeroTelephotoCamera.Build(root, viewCamera));
@@ -496,8 +515,10 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     void UpdateTimer()
     {
-        int seconds = Mathf.FloorToInt(Mathf.Max(0, Time.unscaledTime - sessionStart));
-        if (timerValue == null || seconds == lastElapsedSecond) return;
+        if (timerValue == null) return;
+        float elapsed = sessionView != null ? sessionView.SessionElapsed : Mathf.Max(0, Time.unscaledTime - sessionStart);
+        int seconds = Mathf.FloorToInt(elapsed);
+        if (seconds == lastElapsedSecond) return;
         lastElapsedSecond = seconds;
         timerValue.text = seconds >= 3600
             ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
@@ -521,6 +542,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     void OnDestroy()
     {
         if (route != null) route.Changed -= Refresh;
+        if (sessionView != null) sessionView.SessionChanged -= SyncTimerSession;
         foreach (var item in items) DestroyRoot(item.Root);
         DestroyRoot(CatalogRoot);
     }

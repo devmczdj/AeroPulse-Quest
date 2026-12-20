@@ -92,6 +92,7 @@ public class PinchHudExperiment : MonoBehaviour
         Layout.Initialize(this,view,card.transform,Sky.transform);
         Feedback=AeroInteractionFeedback.Build(view);
         hudView.BindControls(this);
+        Widgets.BindSession(hudView);
         Profiles=AeroLayoutProfileView.Build(view,this,Widgets);
         GlassOpacity=AeroGlassOpacityController.Build(view,transform);
         ToolsEntry=gameObject.AddComponent<AeroHandToolsEntry>();ToolsEntry.Initialize(view,this);
