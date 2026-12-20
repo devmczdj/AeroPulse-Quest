@@ -65,7 +65,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     const float PanelHeight = 700f;
     const float PanelScale = .00065f;
     const float MetricPadX = 20f;
-    const float MetricMinWidth = 180f;
+    const float MetricMinWidth = 220f;
     const float MetricMaxWidth = 420f;
     const float MetricMinHeight = 148f;
 
@@ -294,10 +294,12 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             root.rotation = viewCamera.transform.rotation;
         }
         Backing(root, new Vector2(MetricMinWidth, MetricMinHeight));
-        Label(root, "Title", title, new Vector2(-120, 44), new Vector2(240, 34), 24, AeroUiTokens.Secondary);
-        var valueLabel = AeroHudView.Text(root, "Value", value, new Vector2(-120, 0), new Vector2(240, 58),
+        float contentX = -MetricMinWidth * .5f + MetricPadX;
+        float contentW = MetricMinWidth - MetricPadX * 2f;
+        Label(root, "Title", title, new Vector2(contentX, 44), new Vector2(contentW, 34), 24, AeroUiTokens.Secondary);
+        var valueLabel = AeroHudView.Text(root, "Value", value, new Vector2(contentX, 0), new Vector2(contentW, 58),
             40, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0, 0);
-        Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 22, AeroUiTokens.Secondary);
+        Label(root, "Disclosure", disclosure, new Vector2(contentX, -46), new Vector2(contentW, 30), 22, AeroUiTokens.Secondary);
         FitMetricCard(root);
 
         AddRow(id, title, iconName, root, false);
@@ -316,8 +318,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         if (disclosure != null) maxW = Mathf.Max(maxW, disclosure.GetPreferredValues(disclosure.text).x);
         float width = Mathf.Clamp(Mathf.Ceil(maxW) + MetricPadX * 2f, MetricMinWidth, MetricMaxWidth);
         var nextSize = new Vector2(width, MetricMinHeight);
-        if (Mathf.Abs(root.sizeDelta.x - nextSize.x) < .5f && Mathf.Abs(root.sizeDelta.y - nextSize.y) < .5f) return;
-        root.sizeDelta = nextSize;
+        bool sizeChanged = Mathf.Abs(root.sizeDelta.x - nextSize.x) >= .5f || Mathf.Abs(root.sizeDelta.y - nextSize.y) >= .5f;
+        if (sizeChanged) root.sizeDelta = nextSize;
         var backing = root.Find("Backing") as RectTransform;
         if (backing != null) backing.sizeDelta = nextSize;
         var col = root.GetComponent<BoxCollider>();
@@ -330,7 +332,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             rt.anchoredPosition = new Vector2(-width * .5f + MetricPadX, rt.anchoredPosition.y);
             rt.sizeDelta = new Vector2(contentW, rt.sizeDelta.y);
         }
-        WidgetResized?.Invoke(root);
+        if (sizeChanged) WidgetResized?.Invoke(root);
     }
 
     void AddDemo(string id, string title, string icon, Vector2 size, Action<RectTransform> build)

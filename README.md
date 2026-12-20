@@ -2,7 +2,7 @@
 
 AeroPulse Ultra 课程概念的 Meta Quest 2 交互原型：左手手背轻触呼出平视运动 HUD、查看独立天空示意路线与多组件布局，并在模拟户外场景中验证 XR 手势交互。
 
-**当前实验分支 `v0.26.35-exp`（Android `versionCode 92`）** 腕部快捷弹窗新增轻量空间虹吸过渡（`AeroWindowGenie`）；右手「档案」单击直达选档弹窗且底色全不透明；基础指标卡按当前显示文案对称 `20px` 边距。
+**当前实验分支 `v0.26.36-exp`（Android `versionCode 93`）** 修复「会话计时」文字左偏，基础指标卡统一 `220×148` 标准位、超长文案再对称扩张；腕部弹窗保留 `AeroWindowGenie` 轻量空间虹吸过渡。
 
 **历史版本 `v0.26.2`（Android `versionCode 59`）**提升 VR 文字与渲染清晰度：1.4× 渲染倍率、关闭 Bloom/HDR、72pt 静态中文字库与 SSD 锐利字体着色。[操作与构建](Docs/01_运行与验证.md) · [设计约定](DESIGN.md) · [协作规则](AGENTS.md)
 
