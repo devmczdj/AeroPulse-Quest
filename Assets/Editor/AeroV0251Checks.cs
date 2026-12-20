@@ -871,8 +871,18 @@ public static class AeroV0251Checks
             view.LapButton.onClick.Invoke();
             view.MarkButton.onClick.Invoke();
             Require(view.SessionLap == 2 && view.SessionMarks == 1, "Session lap/mark failed");
+            var timerCard = hud.Layout.WidgetRoot("timer");
+            var timerDisc = timerCard.Find("Disclosure").GetComponent<TMPro.TextMeshProUGUI>();
+            var timerDot = timerCard.Find("TimerDot").GetComponent<Image>();
+            Require(timerDisc.text.Contains("已暂停") && timerDisc.text.Contains("第 2 段") &&
+                timerDot.color == AeroUiTokens.Amber, "Timer widget did not mirror paused session state");
             view.PauseButton.onClick.Invoke();
             Require(!view.SessionPaused, "Session resume failed");
+            Require(timerDot.color == AeroUiTokens.Mint, "Timer dot did not restore mint on resume");
+            Require(hud.Layout.WidgetRoot("heart").Find("HeartGauge/RingFill") != null &&
+                hud.Layout.WidgetRoot("pace").Find("PaceBar/CurrentDot") != null &&
+                hud.Layout.WidgetRoot("distance").Find("DistanceBar/Fill") != null,
+                "Basic metric widget micro-gauges missing");
             if (!wasCard) hud.CloseCardForChecks();
 
             tools.DockButton("elevation").onClick.Invoke();

@@ -60,6 +60,9 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     AeroRouteDemo route;
     TextMeshProUGUI nextValue, nextDetail, timerValue, timerDetail;
     AeroHudView sessionView;
+    UnityEngine.UI.Image timerDot;
+    RectTransform distanceFill;
+    static Sprite gaugeRingSprite;
     float sessionStart;
     int lastElapsedSecond = -1, lastTimerLen = -1;
     const float PanelWidth = 540f;
@@ -84,6 +87,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         timerDetail.text = sessionView.SessionPaused
             ? $"已暂停 · 第 {sessionView.SessionLap} 段"
             : $"第 {sessionView.SessionLap} 段 · 运行中";
+        if (timerDot != null)
+            timerDot.color = sessionView.SessionPaused ? AeroUiTokens.Amber : AeroUiTokens.Mint;
         FitMetricCard((RectTransform)timerValue.transform.parent);
     }
 
@@ -124,9 +129,12 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         ProfilesPage.gameObject.SetActive(false);
         catalogHint=Label(ComponentsPage, "CatalogHint", "左侧选择组件；右侧可关闭或召回", new Vector2(-222, 140), new Vector2(428, 28), 20, AeroUiTokens.Secondary);
 
-        AddItem("heart", "心率", "heart-pulse", "142", "BPM · 模拟数据");
-        AddItem("pace", "配速", "fast-forward", "5:20", "/km · 模拟数据");
-        AddItem("distance", "距离", "map", "3.20", "km · 模拟数据");
+        var heartValue = AddItem("heart", "心率", "heart-pulse", "142", "BPM · 模拟数据");
+        AddHeartGauge((RectTransform)heartValue.transform.parent);
+        var paceValue = AddItem("pace", "配速", "fast-forward", "5:20", "/km · 模拟数据");
+        AddPaceBar((RectTransform)paceValue.transform.parent);
+        var distanceValue = AddItem("distance", "距离", "map", "3.20", "km · 模拟数据");
+        AddDistanceBar((RectTransform)distanceValue.transform.parent);
         nextValue = AddItem("next", "下一站", "arrow-right", "", "示意路线");
         nextValue.font = AeroUiFonts.Interface;
         nextValue.fontSize = 32;
@@ -135,6 +143,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         FitMetricCard((RectTransform)nextValue.transform.parent);
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
         timerDetail = timerValue.transform.parent.Find("Disclosure").GetComponent<TextMeshProUGUI>();
+        timerDot = AeroHudView.AddPanelImage(timerValue.transform.parent, "TimerDot", AeroUiSprites.Dot,
+            new Vector2(18f, 44f), new Vector2(8f, 8f), AeroUiTokens.Mint);
 
         AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
             root => AeroTelephotoCamera.Build(root, viewCamera));
@@ -325,6 +335,61 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         return valueLabel;
     }
 
+    void AddHeartGauge(RectTransform root)
+    {
+        if (gaugeRingSprite == null)
+        {
+            var tex = GazeInteractor.MakeRingTexture();
+            gaugeRingSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.one * .5f);
+        }
+        var gauge = AeroHudView.NewRect("HeartGauge", root, new Vector2(62f, 0f), new Vector2(52f, 52f));
+        AeroHudView.AddPanelImage(gauge, "RingBg", gaugeRingSprite, Vector2.zero, new Vector2(52f, 52f),
+            new Color(1f, 1f, 1f, .16f));
+        var arc = AeroHudView.AddPanelImage(gauge, "RingFill", gaugeRingSprite, Vector2.zero, new Vector2(52f, 52f),
+            AeroUiTokens.Mint);
+        arc.type = UnityEngine.UI.Image.Type.Filled;
+        arc.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+        arc.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+        arc.fillClockwise = true;
+        arc.fillAmount = Mathf.InverseLerp(60f, 200f, 142f);
+        AeroHudView.Text(gauge, "ZoneLabel", "Z3", Vector2.zero, new Vector2(40f, 24f),
+            16f, AeroUiFonts.Interface, AeroUiTokens.Mint, TextAlignmentOptions.Center, 0f, 0f, true);
+    }
+
+    void AddPaceBar(RectTransform root)
+    {
+        float barW = MetricMinWidth - MetricPadX * 2f;
+        var bar = AeroHudView.NewRect("PaceBar", root, new Vector2(0f, -66f), new Vector2(barW, 10f));
+        AeroHudView.AddPanelImage(bar, "Track", AeroUiSprites.White, Vector2.zero, new Vector2(barW, 4f),
+            new Color(1f, 1f, 1f, .16f));
+        AeroHudView.AddPanelImage(bar, "TargetTick", AeroUiSprites.White, Vector2.zero, new Vector2(2f, 10f),
+            AeroUiTokens.Secondary);
+        AeroHudView.AddPanelImage(bar, "CurrentDot", AeroUiSprites.Dot, new Vector2(18f, 0f), new Vector2(8f, 8f),
+            AeroUiTokens.Mint);
+    }
+
+    void AddDistanceBar(RectTransform root)
+    {
+        float barW = MetricMinWidth - MetricPadX * 2f;
+        var bar = AeroHudView.NewRect("DistanceBar", root, new Vector2(0f, -66f), new Vector2(barW, 6f));
+        AeroHudView.AddPanelImage(bar, "Track", AeroUiSprites.White, Vector2.zero, new Vector2(barW, 4f),
+            new Color(1f, 1f, 1f, .16f));
+        distanceFill = AeroHudView.AddPanelImage(bar, "Fill", AeroUiSprites.White, Vector2.zero, new Vector2(barW, 4f),
+            AeroUiTokens.Mint).rectTransform;
+        SyncDistanceBar(barW);
+    }
+
+    void SyncDistanceBar(float barW)
+    {
+        if (distanceFill == null) return;
+        float progress = route != null && route.CurrentIndex > 0 && route.Count > 1
+            ? Mathf.Clamp01(route.CurrentIndex / (float)(route.Count - 1))
+            : 3.20f / 5.6f;
+        float fw = barW * progress;
+        distanceFill.anchoredPosition = new Vector2(-barW * .5f + fw * .5f, 0f);
+        distanceFill.sizeDelta = new Vector2(fw, 4f);
+    }
+
     void FitMetricCard(RectTransform root)
     {
         if (root == null) return;
@@ -350,6 +415,21 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             var rt = label.rectTransform;
             rt.anchoredPosition = new Vector2(-width * .5f + MetricPadX, rt.anchoredPosition.y);
             rt.sizeDelta = new Vector2(contentW, rt.sizeDelta.y);
+        }
+        var paceBar = root.Find("PaceBar") as RectTransform;
+        if (paceBar != null)
+        {
+            paceBar.sizeDelta = new Vector2(contentW, paceBar.sizeDelta.y);
+            var track = paceBar.Find("Track") as RectTransform;
+            if (track != null) track.sizeDelta = new Vector2(contentW, track.sizeDelta.y);
+        }
+        var distBar = root.Find("DistanceBar") as RectTransform;
+        if (distBar != null)
+        {
+            distBar.sizeDelta = new Vector2(contentW, distBar.sizeDelta.y);
+            var track = distBar.Find("Track") as RectTransform;
+            if (track != null) track.sizeDelta = new Vector2(contentW, track.sizeDelta.y);
+            SyncDistanceBar(contentW);
         }
         if (sizeChanged) WidgetResized?.Invoke(root);
     }
@@ -483,6 +563,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             nextDetail.text = FormattableString.Invariant($"{climb}{leg.NextLegKm:0.0}km · 示意路线");
         }
         FitMetricCard((RectTransform)nextValue.transform.parent);
+        var distRoot = items.Find(item => item.Id == "distance")?.Root as RectTransform;
+        if (distRoot != null) SyncDistanceBar(distRoot.rect.width - MetricPadX * 2f);
         RefreshTabs(null, null);
     }
 
