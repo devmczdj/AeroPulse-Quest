@@ -100,10 +100,45 @@ public class AeroWindowLayout : MonoBehaviour
         return IsTransientZoom(panel) && (handle == panel.Move || handle == panel.Depth || handle == panel.Resize);
     }
 
+    public bool MainInPalm { get; private set; }
+    Vector3 mainPrePalmScale = Vector3.one * 0.0015f;
+    const float PalmMainScale = 0.00038f;
+
+    public void DockMainToPalm()
+    {
+        if (Editing || Dragging || main == null) return;
+        if (!MainInPalm && main.Root.localScale.x > 0.0008f) mainPrePalmScale = main.Root.localScale;
+        MainInPalm = true;
+        AeroWindowGenie.Cancel(main.Root);
+        main.Root.localScale = Vector3.one * PalmMainScale;
+        bool facing = owner.HandEntry != null && owner.HandEntry.PalmFacing;
+        if (facing) main.Root.SetPositionAndRotation(owner.HandEntry.PalmPose.position, owner.HandEntry.PalmPose.rotation);
+        SetRendering(main, !paused && facing);
+        owner.RefreshSettings("主卡已放入掌心 · 翻掌查看，长按左手背召回");
+        Physics.SyncTransforms();
+    }
+
+    public void UndockMainFromPalm(bool animate = true)
+    {
+        if (!MainInPalm || main == null) return;
+        Vector3 fromWorld = main.Root.position;
+        Vector3 fromScale = main.Root.localScale;
+        MainInPalm = false;
+        AeroWindowGenie.Cancel(main.Root);
+        Vector3 targetScale = mainPrePalmScale.x > 0.0008f ? mainPrePalmScale : Vector3.one * 0.0015f;
+        main.Root.localScale = targetScale;
+        ReleaseToFollow();
+        main.Follow.SnapToView();
+        SetRendering(main, !paused);
+        if (animate) AeroWindowGenie.PlayMorphFromWorldIf(main.Root, fromWorld, fromScale, 0.24f);
+        owner.RefreshSettings("主卡已回到面前");
+        Physics.SyncTransforms();
+    }
+
     void CancelAllGenies(){if(panels==null)return;foreach(var p in panels)AeroWindowGenie.Cancel(p.Root);}
 
     // Scene teardown may destroy independent canvases before the owner is disabled.
-    public void AbandonForTeardown(){CancelAllGenies();ClearGuides();shortcuts.Clear();transientZoom=zoomFromSelection=transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
+    public void AbandonForTeardown(){MainInPalm=false;CancelAllGenies();ClearGuides();shortcuts.Clear();transientZoom=zoomFromSelection=transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;dragOwner=null;nearDragging=false;creating=false;Editing=false;}
     public Transform WidgetRoot(string key)=>FindPanel(key)?.Root;
     public Button WidgetClose(string key)=>FindPanel(key)?.Close;
     public AeroWindowAnchor MainAnchor=>main.Anchor;
@@ -284,6 +319,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void BeginEdit(bool isSky)
     {
         if(isSky){owner.RecenterSky();return;}if(Dragging)CancelDrag("");
+        UndockMainFromPalm(false);
         CancelAllGenies();
         if(!Editing&&owner.IsCardOpen){owner.ShowDetailForLayout();selected=main;}
         ResetTransientChrome();transientZoom=zoomFromSelection=false;
@@ -553,7 +589,15 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         owner.Widgets.Refresh();Physics.SyncTransforms();
     }
     public void MainHidden()
-    {if(!Editing)return;if(Dragging&&selected==main)CancelDrag("");EnsureSelection();SetEditUI(true);}
+    {
+        if (MainInPalm)
+        {
+            MainInPalm = false;
+            main.Root.localScale = mainPrePalmScale.x > 0.0008f ? mainPrePalmScale : Vector3.one * 0.0015f;
+            SetRendering(main, !paused);
+        }
+        if(!Editing)return;if(Dragging&&selected==main)CancelDrag("");EnsureSelection();SetEditUI(true);
+    }
     public void SetPaused(bool value)
     {paused=value;RefreshTools();foreach(var p in panels)SetRendering(p,!value&&(p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked));}
     void ResetTransientChrome(){transientExpanded=transientResizeVisible=false;transientCollapseTimer=transientResizeTimer=transientBlend=0;}
@@ -1079,7 +1123,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         Physics.SyncTransforms();
     }
 
-    public void ResetAll(){ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
+    public void ResetAll(){UndockMainFromPalm(false);ActiveViewportMode=-1;CancelAllGenies();ClearShortcuts();transientZoom=zoomFromSelection=false;if(Dragging)CancelDrag("");LayerMask=7;selected=main;ResetPanel(main);ResetPanel(small);foreach(var p in panels){p.HasUndo=false;if(p!=main&&p!=small){ResetPanel(p);p.Placed=false;}}owner.Widgets.ResetWidgets();RefreshShortcutOrder();if(Editing)SetEditUI(true);Physics.SyncTransforms();Changed();}
     void SetRendering(Panel p,bool show)
     {
         show&=!Editing||LayerEnabled(LayerOf(p))||p==main;p.Canvas.enabled=show;if(p.Telephoto!=null)p.Telephoto.SetCanvasVisible(show);
@@ -1116,6 +1160,17 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                     if(relevant){owner.ClearPresses();if(Dragging&&p==selected)CancelDrag("");if(!tracked&&owner.Feedback!=null&&(owner.Profiles==null||!owner.Profiles.ModalOpen))owner.Feedback.Notify("请抬起左手，恢复手部组件");}
                 }
             }
+            if(p==main&&MainInPalm)
+            {
+                bool palmFacing=owner.HandEntry!=null&&owner.HandEntry.PalmFacing;
+                if(main.Canvas.enabled!=(!paused&&palmFacing))SetRendering(main,!paused&&palmFacing);
+                if(palmFacing)
+                {
+                    main.Root.SetPositionAndRotation(owner.HandEntry.PalmPose.position,owner.HandEntry.PalmPose.rotation);
+                    main.Root.localScale=Vector3.one*PalmMainScale;
+                }
+                continue;
+            }
             if(AeroWindowGenie.IsPlayingOf(p.Root))continue;
             if((Dragging&&p==selected)||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null){if(Dragging&&p==selected&&!resizing)Face(p);continue;}
             if((p.Anchor==AeroWindowAnchor.Hand&&owner.HandEntry.AnchorTracked)||p.Anchor==AeroWindowAnchor.View)ApplyAttached(p);
@@ -1128,7 +1183,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         bool held=Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null;
         foreach(var p in panels)
         {
-            if(p.Anchor!=AeroWindowAnchor.Follow||AeroWindowGenie.IsPlayingOf(p.Root))continue;
+            if(p.Anchor!=AeroWindowAnchor.Follow||AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm))continue;
             if(Editing)p.Follow.SyncView();
             else if(held)p.Follow.SuspendMotion();
             else p.Follow.Tick(dt,interacting);
@@ -1367,6 +1422,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public void CompactPreset(AeroCompactHud.Placement side){if(side==AeroCompactHud.Placement.Hidden)return;small.HasUndo=false;small.Anchor=AeroWindowAnchor.View;small.Local=new Pose(new Vector3(side==AeroCompactHud.Placement.Right?.42f:-.42f,-.14f,1.05f),Quaternion.identity);ApplyAttached(small);SetRendering(small,true);}
     public void Recall()
     {
+        if(MainInPalm)UndockMainFromPalm(false);
         bool editWidgets=Editing;if(Editing)EndEdit();ReleaseToFollow();main.Follow.SetDistance(Mathf.Clamp(main.Follow.Distance,.65f,2.2f));main.Follow.SnapToView();
         foreach(var p in panels)
         {
@@ -1398,6 +1454,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     public bool ApplyLayout(AeroLayoutState state)
     {
         if(!AeroLayoutProfileStore.ValidateState(state,out _))return false;
+        UndockMainFromPalm(false);
         ActiveViewportMode=-1;
         CancelAllGenies();
         ResetTransientChrome();transientZoom=zoomFromSelection=false;

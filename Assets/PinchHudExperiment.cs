@@ -342,8 +342,18 @@ public class PinchHudExperiment : MonoBehaviour
         Layout.Recall();Physics.SyncTransforms();RefreshSettings("主卡已移到面前");
     }
     public void RecenterSky() { if(Sky!=null)Sky.Recall();RefreshSettings("天空地图已回到前上方"); }
+    public bool MainInPalm => Layout != null && Layout.MainInPalm;
+
+    public void ToggleMainInPalm()
+    {
+        if (Layout == null) return;
+        if (Layout.MainInPalm) Layout.UndockMainFromPalm(true);
+        else Layout.DockMainToPalm();
+    }
+
     public void RecallMainFromHand()
     {
+        if (MainInPalm) { Layout.UndockMainFromPalm(true); return; }
         if (!IsCardOpen) OpenFromHand();
         Layout.Recall();
         Physics.SyncTransforms();
@@ -477,6 +487,7 @@ public class PinchHudExperiment : MonoBehaviour
         if(Layout.Dragging||Profiles!=null&&Profiles.ModalOpen)return;
         if(Layout.Editing&&IsCardOpen&&!IsCardVisible){Layout.SelectWidget("main");return;}
         if(AeroWindowGenie.IsClosingOf(card.transform))AeroWindowGenie.Cancel(card.transform);
+        if(MainInPalm && !IsCardVisible){Layout.UndockMainFromPalm(true);return;}
         if(IsCardOpen)CloseCard(source);
         else OpenFromHand(source);
     }
@@ -499,7 +510,7 @@ public class PinchHudExperiment : MonoBehaviour
                       " flags=" + (hand != null ? hand.aimFlags.ReadValue().ToString() : "none"));
             pointer.wasValid = valid;
         }
-        bool showRay = Profiles.QuickOpen || ToolsEntry.Lab.HasVisibleUi || ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.HasDailyShortcuts) || HandEntry.PalmMap.isActiveAndEnabled || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
+        bool showRay = Profiles.QuickOpen || ToolsEntry.Lab.HasVisibleUi || ToolsEntry.Selecting || (pointer==leftPointer && ToolsEntry.HasDailyShortcuts) || HandEntry.PalmMap.isActiveAndEnabled || (MainInPalm && HandEntry.PalmFacing) || ToolsEntry!=null&&ToolsEntry.Visible || IsCardOpen || Layout.HasVisibleInteractiveWidgets || Layout.Editing || Compact.FallbackVisible || (HandEntry != null && (!HandEntry.EnabledForEntry || HandEntry.ShortcutsVisible));
         pointer.line.enabled = valid && showRay;
         pointer.tip.gameObject.SetActive(false);
         pointer.target = null;

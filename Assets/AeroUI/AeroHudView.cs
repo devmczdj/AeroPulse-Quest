@@ -14,6 +14,7 @@ public class AeroHudView : MonoBehaviour
     public AeroRouteDemo Route { get; private set; }
     public AeroMapView MapView { get; private set; }
     public Button SkyButton { get; private set; }
+    public Button PalmDockButton { get; private set; }
     public Button SettingsButton { get; private set; }
     public AeroHudSettingsView SettingsView { get; private set; }
     public bool IsSettingsOpen => SettingsView != null && SettingsView.gameObject.activeSelf;
@@ -262,7 +263,7 @@ public class AeroHudView : MonoBehaviour
     {
         layoutEditing = editing;
         hoverInitialized = false;
-        foreach (var button in new[] { MapButton, PrevPageButton, SettingsButton })
+        foreach (var button in new[] { MapButton, PrevPageButton, PalmDockButton, SettingsButton })
             SetButtonDim(button, editing);
         foreach (var button in hubButtons)
             SetButtonDim(button, editing);
@@ -309,6 +310,7 @@ public class AeroHudView : MonoBehaviour
         if (SkyButton != null) SkyButton.gameObject.SetActive(false);
         MapButton.gameObject.SetActive(false);
         if (PrevPageButton != null) PrevPageButton.gameObject.SetActive(false);
+        if (PalmDockButton != null) PalmDockButton.gameObject.SetActive(false);
         SetPageDotsVisible(false);
         hoverInitialized = false;
         Physics.SyncTransforms();
@@ -322,6 +324,7 @@ public class AeroHudView : MonoBehaviour
         RefreshSkyButton(skyVisible);
         MapButton.gameObject.SetActive(true);
         if (PrevPageButton != null) PrevPageButton.gameObject.SetActive(true);
+        if (PalmDockButton != null) PalmDockButton.gameObject.SetActive(true);
         SetPageDotsVisible(true);
         hoverInitialized = false;
         SettingsView.gameObject.SetActive(false);
@@ -425,6 +428,15 @@ public class AeroHudView : MonoBehaviour
             StopButton.GetComponent<Image>().color = hover ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
             StopButton.GetComponentInChildren<TextMeshProUGUI>(true).color = hover ? AeroUiTokens.Amber : AeroUiTokens.Secondary;
         }
+        if (PalmDockButton != null)
+        {
+            bool inPalm = boundHud != null && boundHud.MainInPalm;
+            bool hover = PalmDockButton == left || PalmDockButton == right;
+            AeroUiIcons.Set(PalmDockButton, inPalm ? "maximize" : "hand-open");
+            PalmDockButton.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover
+                : inPalm ? new Color(.2f, .31f, .28f, 1f) : AeroUiTokens.ButtonFill;
+            AeroUiIcons.Tint(PalmDockButton, hover || inPalm ? AeroUiTokens.Mint : AeroUiTokens.Ink);
+        }
         if (ManageWidgetsButton != null)
         {
             bool hover = ManageWidgetsButton == left || ManageWidgetsButton == right;
@@ -472,6 +484,12 @@ public class AeroHudView : MonoBehaviour
         SkyButton = ActionButton(card.transform, "OpenSkyMap", "开启天空", new Vector2(0, 172),
             new Vector2(44, 40), new Vector3(44, 40, 8));
         SkyButton.gameObject.SetActive(false);
+
+        PalmDockButton = ActionButton(card.transform, "TogglePalmDock", "掌心", new Vector2(226f, 172f),
+            new Vector2(44f, 44f), new Vector3(52f, 52f, 8f));
+        PalmDockButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        AeroUiIcons.Apply(PalmDockButton, "hand-open", 22);
+        PalmDockButton.onClick.AddListener(() => { if (boundHud != null) boundHud.ToggleMainInPalm(); });
 
         SettingsButton = ActionButton(card.transform, "ToggleSettings", "设置", new Vector2(278f, 172f),
             new Vector2(44f, 44f), new Vector3(52f, 52f, 8f));

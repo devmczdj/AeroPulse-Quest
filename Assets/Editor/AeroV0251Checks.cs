@@ -924,7 +924,34 @@ public static class AeroV0251Checks
             view.ShowMap(false);
             hud.SetSkyVisible(oldSky);
             for (int i = 0; i < allWidgets.Length; i++) hud.Widgets.SetItemVisible(allWidgets[i], savedWidgets[i]);
+            bool wasCardPalm = hud.IsCardOpen;
+            if (!wasCardPalm) hud.OpenFromHand();
+            var palmHandPos = eye.position + eye.forward * .45f;
+            var palmUp = eye.rotation * Quaternion.Euler(90f, 0f, 0f);
+            var palmAway = eye.rotation;
+            hud.HandEntry.Sample(true, palmHandPos, palmUp, false, default, .25f);
+            hud.Layout.PrepareFrame();
+            view.PalmDockButton.onClick.Invoke();
+            hud.HandEntry.Sample(true, palmHandPos, palmUp, false, default, .25f);
+            hud.Layout.PrepareFrame();
+            Require(hud.MainInPalm && !hud.HandEntry.PalmMap.isActiveAndEnabled &&
+                hud.Follow.GetComponent<Canvas>().enabled && hud.Follow.transform.localScale.x < 0.0005f,
+                "Palm dock did not shrink main card onto left palm or suppress PalmMap");
+            hud.HandEntry.Sample(true, palmHandPos, palmAway, false, default, .1f);
+            hud.Layout.PrepareFrame();
+            Require(!hud.Follow.GetComponent<Canvas>().enabled, "Main card stayed visible when palm turned away");
+            hud.RecallMainFromHand();
+            Require(!hud.MainInPalm && hud.Follow.GetComponent<Canvas>().enabled &&
+                hud.Follow.transform.localScale.x > 0.001f,
+                "RecallMainFromHand did not undock main card back to big screen");
+            view.PalmDockButton.onClick.Invoke();
+            hud.CloseCardForChecks();
+            Require(!hud.MainInPalm && hud.Follow.transform.localScale.x > 0.001f,
+                "Closing palm-docked main card did not reset palm state");
+            hud.HandEntry.Sample(false, palmHandPos, palmAway, false, default, .02f);
+            if (wasCardPalm) hud.OpenFromHand();
             if (!wasCard) hud.CloseCardForChecks();
+            hud.Layout.PrepareFrame();
 
             tools.DockButton("elevation").onClick.Invoke();
             Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,

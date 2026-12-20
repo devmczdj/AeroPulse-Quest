@@ -290,7 +290,7 @@ public sealed class AeroDirectTouch : MonoBehaviour
         Target selected=null;float best=float.PositiveInfinity;selectedDepth=0;
         foreach(var target in targets)
         {
-            if(finger==left && owner!=null && owner.HandEntry.PalmMap && target.Rect.IsChildOf(owner.HandEntry.PalmMap.transform))continue;
+            if(finger==left && owner!=null && ((owner.HandEntry.PalmMap && target.Rect.IsChildOf(owner.HandEntry.PalmMap.transform)) || (owner.MainInPalm && target.Rect.IsChildOf(owner.Follow.transform))))continue;
             if(!Usable(target)||(ignore!=null&&target.Rect.IsChildOf(ignore)))continue;
             float depth=Vector3.Dot(tip-Origin(target),-target.Rect.forward);
             if(depth>NearDistance||depth<BackLimit||!Inside(target,tip,EdgeMargin,EdgeMargin))continue;

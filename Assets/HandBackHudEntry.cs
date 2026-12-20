@@ -17,6 +17,8 @@ public class HandBackHudEntry : MonoBehaviour
     UnityEngine.UI.Button previousLeft, previousRight;
     bool hoverInitialized;
     public bool AnchorTracked { get; private set; }
+    public bool PalmFacing { get; private set; }
+    public Pose PalmPose { get; private set; }
     public bool Visible => tile != null && tile.activeSelf;
     public Pose Surface { get; private set; }
     public Pose ContactSurface { get; private set; }
@@ -135,16 +137,19 @@ public class HandBackHudEntry : MonoBehaviour
         AnchorTracked = focused && hud.isActiveAndEnabled && leftValid &&
                     distance >= 0.20f && distance <= 1.0f &&
                     Vector3.Dot(normal, (eye.transform.position - center).normalized) >= 0.2f;
+        bool rawPalmFacing = focused && leftValid && EnabledForEntry && hud.isActiveAndEnabled &&
+            distance >= .22f && distance <= .85f && !hud.Layout.Editing && !hud.Profiles.ModalOpen &&
+            Vector3.Dot(normal, (palm - eye.transform.position).normalized) >
+                (PalmFacing || (PalmMap && PalmMap.transform.parent.gameObject.activeSelf) ? .45f : .72f);
+        PalmFacing = rawPalmFacing;
+        PalmPose = new Pose(palm - normal * .055f, Quaternion.LookRotation(normal, Vector3.up));
         if (PalmMap)
         {
             var map = PalmMap.transform.parent;
-            bool facing = focused && leftValid && EnabledForEntry && hud.isActiveAndEnabled &&
-                distance >= .22f && distance <= .85f && !hud.Layout.Editing && !hud.Profiles.ModalOpen &&
-                Vector3.Dot(normal,(palm-eye.transform.position).normalized) > (map.gameObject.activeSelf ? .45f : .72f);
-            if (!facing) HidePalm();
+            if (!rawPalmFacing || hud.MainInPalm) HidePalm();
             else if ((facingTime += dt) >= .18f)
             {
-                map.SetPositionAndRotation(palm - normal * .055f, Quaternion.LookRotation(normal, Vector3.up));
+                map.SetPositionAndRotation(PalmPose.position, PalmPose.rotation);
                 map.gameObject.SetActive(true);
             }
         }
@@ -188,8 +193,8 @@ public class HandBackHudEntry : MonoBehaviour
             shortcutFills[i].color=shortcutButtons[i]==left||shortcutButtons[i]==right?AeroUiTokens.ButtonHover:AeroUiTokens.ButtonFill;
     }
 
-    void OnApplicationFocus(bool value) { focused = value; gate = default; if(!value){AnchorTracked=false;HidePalm();} if (!value && tile != null) tile.SetActive(false); }
-    void OnDisable() { HidePalm(); AnchorTracked=false;gate = default; if (tile != null) tile.SetActive(false); }
+    void OnApplicationFocus(bool value) { focused = value; gate = default; if(!value){AnchorTracked=false;PalmFacing=false;HidePalm();} if (!value && tile != null) tile.SetActive(false); }
+    void OnDisable() { HidePalm(); AnchorTracked=false;PalmFacing=false;gate = default; if (tile != null) tile.SetActive(false); }
     void OnDestroy() { if(PalmMap)Destroy(PalmMap.transform.parent.gameObject); if (tile != null) Destroy(tile); }
 }
 
