@@ -368,6 +368,7 @@ public class PinchHudExperiment : MonoBehaviour
         bool opened = Layout.ToggleDailyWidget(id);
         string title = id;
         foreach (var item in Widgets.Items) if (item.Id == id) { title = item.Title; break; }
+        if (hudView != null) hudView.RefreshHub();
         if (Feedback != null) Feedback.Notify(title + (opened ? "已打开" : "已关闭"));
     }
 
@@ -420,6 +421,7 @@ public class PinchHudExperiment : MonoBehaviour
     public void RefreshSettings(string message=null)
     {
         if(hudView!=null&&hudView.SettingsView!=null)hudView.SettingsView.Refresh();
+        if(hudView!=null)hudView.RefreshHub();
         if(message!=null&&Feedback!=null)Feedback.Notify(message);
     }
     public void SetSkyVisible(bool visible)

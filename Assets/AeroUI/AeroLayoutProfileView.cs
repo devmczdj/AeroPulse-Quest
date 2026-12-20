@@ -185,6 +185,15 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         message = "名称已更新"; Refresh(); CompleteToolAction(); return true;
     }
 
+    public void ActivateFromMainCard(string id)
+    {
+        if (owner.Layout.Editing || owner.Layout.Dragging || ModalOpen || string.IsNullOrEmpty(id)) return;
+        if (id == Store.Data.activeId) return;
+        if (IsDirty) { ShowQuickPage(); RequestActivate(id); return; }
+        var target = Store.Find(id);
+        if (target != null && Activate(id)) owner.Feedback.Notify("已启用 " + target.name);
+    }
+
     public void ToggleQuickPicker()
     {
         if (QuickOpen) CancelModal(true);
