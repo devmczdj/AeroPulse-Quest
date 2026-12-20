@@ -65,8 +65,8 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
             Vector2.zero,new Vector2(486,388),new Color(.025f,.055f,.06f,.96f));
         pickerGlass.type=UnityEngine.UI.Image.Type.Sliced;
         pickerGlass.pixelsPerUnitMultiplier=8;
-        activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 132), new Vector2(448, 32), 23);
-        stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 100), new Vector2(448, 30), 19);
+        activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 141), new Vector2(448, 32), 23);
+        stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 109), new Vector2(448, 30), 22);
         for (int i = 0; i < rows.Length; i++)
         {
             int row = i;
@@ -74,7 +74,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
             rows[i].GetComponentInChildren<TextMeshProUGUI>(true).enabled = false;
             rowNames[i] = Label(rows[i].transform, "Name", "", new Vector2(-70, 0), new Vector2(286, 38), 22);
             rowNames[i].alignment = TextAlignmentOptions.Left;
-            rowStates[i] = Label(rows[i].transform, "State", "", new Vector2(130, 0), new Vector2(80, 38), 19);
+            rowStates[i] = Label(rows[i].transform, "State", "", new Vector2(130, 0), new Vector2(80, 38), 22);
         }
         saveButton = Button(listPanel, "SaveCurrentProfile", "保存", new Vector2(-142, -108), new Vector2(132, 42), () => SaveCurrent());
         newButton = Button(listPanel, "SaveNewProfile", "另存", new Vector2(0, -108), new Vector2(132, 42), () => OpenName(false));
@@ -98,7 +98,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         nameTitle = Label(namePanel, "NameTitle", "另存档案", new Vector2(0, 136), new Vector2(448, 40), 26);
         var input = Button(namePanel, "EditProfileName", "", new Vector2(0, 84), new Vector2(448, 52), OpenKeyboard);
         nameLabel = input.GetComponentInChildren<TextMeshProUGUI>(true); nameLabel.name = "NameValue";
-        nameLabel.enableAutoSizing = false; nameLabel.fontSize = 16; nameLabel.overflowMode = TextOverflowModes.Ellipsis;
+        nameLabel.enableAutoSizing = false; nameLabel.fontSize = 22; nameLabel.overflowMode = TextOverflowModes.Ellipsis;
         nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
         Label(namePanel, "KeyboardHint", "点名称打开键盘；语言由系统键盘决定", new Vector2(0, 46), new Vector2(448, 32), 20);
         string[] presets = { "日常", "运动", "演示" };

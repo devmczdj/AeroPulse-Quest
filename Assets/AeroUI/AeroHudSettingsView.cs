@@ -89,13 +89,13 @@ public class AeroHudSettingsView : MonoBehaviour
         foreach(var old in view.CompactOptions)old.gameObject.SetActive(false);
         display.Find("CompactHeading").GetComponent<TextMeshProUGUI>().text="天空位置";
         view.EditSkyButton=view.Button(display,"RecallSky","召回天空",new Vector2(16,62),new Vector2(232,42));
-        AeroUiIcons.Label(view.EditSkyButton,"globe","召回天空",22);
+        AeroUiIcons.Label(view.EditSkyButton,"globe","召回天空",22,24);
         view.EditSkyButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.RecenterSky();});
         view.Heading(display,"GlassModeHeading","玻璃",2);
         view.GlassModeOptions=view.Options(display,"GlassMode",new[]{"自动","手动"},2);
         view.GlassModeOptions[0].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto);view.Refresh();});
         view.GlassModeOptions[1].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Manual);view.Refresh();});
-        view.Text(display,"GlassTransparencyHeading","透明度",new Vector2(-344,-49),new Vector2(150,28),22,AeroUiTokens.Secondary);
+        view.Text(display,"GlassTransparencyHeading","透明度",new Vector2(-344,-49),new Vector2(150,28),24,AeroUiTokens.Secondary);
         view.GlassTransparencySlider=AeroValueSlider.Build(display,"GlassTransparencySlider",new Vector2(-68,-68),
             new Vector2(400,40),.05f,.60f,.22f,.01f,value=>Mathf.RoundToInt(value*100)+"%",
             value=>{if(view.owner!=null)view.owner.SetGlassTransparency(value);view.Refresh();});
@@ -157,7 +157,7 @@ public class AeroHudSettingsView : MonoBehaviour
         view.TempleButton=view.Button(input,"EditTemple","自定义键位",new Vector2(16,-36),new Vector2(232,48));
         AeroUiIcons.Label(view.TempleButton,"sliders","自定义键位",24);
         view.TempleButton.onClick.AddListener(()=>view.ShowDetail(view.bindings));
-        view.Text(input,"HeightHeading","手背高度",new Vector2(-344,-112),new Vector2(130,28),20,AeroUiTokens.Secondary);
+        view.Text(input,"HeightHeading","手背高度",new Vector2(-344,-112),new Vector2(130,28),24,AeroUiTokens.Secondary);
         view.HeightSlider=AeroValueSlider.Build(input,"HandHeightSlider",new Vector2(-36,-126),new Vector2(328,40),
             .025f,.045f,.035f,.001f,value=>Mathf.RoundToInt(value*1000)+" mm",
             value=>{if(view.owner!=null)view.owner.SetHandHeight(value);view.Refresh();});
@@ -169,14 +169,14 @@ public class AeroHudSettingsView : MonoBehaviour
             int index=i;
             view.ModeOptions[i].onClick.AddListener(()=>{if(view.owner!=null)view.owner.SetFollowMode((HudSoftFollow.FollowMode)index);view.Refresh();});
         }
-        view.CurrentModeLabel=view.Text(layout,"CurrentDockState","",new Vector2(-344,12),new Vector2(476,36),20,AeroUiTokens.Secondary);
+        view.CurrentModeLabel=view.Text(layout,"CurrentDockState","",new Vector2(-344,12),new Vector2(476,36),22,AeroUiTokens.Secondary);
         view.RecenterButton=view.Button(layout,"RecenterHud","移到面前",new Vector2(-228,-54),new Vector2(232,52));
         view.RecenterButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.Recenter();view.Refresh();});
         view.EditCardButton=view.Button(layout,"EditCard","编辑位置",new Vector2(16,-54),new Vector2(232,52));
         view.EditCardButton.onClick.AddListener(()=>{if(view.owner!=null)view.owner.Layout.BeginEdit(false);});
 
         view.ProfilesButton=view.Button(layout,"LayoutProfiles","布局档案",new Vector2(-106,-120),new Vector2(476,48));
-        AeroUiIcons.Label(view.ProfilesButton,"browser","布局档案",22,20);
+        AeroUiIcons.Label(view.ProfilesButton,"browser","布局档案",22,24);
         view.ProfilesButton.onClick.AddListener(()=>view.owner.OpenLayoutProfiles());
         view.BuildSystem(root);
         view.BuildBindings(root);
@@ -185,12 +185,12 @@ public class AeroHudSettingsView : MonoBehaviour
         view.ModeButton=view.ModeOptions[0];view.HeightButton=view.HeightSlider.Button;
         view.HeightOptions=new[]{view.HeightButton};
         AeroUiIcons.Label(view.RecenterButton,"crosshair","召回");
-        AeroUiIcons.Label(view.EditCardButton,"grip-vertical","编辑布局");
+        AeroUiIcons.Label(view.EditCardButton,"grip-vertical","编辑布局",28,24);
         AeroUiIcons.Label(view.ResetButton,"rotate-ccw","恢复默认",24);
-        AeroUiIcons.Label(view.TabButtons[3],"settings","系统");
+        AeroUiIcons.Label(view.TabButtons[3],"settings","系统",28,24);
         AeroUiIcons.Label(view.CancelResetButton,"close","取消",24);
         AeroUiIcons.Label(view.ConfirmResetButton,"check","确认重置",24);
-        AeroUiIcons.Label(view.TabButtons[0],"vr-headset","显示");AeroUiIcons.Label(view.TabButtons[1],"hand-open","交互");AeroUiIcons.Label(view.TabButtons[2],"grip-vertical","布局");
+        AeroUiIcons.Label(view.TabButtons[0],"vr-headset","显示",28,24);AeroUiIcons.Label(view.TabButtons[1],"hand-open","交互",28,24);AeroUiIcons.Label(view.TabButtons[2],"grip-vertical","布局",28,24);
         view.SelectTab(SettingsTab.Display);
         return view;
     }
@@ -293,7 +293,7 @@ public class AeroHudSettingsView : MonoBehaviour
         ShowDetail(choices);
     }
 
-    UnityEngine.UI.Button Button(Transform parent,string name,string label,Vector2 position,Vector2 size,bool choice=false,float fontSize=22,bool navigation=false)
+    UnityEngine.UI.Button Button(Transform parent,string name,string label,Vector2 position,Vector2 size,bool choice=false,float fontSize=24,bool navigation=false)
     {
         var button=AeroHudView.ActionButton(parent,name,label,position,size,new Vector3(size.x+8,size.y+8,8));
         var caption=button.GetComponentInChildren<TextMeshProUGUI>();
@@ -315,7 +315,7 @@ public class AeroHudSettingsView : MonoBehaviour
     TextMeshProUGUI Text(Transform parent,string name,string label,Vector2 position,Vector2 size,float fontSize,Color tint)
         =>AeroHudView.Text(parent,name,label,position,size,fontSize,AeroUiFonts.Interface,tint,TextAlignmentOptions.Left,0,0);
     void Heading(Transform parent,string name,string label,float y)
-        =>Text(parent,name,label,new Vector2(-344,y),new Vector2(156,32),22,AeroUiTokens.Secondary);
+        =>Text(parent,name,label,new Vector2(-344,y),new Vector2(156,32),24,AeroUiTokens.Secondary);
 
     AeroRouteDemo route;
     public void Bind(PinchHudExperiment hud)
@@ -460,7 +460,6 @@ public class AeroHudSettingsView : MonoBehaviour
                 control.Fill.color=control.Selected?new Color(1f,1f,1f,.09f):hover?new Color(1f,1f,1f,.045f):Color.clear;
                 control.Label.color=control.Selected?AeroUiTokens.Mint:AeroUiTokens.Secondary;
                 AeroUiIcons.Tint(control.Button,control.Label.color);
-                control.Label.fontStyle=control.Selected?FontStyles.Bold:FontStyles.Normal;
             }
             else
             {

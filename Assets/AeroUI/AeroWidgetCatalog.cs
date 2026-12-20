@@ -108,7 +108,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         nextValue.font = AeroUiFonts.Interface;
         nextValue.fontSize = 32;
         nextDetail = nextValue.transform.parent.Find("Disclosure").GetComponent<TextMeshProUGUI>();
-        nextDetail.fontSize = 18;
+        nextDetail.fontSize = 20;
         timerValue = AddItem("timer", "会话计时", "rotate-ccw", "00:00", "应用运行时长");
 
         AddDemo("zoom", "远景望远镜", "crosshair", new Vector2(420, 290),
@@ -288,10 +288,10 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             root.rotation = viewCamera.transform.rotation;
         }
         Backing(root, new Vector2(280, 140));
-        Label(root, "Title", title, new Vector2(-120, 44), new Vector2(240, 34), 22, AeroUiTokens.Secondary);
+        Label(root, "Title", title, new Vector2(-120, 44), new Vector2(240, 34), 24, AeroUiTokens.Secondary);
         var valueLabel = AeroHudView.Text(root, "Value", value, new Vector2(-120, 0), new Vector2(240, 58),
             40, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0, 0);
-        Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 20, AeroUiTokens.Secondary);
+        Label(root, "Disclosure", disclosure, new Vector2(-120, -46), new Vector2(240, 30), 22, AeroUiTokens.Secondary);
 
         AddRow(id, title, iconName, root, false);
         return valueLabel;
@@ -320,7 +320,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             new Vector2(-70, 0), new Vector2(288, 46), new Vector3(288, 52, 8));
         var titleLabel = entry.GetComponentInChildren<TextMeshProUGUI>(true);
         titleLabel.font = AeroUiFonts.Interface;
-        titleLabel.fontSize = 22;
+        titleLabel.fontSize = 24;
         titleLabel.characterSpacing = 0;
         titleLabel.alignment = TextAlignmentOptions.Left;
         titleLabel.rectTransform.pivot = new Vector2(0, .5f);
@@ -330,7 +330,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             new Vector2(-130, 0), new Vector2(28, 28), AeroUiTokens.Ink);
         icon.preserveAspect = true;
         var status = AeroHudView.Text(entry.transform, "EntryStatus", "添加", new Vector2(85, 0), new Vector2(72, 38),
-            20, AeroUiFonts.Interface, AeroUiTokens.Mint, TextAlignmentOptions.Center, 0, 0, true);
+            22, AeroUiFonts.Interface, AeroUiTokens.Mint, TextAlignmentOptions.Center, 0, 0, true);
         var recallButton = RowActionButton(row, "CatalogWidgetRecall_" + id, "召回", "rotate-ccw", 121,
             () => WidgetRecallRequested?.Invoke(id));
         var closeButton = RowIconButton(row, "CatalogWidgetClose_" + id, 195,

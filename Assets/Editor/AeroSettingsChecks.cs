@@ -47,6 +47,9 @@ public static class AeroSettingsChecks
             Click(s.TabButtons[i]);Require((int)s.CurrentTab==i&&h.Sky.Visible==sky&&v.Route.CurrentIndex==route,"Tab changed product state");
             foreach(var tab in s.TabButtons)Require(tab.gameObject.activeInHierarchy,"Navigation tab disappeared");Fit(s.transform);
             Require(s.ResetButton.gameObject.activeInHierarchy==(i==3),"Reset action outside its page");
+            var activeTab = s.TabButtons[i].GetComponentInChildren<TextMeshProUGUI>();
+            Require(activeTab.fontSize >= 24 && (activeTab.fontStyle & FontStyles.Bold) == 0,
+                "Selected tab too small or using synthetic bold");
             Preview(s.CurrentTab.ToString());
         }
         Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");Click(v.SettingsButton);

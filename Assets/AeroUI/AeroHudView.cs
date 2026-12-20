@@ -97,7 +97,7 @@ public class AeroHudView : MonoBehaviour
             return;
         }
         wordmark.text="设置";
-        wordmark.rectTransform.anchoredPosition=new Vector2(-274,169);
+        wordmark.rectTransform.anchoredPosition=new Vector2(-276,169);
         dataBody.gameObject.SetActive(false); MapView.gameObject.SetActive(false);
         SettingsView.gameObject.SetActive(true); SettingsView.Refresh();
         sourceLabel.text = "";SetSettingsButton(true);subline.text="界面设置";
@@ -154,7 +154,7 @@ public class AeroHudView : MonoBehaviour
              TextAlignmentOptions.Left, 4f, 0f);
 
         sourceLabel = Text(card.transform, "DataSource", "SIMULATED DATA", new Vector2(258f, 169f),
-             new Vector2(190f, 30f), 16f, AeroUiFonts.Medium,
+             new Vector2(190f, 36f), 16f, AeroUiFonts.Medium,
              new Color(0.75f, 0.92f, 0.87f, 0.96f), TextAlignmentOptions.Center, 2f, 0f, true);
 
         SkyButton = ActionButton(card.transform,"OpenSkyMap","SKY MAP",new Vector2(18,155),new Vector2(156,44),new Vector3(160,52,8));
@@ -223,10 +223,10 @@ public class AeroHudView : MonoBehaviour
         GlassSurface=glass;
         glass.gameObject.AddComponent<AeroGlassSurface>().Initialize(glass.color);
         subline.gameObject.SetActive(false);sourceLabel.text="模拟数据";sourceLabel.font=AeroUiFonts.Interface;sourceLabel.characterSpacing=0;
-        foreach(var t in dataBody.GetComponentsInChildren<TextMeshProUGUI>()){t.characterSpacing=0;if(t.fontSize>30)t.fontSize=48;else t.fontSize=22;var rt=(RectTransform)t.transform;rt.sizeDelta=new Vector2(rt.sizeDelta.x,Mathf.Max(rt.sizeDelta.y,t.fontSize>30?64:36));}
+        foreach(var t in dataBody.GetComponentsInChildren<TextMeshProUGUI>()){t.characterSpacing=0;if(t.fontSize>30)t.fontSize=48;else t.fontSize=24;var rt=(RectTransform)t.transform;rt.sizeDelta=new Vector2(rt.sizeDelta.x,Mathf.Max(rt.sizeDelta.y,t.fontSize>30?64:36));}
         foreach(var name in new[]{"ColumnDivider","RowDivider","EffortLabel","EffortValue","Effort0","Effort1","Effort2","Effort3","Effort4"}){var obj=dataBody.Find(name);if(obj!=null)obj.gameObject.SetActive(false);}
         foreach(var pair in new[]{new[]{"HeartLabel","心率"},new[]{"PaceLabel","配速"},new[]{"DistanceLabel","距离"}}){var t=dataBody.Find(pair[0]).GetComponent<TextMeshProUGUI>();t.text=pair[1];t.font=AeroUiFonts.Interface;}
-        sourceLabel.fontSize=20;closeLabel.fontSize=22;
+        sourceLabel.fontSize=22;closeLabel.fontSize=22;
         ShowMap(false);
     }
 
