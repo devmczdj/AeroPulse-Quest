@@ -58,9 +58,9 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     readonly List<Item> items = new List<Item>();
     Camera viewCamera;
     AeroRouteDemo route;
-    TextMeshProUGUI nextValue, nextDetail, timerValue, timerDetail;
+    TextMeshProUGUI nextValue, nextDetail, timerValue, timerDetail, heartValue, heartZone, distanceValue;
     AeroHudView sessionView;
-    UnityEngine.UI.Image timerDot;
+    UnityEngine.UI.Image timerDot, heartArc;
     RectTransform distanceFill;
     static Sprite gaugeRingSprite;
     float sessionStart;
@@ -83,13 +83,30 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     void SyncTimerSession()
     {
-        if (timerDetail == null || sessionView == null) return;
-        timerDetail.text = sessionView.SessionPaused
-            ? $"已暂停 · 第 {sessionView.SessionLap} 段"
-            : $"第 {sessionView.SessionLap} 段 · 运行中";
+        if (sessionView == null) return;
+        if (timerDetail != null)
+        {
+            timerDetail.text = sessionView.SessionPaused
+                ? $"已暂停 · 第 {sessionView.SessionLap} 段"
+                : $"第 {sessionView.SessionLap} 段 · 运行中";
+            FitMetricCard((RectTransform)timerValue.transform.parent);
+        }
         if (timerDot != null)
             timerDot.color = sessionView.SessionPaused ? AeroUiTokens.Amber : AeroUiTokens.Mint;
-        FitMetricCard((RectTransform)timerValue.transform.parent);
+        SyncLiveMetrics();
+    }
+
+    void SyncLiveMetrics()
+    {
+        if (sessionView == null) return;
+        float hr = sessionView.SimulatedHeartRate;
+        if (heartValue != null) heartValue.text = Mathf.RoundToInt(hr).ToString();
+        if (heartArc != null) heartArc.fillAmount = Mathf.InverseLerp(60f, 200f, hr);
+        if (heartZone != null) heartZone.text = "Z" + (sessionView.CurrentHeartZone() + 1);
+        if (distanceValue != null)
+            distanceValue.text = sessionView.SimulatedDistanceKm.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        var distRoot = items.Find(item => item.Id == "distance")?.Root as RectTransform;
+        if (distRoot != null) SyncDistanceBar(distRoot.rect.width - MetricPadX * 2f);
     }
 
     public static AeroWidgetCatalog Build(Camera camera, AeroRouteDemo route, PinchHudExperiment owner = null)
@@ -129,11 +146,11 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         ProfilesPage.gameObject.SetActive(false);
         catalogHint=Label(ComponentsPage, "CatalogHint", "左侧选择组件；右侧可关闭或召回", new Vector2(-222, 140), new Vector2(428, 28), 20, AeroUiTokens.Secondary);
 
-        var heartValue = AddItem("heart", "心率", "heart-pulse", "142", "BPM · 模拟数据");
+        heartValue = AddItem("heart", "心率", "heart-pulse", "142", "BPM · 模拟数据");
         AddHeartGauge((RectTransform)heartValue.transform.parent);
         var paceValue = AddItem("pace", "配速", "fast-forward", "5:20", "/km · 模拟数据");
         AddPaceBar((RectTransform)paceValue.transform.parent);
-        var distanceValue = AddItem("distance", "距离", "map", "3.20", "km · 模拟数据");
+        distanceValue = AddItem("distance", "距离", "map", "3.20", "km · 模拟数据");
         AddDistanceBar((RectTransform)distanceValue.transform.parent);
         nextValue = AddItem("next", "下一站", "arrow-right", "", "示意路线");
         nextValue.font = AeroUiFonts.Interface;
@@ -345,14 +362,14 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         var gauge = AeroHudView.NewRect("HeartGauge", root, new Vector2(62f, 0f), new Vector2(52f, 52f));
         AeroHudView.AddPanelImage(gauge, "RingBg", gaugeRingSprite, Vector2.zero, new Vector2(52f, 52f),
             new Color(1f, 1f, 1f, .16f));
-        var arc = AeroHudView.AddPanelImage(gauge, "RingFill", gaugeRingSprite, Vector2.zero, new Vector2(52f, 52f),
+        heartArc = AeroHudView.AddPanelImage(gauge, "RingFill", gaugeRingSprite, Vector2.zero, new Vector2(52f, 52f),
             AeroUiTokens.Mint);
-        arc.type = UnityEngine.UI.Image.Type.Filled;
-        arc.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
-        arc.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
-        arc.fillClockwise = true;
-        arc.fillAmount = Mathf.InverseLerp(60f, 200f, 142f);
-        AeroHudView.Text(gauge, "ZoneLabel", "Z3", Vector2.zero, new Vector2(40f, 24f),
+        heartArc.type = UnityEngine.UI.Image.Type.Filled;
+        heartArc.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+        heartArc.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+        heartArc.fillClockwise = true;
+        heartArc.fillAmount = Mathf.InverseLerp(60f, 200f, 142f);
+        heartZone = AeroHudView.Text(gauge, "ZoneLabel", "Z3", Vector2.zero, new Vector2(40f, 24f),
             16f, AeroUiFonts.Interface, AeroUiTokens.Mint, TextAlignmentOptions.Center, 0f, 0f, true);
     }
 
@@ -605,6 +622,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         timerValue.text = seconds >= 3600
             ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
             : $"{seconds / 60:00}:{seconds % 60:00}";
+        SyncLiveMetrics();
         if (timerValue.text.Length != lastTimerLen)
         {
             lastTimerLen = timerValue.text.Length;

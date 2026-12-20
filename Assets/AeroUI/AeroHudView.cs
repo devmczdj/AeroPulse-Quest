@@ -24,7 +24,14 @@ public class AeroHudView : MonoBehaviour
     public int SessionLap { get; private set; } = 1;
     public int SessionMarks { get; private set; }
     public float SessionElapsed { get; private set; }
+    public float SimulatedHeartRate { get; private set; } = 142f;
+    public float SimulatedDistanceKm { get; private set; } = 3.20f;
+    public string SimulatedPaceText { get; private set; } = "5:20";
     public event Action SessionChanged;
+
+#if UNITY_EDITOR
+    public static bool ForceTelemetryTickForChecks;
+#endif
 
     public Button PauseButton { get; private set; }
     public Button LapButton { get; private set; }
@@ -53,7 +60,7 @@ public class AeroHudView : MonoBehaviour
     bool mapMode, skyVisible, layoutEditing;
     Button lastLeft, lastRight;
     bool hoverInitialized;
-    TextMeshProUGUI settingsLabel, wordmark, timerLabel;
+    TextMeshProUGUI settingsLabel, wordmark, timerLabel, heartLabel, distanceLabel;
     RectTransform dataBody;
     TextMeshProUGUI sourceLabel;
     Image closeFill;
@@ -135,19 +142,68 @@ public class AeroHudView : MonoBehaviour
         PaintHub(lastLeft, lastRight);
     }
 
-    void Update()
+    public void StopSession()
     {
-        if (SessionPaused) return;
-        float dt = Time.unscaledDeltaTime;
+        Navigating = false;
+        SessionPaused = false;
+        SessionElapsed = 0f;
+        SessionLap = 1;
+        SessionMarks = 0;
+        SimulatedHeartRate = 142f;
+        SimulatedDistanceKm = 3.20f;
+        float[] initialZones = { 72f, 168f, 270f, 78f, 12f };
+        Array.Copy(initialZones, zoneSeconds, zoneSeconds.Length);
+        lastTimerSecond = -1;
+        if (MapView != null) MapView.SetNavigating(false);
+        ApplyTelemetryText(0);
+        RefreshZones();
+        RefreshSessionControls();
+        SessionChanged?.Invoke();
+        if (boundHud != null && boundHud.Feedback != null)
+            boundHud.Feedback.Notify("本次会话已停止");
+    }
+
+    public int CurrentHeartZone() =>
+        SimulatedHeartRate < 120f ? 0 : SimulatedHeartRate < 135f ? 1 : SimulatedHeartRate < 152f ? 2 : SimulatedHeartRate < 168f ? 3 : 4;
+
+    public void TickSession(float dt)
+    {
+        if (SessionPaused || dt <= 0f) return;
+        bool drift = true;
+#if UNITY_EDITOR
+        if (boundHud != null && boundHud.DirectInputForChecks && !ForceTelemetryTickForChecks) drift = false;
+#endif
         SessionElapsed += dt;
-        zoneSeconds[2] += dt;
+        if (drift)
+        {
+            if (SessionElapsed > 2f
+#if UNITY_EDITOR
+                || ForceTelemetryTickForChecks
+#endif
+               )
+            {
+                SimulatedHeartRate = 142f + Mathf.Sin(SessionElapsed * 0.45f) * 2.6f + Mathf.Sin(SessionElapsed * 1.1f) * 0.9f;
+                SimulatedDistanceKm += dt / 320f;
+            }
+            zoneSeconds[CurrentHeartZone()] += dt;
+        }
         int sec = Mathf.FloorToInt(SessionElapsed);
-        if (timerLabel != null && sec != lastTimerSecond)
+        if (sec != lastTimerSecond)
         {
             lastTimerSecond = sec;
-            timerLabel.text = FormatTime(sec);
+            ApplyTelemetryText(sec);
+            if (drift) RefreshZones();
         }
     }
+
+    void ApplyTelemetryText(int sec)
+    {
+        if (timerLabel != null) timerLabel.text = FormatTime(sec);
+        if (heartLabel != null) heartLabel.text = Mathf.RoundToInt(SimulatedHeartRate).ToString();
+        if (distanceLabel != null) distanceLabel.text = SimulatedDistanceKm.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    void Update() => TickSession(Time.unscaledDeltaTime);
 
     static string FormatTime(int seconds) => seconds >= 3600
         ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
@@ -467,9 +523,9 @@ public class AeroHudView : MonoBehaviour
 
         timerLabel = Text(dataBody, "SessionTimer", "00:00", new Vector2(-314f, 120f), new Vector2(116f, 38f),
             28f, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0f, 0f);
-        CompactMetric(dataBody, "HeartRate", "142", "BPM", -166f, 120f, 54f);
+        heartLabel = CompactMetric(dataBody, "HeartRate", "142", "BPM", -166f, 120f, 54f);
         CompactMetric(dataBody, "Pace", "5:20", "/km", -16f, 120f, 58f);
-        CompactMetric(dataBody, "Distance", "3.20", "km", 136f, 120f, 58f);
+        distanceLabel = CompactMetric(dataBody, "Distance", "3.20", "km", 136f, 120f, 58f);
 
         for (int i = 0; i < 5; i++)
         {
@@ -494,13 +550,7 @@ public class AeroHudView : MonoBehaviour
         AeroUiIcons.Label(MarkButton, "pushpin", "标点", 18, 18);
         MarkButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
         StopButton = HubButton(dataBody, "SessionStop", "停止", new Vector2(118f, -8f),
-            new Vector2(104f, 40f), 18f, () =>
-            {
-                Navigating = false;
-                if (MapView != null) MapView.SetNavigating(false);
-                RefreshSessionControls();
-                SessionChanged?.Invoke();
-            });
+            new Vector2(104f, 40f), 18f, StopSession);
         StopButton.gameObject.SetActive(false);
 
         string[] presetNames = { "轻巡模式", "全显模式", "清空视野" };
@@ -581,12 +631,13 @@ public class AeroHudView : MonoBehaviour
         return button;
     }
 
-    static void CompactMetric(Transform parent, string name, string value, string unit, float x, float y, float valueWidth)
+    static TextMeshProUGUI CompactMetric(Transform parent, string name, string value, string unit, float x, float y, float valueWidth)
     {
-        Text(parent, name, value, new Vector2(x, y), new Vector2(valueWidth, 34f),
+        var label = Text(parent, name, value, new Vector2(x, y), new Vector2(valueWidth, 34f),
             24f, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0f, 0f);
         Text(parent, name + "Unit", unit, new Vector2(x + valueWidth + 2f, y - 3f), new Vector2(46f, 24f),
             16f, AeroUiFonts.Medium, AeroUiTokens.Secondary, TextAlignmentOptions.Left, 0f, 0f);
+        return label;
     }
 
     internal static Button ActionButton(Transform parent, string name, string label, Vector2 position,

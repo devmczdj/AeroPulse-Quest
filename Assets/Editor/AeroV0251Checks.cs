@@ -902,7 +902,25 @@ public static class AeroV0251Checks
             view.MapView.StartNavButton.onClick.Invoke();
             Require(view.Navigating && hud.Sky.Visible && hud.Layout.WidgetRoot("next").gameObject.activeSelf && !hud.IsCardOpen,
                 "Start navigation did not enable sky/next widget and close main card");
-            view.MapView.SetNavigating(false);
+            bool oldForceTelem = AeroHudView.ForceTelemetryTickForChecks;
+            try
+            {
+                AeroHudView.ForceTelemetryTickForChecks = true;
+                view.TickSession(10f);
+                Require(view.SessionElapsed >= 10f && view.SimulatedDistanceKm > 3.22f,
+                    "Live telemetry did not advance elapsed time and distance");
+                Require(Mathf.Abs(view.SimulatedHeartRate - 142f) > 0.2f,
+                    "Live heart rate breathing did not vary");
+            }
+            finally
+            {
+                AeroHudView.ForceTelemetryTickForChecks = oldForceTelem;
+                view.StopSession();
+            }
+            Require(!view.Navigating && !view.SessionPaused && view.SessionElapsed == 0f &&
+                view.SessionLap == 1 && Mathf.Approximately(view.SimulatedDistanceKm, 3.20f) &&
+                Mathf.Approximately(view.SimulatedHeartRate, 142f),
+                "StopSession did not reset session and telemetry cleanly");
             view.ShowMap(false);
             hud.SetSkyVisible(oldSky);
             for (int i = 0; i < allWidgets.Length; i++) hud.Widgets.SetItemVisible(allWidgets[i], savedWidgets[i]);
