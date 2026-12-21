@@ -754,7 +754,6 @@ public class PinchHudExperiment : MonoBehaviour
         HandEntry.RequireRelease();
         OpenCard(null);
         if (source != null) AeroWindowGenie.PlayOpenIf(card.transform, source);
-        if(Feedback!=null)Feedback.Notify("主卡已打开；近处用食指点按");
     }
 
 #if UNITY_EDITOR
