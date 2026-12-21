@@ -227,30 +227,31 @@ public class AeroHudSettingsView : MonoBehaviour
     void BuildSystem(Transform root)
     {
         var system=pages[3];
-        Heading(system,"SoundHeading","提示音",120);
-        SoundOptions=Options(system,"FeedbackSound",new[]{"关闭","开启"},120);
+        // Six compact rows stay inside the 430 px card with even top/bottom margins.
+        Heading(system,"SoundHeading","提示音",135);
+        SoundOptions=Options(system,"FeedbackSound",new[]{"关闭","开启"},135);
         SoundOptions[0].onClick.AddListener(()=>owner.SetFeedbackSound(false));
         SoundOptions[1].onClick.AddListener(()=>owner.SetFeedbackSound(true));
-        Heading(system,"HelpHeading","操作帮助",60);
-        HelpButton=Button(system,"InteractionHelp","查看帮助",new Vector2(16,60),new Vector2(232,48));
+        Heading(system,"HelpHeading","操作帮助",81);
+        HelpButton=Button(system,"InteractionHelp","查看帮助",new Vector2(16,81),new Vector2(232,44));
         AeroUiIcons.Label(HelpButton,"help","查看帮助",22,20);
         HelpButton.onClick.AddListener(()=>owner.ShowHelp());
-        Heading(system,"AboutHeading","关于",0);
-        AboutButton=Button(system,"About","AeroPulse",new Vector2(16,0),new Vector2(232,48));
+        Heading(system,"AboutHeading","关于",27);
+        AboutButton=Button(system,"About","AeroPulse",new Vector2(16,27),new Vector2(232,44));
         AboutButton.onClick.AddListener(()=>ShowDetail(about));
-        Heading(system,"ResetHeading","恢复默认设置",-120);
-        ResetButton=Button(system,"ResetHudDefaults","恢复默认",new Vector2(16,-120),new Vector2(232,48));
+        Heading(system,"DebugHeading","开发演示",-27);
+        DebugButton=Button(system,"Debug","调试功能",new Vector2(16,-27),new Vector2(232,44));
+        DebugButton.onClick.AddListener(()=>ShowDetail(debugPanel));
+        Heading(system,"ResetHeading","恢复默认设置",-81);
+        ResetButton=Button(system,"ResetHudDefaults","恢复默认",new Vector2(16,-81),new Vector2(232,44));
         ResetButton.onClick.AddListener(()=>ShowDetail(systemReset));
-        Heading(system,"LanguageHeading","语言",-180);
+        Heading(system,"LanguageHeading","语言",-135);
         LanguageOptions=new[]{
-            Button(system,"LanguageZH","中文",new Vector2(-46,-180),new Vector2(108,44),true),
-            Button(system,"LanguageEN","English",new Vector2(70,-180),new Vector2(108,44),true)
+            Button(system,"LanguageZH","中文",new Vector2(-46,-135),new Vector2(108,44),true),
+            Button(system,"LanguageEN","English",new Vector2(70,-135),new Vector2(108,44),true)
         };
         LanguageOptions[0].onClick.AddListener(()=>{AeroLoc.SetLanguage(AeroLanguage.Chinese);Refresh();});
         LanguageOptions[1].onClick.AddListener(()=>{AeroLoc.SetLanguage(AeroLanguage.English);Refresh();});
-        Heading(system,"DebugHeading","开发演示",-60);
-        DebugButton=Button(system,"Debug","调试功能",new Vector2(16,-60),new Vector2(232,48));
-        DebugButton.onClick.AddListener(()=>ShowDetail(debugPanel));
         debugPanel=Panel(root,"DebugPanel");
         Text(debugPanel,"DebugTitle","调试功能",new Vector2(-238,110),new Vector2(476,42),28,AeroUiTokens.Ink);
         Text(debugPanel,"DebugInfo","显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。",new Vector2(-238,44),new Vector2(476,74),21,AeroUiTokens.Secondary);

@@ -31,6 +31,20 @@ public static class AeroLocalizationChecks
             Canvas.ForceUpdateCanvases();
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "Display", "English tab label");
             Require(settings.TabButtons[3].GetComponentInChildren<TextMeshProUGUI>().text == "System", "English system tab label");
+            var systemPanel = settings.transform.Find("SystemSettings") as RectTransform;
+            Require(systemPanel != null, "Missing SystemSettings page");
+            Canvas.ForceUpdateCanvases();
+            foreach (var button in settings.LanguageOptions)
+            {
+                var corners = new Vector3[4];
+                ((RectTransform)button.transform).GetWorldCorners(corners);
+                foreach (var corner in corners)
+                {
+                    var local = systemPanel.InverseTransformPoint(corner);
+                    Require(local.x >= -360f && local.x <= 360f && local.y >= -185f && local.y <= 185f,
+                        "Language control outside System card bounds: " + local.ToString("0.0"));
+                }
+            }
 
             var allowed = new HashSet<string> { "中文", "English" };
             var leftovers = new List<string>();

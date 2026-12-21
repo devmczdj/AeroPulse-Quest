@@ -4,8 +4,9 @@
 - 新增 `AeroLocalization.cs`：334 条词条 + 动态规则（档位、恢复确认、赛段/计时、地图估算、标牌海拔、档案状态等）；工厂文本即时绑定，其余 TMP 文本经 `TEXT_CHANGED_EVENT` 兜底；英文过长时自动换行/缩字号，切回中文恢复原字号。
 - 内部 id、布局档案、键位、测试断言与已保存文案均不改；仅替换显示文本。
 - Editor 检查：新增 `AeroLocalizationChecks.Run()`（切换、持久化、全场景英文残留中文扫描、缺字、系统页溢出、切回中文）通过；仓库机检通过。本机 GUI Play 运行时 `AeroWidgets020Checks` 与本版 `AeroV0251Checks` 失败（基线同样失败，属运行环境/时序，与本改动无关），待批处理回归复核。
+- **修正（系统页边界）**：新增语言行后 6 行超出卡片底边 → 重排为 6 行（y = 135/81/27/-27/-81/-135，44 px 按钮，上下留白 58 px）并新增 `AeroLocalizationChecks` 边界断言（控件须位于 System 卡片 ±185 内）；中/英预览复检通过。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
-- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,223,097 字节，SHA-256 `aecca61e28cb24a5a4cddf7184e260dfe3568d79b66118c97ecd7e31257f1aa0`；构建时 Quest 2 未连接，待安装实机验证。
+- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,224,417 字节，SHA-256 `5219f08f74eab529ace80972ec819ed93c110bbdb98f16250228d9b1db1b9693`；构建时 Quest 2 未连接，待安装实机验证。
 
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 
