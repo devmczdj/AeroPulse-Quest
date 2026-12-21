@@ -30,6 +30,7 @@ public class AeroHudSettingsView : MonoBehaviour
     static readonly string[] scopes={"恢复自动透明度和快捷应用优先级。","恢复手背入口、高度、右手快捷栏和镜腿键位。","恢复组件显示、位置、大小与跟随方式。","恢复显示、交互、当前布局及提示音。","只恢复单击、双击、滑动与长按的默认键位。"};
     TextMeshProUGUI[] shortcutActions;
     public UnityEngine.UI.Button[] MonoOptions;
+    public UnityEngine.UI.Button[] LanguageOptions { get; private set; }
     public UnityEngine.UI.Button[] ShortcutOptions { get; private set; }
     public AeroValueSlider GlassTransparencySlider { get; private set; }
     public UnityEngine.UI.Button WidgetLibraryButton, HelpButton, ConfirmResetButton, CancelResetButton;
@@ -240,6 +241,13 @@ public class AeroHudSettingsView : MonoBehaviour
         Heading(system,"ResetHeading","恢复默认设置",-120);
         ResetButton=Button(system,"ResetHudDefaults","恢复默认",new Vector2(16,-120),new Vector2(232,48));
         ResetButton.onClick.AddListener(()=>ShowDetail(systemReset));
+        Heading(system,"LanguageHeading","语言",-180);
+        LanguageOptions=new[]{
+            Button(system,"LanguageZH","中文",new Vector2(-46,-180),new Vector2(108,44),true),
+            Button(system,"LanguageEN","English",new Vector2(70,-180),new Vector2(108,44),true)
+        };
+        LanguageOptions[0].onClick.AddListener(()=>{AeroLoc.SetLanguage(AeroLanguage.Chinese);Refresh();});
+        LanguageOptions[1].onClick.AddListener(()=>{AeroLoc.SetLanguage(AeroLanguage.English);Refresh();});
         Heading(system,"DebugHeading","开发演示",-60);
         DebugButton=Button(system,"Debug","调试功能",new Vector2(16,-60),new Vector2(232,48));
         DebugButton.onClick.AddListener(()=>ShowDetail(debugPanel));
@@ -449,6 +457,7 @@ public class AeroHudSettingsView : MonoBehaviour
             }
             HeightSlider.SetValueWithoutNotify(owner.HandEntry.HeightOffset);
             Select(SoundOptions,owner.FeedbackSoundEnabled?1:0);
+            if(LanguageOptions!=null)Select(LanguageOptions,AeroLoc.IsEnglish?1:0);
             if(owner.GlassOpacity!=null)
             {
                 Select(GlassModeOptions,owner.GlassOpacity.ReadabilityPresetActive?-1:(int)owner.GlassOpacity.Mode);
@@ -472,6 +481,7 @@ public class AeroHudSettingsView : MonoBehaviour
                 owner.Layout.MainAnchor==AeroWindowAnchor.View?"随视野：用编辑中的远近调整。":"在编辑布局中拖动「远近」调整面板距离。";
         }
         Paint();
+        if(AeroLoc.IsEnglish)AeroLocalizationRuntime.ApplyAll();
     }
 
     void Update()

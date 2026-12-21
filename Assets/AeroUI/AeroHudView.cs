@@ -756,6 +756,7 @@ public class AeroHudView : MonoBehaviour
         text.margin = Vector4.zero;
         text.extraPadding = true;
         text.UpdateMeshPadding();
+        AeroLocalizationRuntime.Bind(text, content);
         return text;
     }
 }

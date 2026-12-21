@@ -28,6 +28,7 @@ public static class AeroUiIcons
         var icon=(RectTransform)button.transform.Find("ActionIcon");
         var label=button.GetComponentInChildren<TextMeshProUGUI>(true);label.enabled=true;label.text=text;
         label.font=AeroUiFonts.Interface;label.fontSize=fontSize;label.characterSpacing=0;label.alignment=TextAlignmentOptions.Left;
+        AeroLocalizationRuntime.Bind(label,text);
         label.ForceMeshUpdate();
         float iconWidth=icon.rect.width;
         float textWidth=Mathf.Clamp(label.preferredWidth,32f,Mathf.Max(32f,width-iconWidth-24f));
