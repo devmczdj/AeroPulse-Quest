@@ -1,3 +1,11 @@
+## v0.26.52-exp（Android code 109） · 中英文切换 — 2026-12-21
+
+- 设置 → 系统新增独立「语言 / Language」模块：中文 / English 两个按钮，选中高亮；点按即时刷新全部界面并持久化（`PlayerPrefs: AeroPulse.Language`，默认中文）。
+- 新增 `AeroLocalization.cs`：334 条词条 + 动态规则（档位、恢复确认、赛段/计时、地图估算、标牌海拔、档案状态等）；工厂文本即时绑定，其余 TMP 文本经 `TEXT_CHANGED_EVENT` 兜底；英文过长时自动换行/缩字号，切回中文恢复原字号。
+- 内部 id、布局档案、键位、测试断言与已保存文案均不改；仅替换显示文本。
+- Editor 检查：新增 `AeroLocalizationChecks.Run()`（切换、持久化、全场景英文残留中文扫描、缺字、系统页溢出、切回中文）通过；仓库机检通过。本机 GUI Play 运行时 `AeroWidgets020Checks` 与本版 `AeroV0251Checks` 失败（基线同样失败，属运行环境/时序，与本改动无关），待批处理回归复核。
+- 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
+
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 
 - 主卡「清空视野」改为可逆操作：清空后按钮变为「恢复视野」，再点一次按原模式与组件列表一键恢复；切换其他模式或档案自动清除暂存。
