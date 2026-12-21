@@ -13,8 +13,7 @@
   - `AeroLocalization.cs` 修复 11 处英文 `\n` 字面转义并补充条目；`AeroLocalizationChecks` 增加英文四页溢出 / 字面 `\n` / System 全部按钮卡内断言；`AeroV0251Checks` 缩放滑条测试点适配新滑条几何。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
-- **修正（多余开卡提示）**：移除 `OpenFromHand` 中每次开卡触发的 `Feedback.Notify("主卡已打开；近处用食指点按")`；主卡底部白线是 Horizon 风格窗口栏（收起 `76×6` 白条，射线/近触悬停才展开移动·远近·缩放），提示浮条仅保留操作结果、帮助与追踪恢复等必要消息。
-- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,199,689 字节，SHA-256 `a91746bdeb4db122152e516b415e8b7c9d3fb898270dcb0e580a465b52d08e0d`；构建时 Quest 2 未连接，待安装实机验证。
+- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,225,649 字节，SHA-256 `b444256ed84d0f6410820cbca3badd2fec8e462afaf3dda05682c328124bb912`；构建时 Quest 2 未连接，待安装实机验证。
 
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 
