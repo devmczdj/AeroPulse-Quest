@@ -725,7 +725,7 @@ public static class AeroV0251Checks
             "Dynamic RT aspect mismatch after resize");
         var slider=zoom.ZoomSlider;
         Require(slider.BeginInteraction("test"),"Slider capture");
-        slider.SetFromWorldPoint(slider.transform.position);
+        slider.SetFromWorldPoint(slider.Button.transform.position);
         zoom.TickForChecks(.02f);
         Stale();
         slider.EndInteraction("test");

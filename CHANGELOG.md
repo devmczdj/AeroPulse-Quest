@@ -5,8 +5,15 @@
 - 内部 id、布局档案、键位、测试断言与已保存文案均不改；仅替换显示文本。
 - Editor 检查：新增 `AeroLocalizationChecks.Run()`（切换、持久化、全场景英文残留中文扫描、缺字、系统页溢出、切回中文）通过；仓库机检通过。本机 GUI Play 运行时 `AeroWidgets020Checks` 与本版 `AeroV0251Checks` 失败（基线同样失败，属运行环境/时序，与本改动无关），待批处理回归复核。
 - **修正（系统页边界）**：新增语言行后 6 行超出卡片底边 → 重排为 6 行（y = 135/81/27/-27/-81/-135，44 px 按钮，上下留白 58 px）并新增 `AeroLocalizationChecks` 边界断言（控件须位于 System 卡片 ±185 内）；中/英预览复检通过。
-- 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
-- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,224,417 字节，SHA-256 `5219f08f74eab529ace80972ec819ed93c110bbdb98f16250228d9b1db1b9693`；构建时 Quest 2 未连接，待安装实机验证。
+- **设置页整体栅格与控件打磨（2026-12-22）**
+  - 统一 476px 内容栅格（页原点 `(106,-20)`、左标签 `x=-238`、右控件列 280px 中心 `x=98`、上下留白 58px）；Display / Input / Layout / Motion / System 全部重排。
+  - 动作行合并为整行按钮（操作帮助、关于 AeroPulse、调试工具、恢复默认设置、右手快捷栏 4/6、镜腿手势）：图标 + 左对齐标题 + 右箭头/摘要，删去左标题与按钮双重复；Debug / About / 重置分类 / 键位页同步对齐；移除运动页冗余说明句。
+  - 新增 `AeroSegmentedControl.cs`：两/三段分段滑块（选中块平移；原 `Button[]` 引用、碰撞盒与射线命中不变），用于提示音、语言、玻璃模式、快捷优先、打开方式、跟随方式、运动隐退、恢复方式、模拟行进、单眼实验；`AeroValueSlider` 改为 280px 同排布局（轨道左 188px + 右读数 84px）。
+  - `AeroUiIcons.cs` 新增 `IconButtonLayout` / `RelayoutAll()` 动态重排图文按钮（居中、整行左对齐、摘要、箭头），按当前语言实测宽度重算，必要时缩字；`AeroLocalizationRuntime.ApplyAll()` 与 `AeroHudSettingsView.Refresh()` 自动重排。
+  - `AeroLocalization.cs` 修复 11 处英文 `\n` 字面转义并补充条目；`AeroLocalizationChecks` 增加英文四页溢出 / 字面 `\n` / System 全部按钮卡内断言；`AeroV0251Checks` 缩放滑条测试点适配新滑条几何。
+  - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
+- 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
+- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,243,825 字节，SHA-256 `158d2444b7e56f369663f099627565cc07e011b73bd7de19a20a4e4314902ba4`；构建时 Quest 2 未连接，待安装实机验证。
 
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 

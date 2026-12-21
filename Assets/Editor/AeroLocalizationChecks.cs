@@ -71,7 +71,40 @@ public static class AeroLocalizationChecks
             foreach (var page in settings.GetComponentsInChildren<Transform>(true))
                 if (page.name == "SystemSettings")
                     foreach (var t in page.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    {
                         Require(!t.isTextOverflowing, "English overflow in " + t.name);
+                        Require(!t.text.Contains("\\n"), "Literal newline in " + t.name);
+                    }
+
+            var systemRect = (RectTransform)settings.transform.Find("SystemSettings");
+            foreach (var button in systemRect.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+            {
+                var corners = new Vector3[4];
+                ((RectTransform)button.transform).GetWorldCorners(corners);
+                foreach (var corner in corners)
+                {
+                    var local = systemRect.InverseTransformPoint(corner);
+                    Require(local.x >= -360f && local.x <= 360f && local.y >= -185f && local.y <= 185f,
+                        "English System control outside card: " + button.name + " " + local.ToString("0.0"));
+                }
+            }
+
+            var originalTab = settings.CurrentTab;
+            for (int i = 0; i < 4; i++)
+            {
+                settings.SelectTab((AeroHudSettingsView.SettingsTab)i);
+                Canvas.ForceUpdateCanvases();
+                var page = settings.transform.Find(((AeroHudSettingsView.SettingsTab)i) + "Settings");
+                Require(page != null, "Missing page " + ((AeroHudSettingsView.SettingsTab)i));
+                foreach (var t in page.GetComponentsInChildren<TextMeshProUGUI>(true))
+                {
+                    if (!t.gameObject.activeInHierarchy) continue;
+                    t.ForceMeshUpdate();
+                    Require(!t.isTextOverflowing, "English page overflow in " + ((AeroHudSettingsView.SettingsTab)i) + "/" + t.name + " = " + t.text);
+                    Require(!t.text.Contains("\\n"), "Literal newline in " + ((AeroHudSettingsView.SettingsTab)i) + "/" + t.name);
+                }
+            }
+            settings.SelectTab(originalTab);
 
             AeroLoc.SetLanguage(AeroLanguage.Chinese);
             Canvas.ForceUpdateCanvases();

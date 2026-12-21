@@ -78,6 +78,12 @@ public static class AeroLoc
 
     static readonly Dictionary<string, string> ZhToEn = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+            {"显示三个模拟路标并清除标定。\n在掌心地图选点退出演示。", "Shows three simulated signs and clears the mark.\nPick a palm-map point to exit."},
+            {"编辑布局中拖动「远近」调整距离", "Drag Depth in Edit layout"},
+            {"随视野 · 调整远近", "With view · adjust depth"},
+            {"随左手 · 用离手调整", "On left hand · off-hand adjusts"},
+            {"调试工具", "Debug tools"},
+            {"关于 AeroPulse", "About AeroPulse"},
             {"关闭", "Off"},
             {"开启", "On"},
             {"取消", "Cancel"},
@@ -176,10 +182,10 @@ public static class AeroLoc
             {"恢复方式", "Return"},
             {"模拟行进", "Simulate"},
             {"仅环境跟随组件 · 停止后自动恢复", "Environment-follow widgets only · auto-return when stopped"},
-            {"显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。", "Shows three simulated signs and clears the current mark.\\nPick a point on the palm map to exit the demo."},
+            {"显示三个模拟路标，开启后清除当前标定。\n在掌心地图选点可退出演示。", "Shows three simulated signs and clears the current mark.\nPick a point on the palm map to exit the demo."},
             {"保留已保存的档案、天空状态与路线进度。", "Saved profiles, sky state and route progress are kept."},
             {"版本 ", "Version "},
-            {"运动眼镜交互演示 · Quest 2\n体征、路线与海拔为模拟数据。\n镜腿手势由演示卡模拟。", "Sport eyewear interaction demo · Quest 2\\nVitals, route and elevation are simulated.\\nTemple gestures are simulated by the demo card."},
+            {"运动眼镜交互演示 · Quest 2\n体征、路线与海拔为模拟数据。\n镜腿手势由演示卡模拟。", "Sport eyewear interaction demo · Quest 2\nVitals, route and elevation are simulated.\nTemple gestures are simulated by the demo card."},
             {"只恢复单击、双击、滑动与长按的默认键位。", "Restores only the default single-tap, double-tap, swipe and hold actions."},
             {"恢复自动透明度和快捷应用优先级。", "Restores automatic clarity and shortcut priority."},
             {"恢复手背入口、高度、右手快捷栏和镜腿键位。", "Restores hand-back entry, height, right-hand shortcuts and temple buttons."},
@@ -349,13 +355,13 @@ public static class AeroLoc
             {"目镜", "Eyepiece"},
             {"° 广角", "° wide"},
             {"° · ", "° · "},
-            {"左手手背开 HUD、翻掌看地图；右手手背显示快捷键\n设置 / 交互可编排右手快捷键，布局内可编辑排版", "Left hand back toggles HUD, turn palm for map; right hand back shows shortcuts\\nSettings / Interaction edits right shortcuts; Layout edits placement"},
-            {"左翻掌标定路线；设置 / 交互可自定义右手快捷键\n设置 / 布局可进入编辑，工具默认收起", "Turn left palm to mark route; Settings / Interaction customizes right shortcuts\\nSettings / Layout enters edit mode; tools start collapsed"},
-            {"用手或控制器射线指向前方入口\n松开后再次按下，打开 HUD", "Aim hand or controller ray at the front entry\\nRelease and press again to open HUD"},
-            {"已重新识别到手\n先松开并移开手指，再点按或捏合", "Hand re-acquired\\nRelease and move fingers away, then tap or pinch again"},
-            {"将左手移入视野，手背朝向自己\n右食指轻触手背的 HUD 入口", "Move left hand into view, back facing you\\nTap the hand-back HUD entry with right index finger"},
-            {"将双手移回视野，等待追踪恢复\n先松开并移开手指，再点按或捏合", "Move both hands into view and wait for tracking\\nRelease and move fingers away, then tap or pinch again"},
-            {"组件工具已收起\n左手手背轻触设置，右手抬起后打开", "Widget tools collapsed\\nTap Settings with left hand back, raise right hand to open"},
+            {"左手手背开 HUD、翻掌看地图；右手手背显示快捷键\n设置 / 交互可编排右手快捷键，布局内可编辑排版", "Left hand back toggles HUD, turn palm for map; right hand back shows shortcuts\nSettings / Interaction edits right shortcuts; Layout edits placement"},
+            {"左翻掌标定路线；设置 / 交互可自定义右手快捷键\n设置 / 布局可进入编辑，工具默认收起", "Turn left palm to mark route; Settings / Interaction customizes right shortcuts\nSettings / Layout enters edit mode; tools start collapsed"},
+            {"用手或控制器射线指向前方入口\n松开后再次按下，打开 HUD", "Aim hand or controller ray at the front entry\nRelease and press again to open HUD"},
+            {"已重新识别到手\n先松开并移开手指，再点按或捏合", "Hand re-acquired\nRelease and move fingers away, then tap or pinch again"},
+            {"将左手移入视野，手背朝向自己\n右食指轻触手背的 HUD 入口", "Move left hand into view, back facing you\nTap the hand-back HUD entry with right index finger"},
+            {"将双手移回视野，等待追踪恢复\n先松开并移开手指，再点按或捏合", "Move both hands into view and wait for tracking\nRelease and move fingers away, then tap or pinch again"},
+            {"组件工具已收起\n左手手背轻触设置，右手抬起后打开", "Widget tools collapsed\nTap Settings with left hand back, raise right hand to open"},
             {"光轴", "Optical axis"},
             {"已放回", "Restored"},
             {"已添加", "Added"},
@@ -384,7 +390,7 @@ public static class AeroLoc
             {"右侧", "Right"},
             {"追上", "Catch up"},
             {"多个手势已使用同一功能", "Several gestures share this action"},
-            {"\n保留已保存的档案、天空状态与路线进度。", "\\nSaved profiles, sky state and route progress are kept."},
+            {"\n保留已保存的档案、天空状态与路线进度。", "\nSaved profiles, sky state and route progress are kept."},
             {"停止巡航", "Stop cruise"},
             {"演示 ", "Demo "},
             {"打开工具", "Open tools"},
@@ -689,6 +695,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
                     RestoreStyle(t, e);
                 }
             }
+            AeroUiIcons.RelayoutAll();
         }
         finally { reflowing = false; }
     }
