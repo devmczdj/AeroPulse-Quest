@@ -1,3 +1,10 @@
+## v0.27.0-rc.1 / versionCode 110 — 2026-12-22
+
+- **范围**：按第二会话评审收敛的 RC：Step 1–3 修复 + Step 4 截图矩阵加固；未做 9 处动效重写、未做大规模 GC/TMP 重写；按压缩放反馈因导致 `AeroWidgets020Checks` 时序不稳定已撤回，保留原有确认色闪。
+- **验证**：Play Mode 17/17 PASS；仓库机检通过；APK 51,234,161 字节，SHA-256 `8edb375bbd1bbca34675585b58a1d39622c0c1ab7aac11412215d98baa1cac08`（`Builds/AeroPulse-GlassLab-v0.27.0-rc.1.apk`）。
+- **安装**：本机 `adb devices` 未检测到 Quest 2，本轮未安装实机。
+- **未完成**：Quest 2 两轮完整演示与 15–20 分钟佩戴检查待实机完成。
+
 ## v0.26.52-exp（Android code 109） · 中英文切换 — 2026-12-21
 
 - 设置 → 系统新增独立「语言 / Language」模块：中文 / English 两个按钮，选中高亮；点按即时刷新全部界面并持久化（`PlayerPrefs: AeroPulse.Language`，默认中文）。
