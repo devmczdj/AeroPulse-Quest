@@ -23,7 +23,7 @@ public sealed class AeroValueSlider : MonoBehaviour
     {
         var root = AeroHudView.NewRect(name, parent, position, size);
         var slider = root.gameObject.AddComponent<AeroValueSlider>();
-        const float valueWidth = 84f;
+        const float valueWidth = 76f;
         float trackWidth = Mathf.Max(120f, size.x - valueWidth - 10f);
         slider.minimum = min; slider.maximum = max; slider.step = increment;
         slider.width = trackWidth - 20f;

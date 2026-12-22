@@ -211,8 +211,8 @@ public sealed class IconButtonLayout : MonoBehaviour
         Label.fontSize = baseFont;
         float natural = Label.GetPreferredValues(Label.text ?? string.Empty, 0f, 0f).x;
 
-        float padLeft = LeftAligned ? (hasIcon ? 16f : 0f) : 0f;
-        float padRight = LeftAligned ? 14f : 0f;
+        float padLeft = LeftAligned ? 18f : 0f;
+        float padRight = LeftAligned ? 16f : 0f;
         float chevronSize = Chevron ? 20f : 0f;
         float chevronGap = Chevron ? 8f : 0f;
         float summaryWidth = (Summary != null && Summary.enabled && !string.IsNullOrEmpty(Summary.text))
