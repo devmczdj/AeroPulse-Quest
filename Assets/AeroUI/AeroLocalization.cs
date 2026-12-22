@@ -339,6 +339,8 @@ public static class AeroLoc
             {"林荫 55%", "Shade 55%"},
             {"雪线 100%", "Snow line 100%"},
             {"玻璃透明度已切换为手动", "Glass transparency switched to manual"},
+            {"随背景亮度自动调整", "Follows background brightness"},
+            {"已切换为手动", "Switched to manual"},
             {"玻璃透明度已切换为自动", "Glass transparency switched to automatic"},
             {"等待取景", "Waiting for view"},
             {"定格", "Freeze"},

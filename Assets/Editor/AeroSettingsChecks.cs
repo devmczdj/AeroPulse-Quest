@@ -107,12 +107,14 @@ public static class AeroSettingsChecks
         Click(s.LegacyButton);Require(!v.Route.LegacySigns && !s.LegacyToggle.IsOn,"Legacy signs not hidden");
         Click(s.TabButtons[0]);
         Click(s.GlassModeOptions[1]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Manual,"Manual glass mode did not respond");
+        Require(s.GlassHint.text.Contains("已切换为手动"),"Manual transparency hint missing");
         var glassStrip=s.GlassModeOptions[0].GetComponentInParent<AeroSegmentedControl>();
         Require(glassStrip!=null&&glassStrip.Animating&&glassStrip.Thumb!=null,"Segmented thumb did not animate");
         glassStrip.StepForChecks(.2f);
         Require(!glassStrip.Animating&&Mathf.Abs(glassStrip.Thumb.anchoredPosition.x-glassStrip.TargetX)<.5f,"Segmented thumb did not settle");
         h.SetGlassTransparency(.34f);Require(Mathf.Approximately(h.GlassOpacity.EffectiveTransparency,.34f),"Manual glass slider value not applied");
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");
+        Require(s.GlassHint.text.Contains("随背景亮度自动调整"),"Auto transparency hint missing");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
         Click(s.MotionButton);
         Require(s.RetreatToggle.Button.gameObject.activeInHierarchy && h.Layout.RetreatEnabled && h.Layout.CatchUp && s.RetreatToggle.IsOn,
