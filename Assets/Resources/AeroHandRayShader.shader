@@ -50,9 +50,10 @@ Shader "AeroPulse/HandRay"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float len = max(0.02, _RayLength);
-                float fade = clamp(_Fade, 0.02, max(0.02, len * 0.45));
+                float edge = min(0.02, len * 0.2);
+                float fade = clamp(_Fade, edge + 0.005, max(edge + 0.005, len * 0.45));
                 float d = i.uv.x * len;
-                float a = smoothstep(0.02, fade, d) * (1.0 - smoothstep(max(0.02, len - fade), max(0.02, len - 0.02), d));
+                float a = smoothstep(edge, fade, d) * (1.0 - smoothstep(len - fade, len - edge, d));
                 half4 c = _Color * i.color;
                 c.a *= a;
                 return c;

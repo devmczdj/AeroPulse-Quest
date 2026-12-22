@@ -352,7 +352,7 @@ public class AeroHudView : MonoBehaviour
             pageSlideElapsed = 0f;
             dataBody.gameObject.SetActive(true);
             MapView.gameObject.SetActive(true);
-            SetPageInteraction(show);
+            SetPageInteraction(false, false);
         }
         else
         {
@@ -361,7 +361,7 @@ public class AeroHudView : MonoBehaviour
             ApplyPageSlide(pageSlide);
             dataBody.gameObject.SetActive(!show);
             MapView.gameObject.SetActive(show);
-            SetPageInteraction(show);
+            SetPageInteraction(!show, show);
         }
         sourceLabel.text = show ? "示意路线" : "模拟数据";
         RefreshPageDots();
@@ -496,7 +496,7 @@ public class AeroHudView : MonoBehaviour
         {
             if (dataBody != null) dataBody.gameObject.SetActive(!mapMode);
             if (MapView != null) MapView.gameObject.SetActive(mapMode);
-            SetPageInteraction(mapMode);
+            SetPageInteraction(!mapMode, mapMode);
         }
     }
 
@@ -515,7 +515,7 @@ public class AeroHudView : MonoBehaviour
         ApplyPageSlide(pageSlide);
         dataBody.gameObject.SetActive(!mapMode);
         MapView.gameObject.SetActive(mapMode);
-        SetPageInteraction(mapMode);
+        SetPageInteraction(!mapMode, mapMode);
     }
 
     void ApplyPageSlide(float t)
@@ -524,9 +524,9 @@ public class AeroHudView : MonoBehaviour
         if (MapView != null) ((RectTransform)MapView.transform).anchoredPosition = new Vector2((1f - t) * AeroUiTokens.PanelWidth, 0f);
     }
 
-    void SetPageInteraction(bool map)
+    void SetPageInteraction(bool data, bool map)
     {
-        if (dataGroup != null) { dataGroup.interactable = !map; dataGroup.blocksRaycasts = !map; }
+        if (dataGroup != null) { dataGroup.interactable = data; dataGroup.blocksRaycasts = data; }
         if (mapGroup != null) { mapGroup.interactable = map; mapGroup.blocksRaycasts = map; }
     }
 

@@ -42,6 +42,7 @@ public class PinchHudExperiment : MonoBehaviour
     AeroHudView hudView;
     UnityEngine.UI.Button closeButton;
     HandPointer leftPointer, rightPointer;
+    Material rayMaterial;
 
     float diagnosticsUntil;
     XRHandSubsystem handSubsystem;
@@ -688,9 +689,12 @@ public class PinchHudExperiment : MonoBehaviour
         var go = new GameObject(name);
         go.transform.SetParent(transform, false);
         var line = go.AddComponent<LineRenderer>();
-        var rayShader = Resources.Load<Shader>("AeroHandRayShader");
-        line.sharedMaterial = rayShader != null ? new Material(rayShader) : Resources.Load<Material>("AeroHandRay");
-        line.sharedMaterial.renderQueue = 3500;
+        if (rayMaterial == null)
+        {
+            var rayShader = Resources.Load<Shader>("AeroHandRayShader");
+            if (rayShader != null) { rayMaterial = new Material(rayShader); rayMaterial.renderQueue = 3500; }
+        }
+        line.sharedMaterial = rayMaterial != null ? rayMaterial : Resources.Load<Material>("AeroHandRay");
         line.useWorldSpace = true;
         line.textureMode = LineTextureMode.Stretch;
         line.positionCount = 2;
@@ -839,6 +843,7 @@ public class PinchHudExperiment : MonoBehaviour
         if (Compact != null) Destroy(Compact.gameObject);
         if (Widgets != null) Destroy(Widgets.gameObject);
         if (Feedback != null) Destroy(Feedback.gameObject);
+        if (rayMaterial != null) Destroy(rayMaterial);
     }
 
     void BuildCard()

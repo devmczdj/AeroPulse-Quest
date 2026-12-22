@@ -4,14 +4,14 @@
 Run from the project root:
     python3 Tools/07_capture_ui_matrix.py
 
-Outputs PNGs and manifest.json under Logs/Matrix. Snapshots and restores the
-Editor's PlayerPrefs in a try/finally, uses a disposable profile store for
-profile captures (never deletes the real layout-profiles-v1.json), and captures
-animation early/late frames inside one Unity call.
+Outputs PNGs and manifest.json under Logs/Matrix. Snapshots and restores only
+the PlayerPrefs keys modified by this script in a try/finally (never calls
+PlayerPrefs.DeleteAll()), uses a disposable profile store for profile captures
+(never deletes the real layout-profiles-v1.json), and captures animation
+early/late frames inside one Unity call.
 """
 import json
 import os
-import plistlib
 import subprocess
 import time
 
@@ -19,7 +19,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Logs", "Matrix")
 TMP_PROFILES = os.path.join(OUT, "_tmp-profiles.json")
 UNITY = "unity"
-PLIST = os.path.expanduser("~/Library/Preferences/unity.three.AeroPulse Glass Lab.plist")
+MATRIX_PREFS = (
+    ("AeroPulse.Language", "s"),
+    ("AeroPulse.GlassOpacityMode", "i"),
+    ("AeroPulse.GlassManualTransparency", "f"),
+    ("AeroPulse.MotionRetreat", "i"),
+    ("AeroPulse.MotionRetreat.Speed", "f"),
+    ("AeroPulse.MotionRetreat.Chase", "i"),
+)
 
 
 def run(args, timeout=90):
@@ -60,17 +67,44 @@ def escape(s):
     return str(s).replace("\\", "\\\\").replace('"', '\\"')
 
 
-def restore_prefs_code(data):
-    parts = ['PlayerPrefs.DeleteAll();']
-    for k, v in data.items():
+def snapshot_prefs():
+    parts = []
+    for k, kind in MATRIX_PREFS:
         key = escape(k)
-        if isinstance(v, bool):
-            parts.append(f'PlayerPrefs.SetInt("{key}", {1 if v else 0});')
-        elif isinstance(v, int):
-            parts.append(f'PlayerPrefs.SetInt("{key}", {v});')
-        elif isinstance(v, float):
-            parts.append(f'PlayerPrefs.SetFloat("{key}", {v:.9g}f);')
-        elif isinstance(v, str):
+        getter = {"s": 'PlayerPrefs.GetString("{k}","")',
+                  "i": 'PlayerPrefs.GetInt("{k}",0)',
+                  "f": 'PlayerPrefs.GetFloat("{k}",0f)'}[kind].format(k=key)
+        parts.append(f'd["{key}"] = PlayerPrefs.HasKey("{key}") ? (object){getter} : null;')
+    code = (
+        'var d = new System.Collections.Generic.Dictionary<string, object>(); '
+        + " ".join(parts)
+        + ' var sb = new System.Text.StringBuilder("{"); bool first = true;'
+        ' foreach (var kv in d) { if (!first) sb.Append(","); first = false;'
+        ' sb.Append("\\"").Append(kv.Key).Append("\\":");'
+        ' if (kv.Value == null) sb.Append("null");'
+        ' else if (kv.Value is string s) sb.Append("\\"").Append(s.Replace("\\\\","\\\\\\\\").Replace("\\"","\\\\\\"")).Append("\\"");'
+        ' else if (kv.Value is float f) sb.Append(f.ToString("R", System.Globalization.CultureInfo.InvariantCulture));'
+        ' else sb.Append(System.Convert.ToString(kv.Value, System.Globalization.CultureInfo.InvariantCulture)); }'
+        ' sb.Append("}"); sb.ToString()'
+    )
+    raw = ev(code)
+    return json.loads(raw)
+
+
+def restore_prefs_code(data):
+    types = dict(MATRIX_PREFS)
+    parts = []
+    for k, v in data.items():
+        if k not in types:
+            continue
+        key = escape(k)
+        if v is None:
+            parts.append(f'PlayerPrefs.DeleteKey("{key}");')
+        elif types[k] == "i":
+            parts.append(f'PlayerPrefs.SetInt("{key}", {int(v)});')
+        elif types[k] == "f":
+            parts.append(f'PlayerPrefs.SetFloat("{key}", {float(v):.9g}f);')
+        elif types[k] == "s":
             parts.append(f'PlayerPrefs.SetString("{key}", "{escape(v)}");')
     parts.append('PlayerPrefs.Save(); "restored"')
     return " ".join(parts)
@@ -78,11 +112,8 @@ def restore_prefs_code(data):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    if not os.path.isfile(PLIST):
-        raise RuntimeError("Editor PlayerPrefs plist not found: " + PLIST)
-    with open(PLIST, "rb") as f:
-        prefs_snapshot = plistlib.load(f)
-    original_lang = "en" if prefs_snapshot.get("AeroPulse.Language") == "en" else "zh"
+    prefs_snapshot = None
+    original_lang = "zh"
     manifest = {"languages": {}, "dynamic": []}
     started = False
     restore_error = None
@@ -90,6 +121,8 @@ def main():
         run([UNITY, "command", "editor.playmode", "start", "--project-path", ROOT, "--timeout", "30"])
         started = True
         wait_ready()
+        prefs_snapshot = snapshot_prefs()
+        original_lang = "en" if prefs_snapshot.get("AeroPulse.Language") == "en" else "zh"
         ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
            'var c=Camera.main; var v=h.Follow.GetComponent<AeroHudView>(); '
            'c.transform.SetPositionAndRotation(new Vector3(0,1.6f,0),Quaternion.identity); '
@@ -223,8 +256,9 @@ def main():
            'if(v.IsSettingsOpen) v.ToggleSettings(); h.HandEntry.enabled=true; h.DirectInputForChecks=false; "runtime"')
     finally:
         try:
-            ev(restore_prefs_code(prefs_snapshot))
-            ev(f'AeroLoc.SetLanguage(AeroLanguage.{"Chinese" if original_lang == "zh" else "English"}); "langrestore"')
+            if prefs_snapshot is not None:
+                ev(restore_prefs_code(prefs_snapshot))
+                ev(f'AeroLoc.SetLanguage(AeroLanguage.{"Chinese" if original_lang == "zh" else "English"}); "langrestore"')
         except Exception as e:
             restore_error = e
         try:

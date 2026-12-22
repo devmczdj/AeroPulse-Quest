@@ -612,7 +612,6 @@ public class AeroHudSettingsView : MonoBehaviour
     {
         var glass = owner.GlassOpacity;
         GlassTransparencySlider.SetValueWithoutNotify(glass.EffectiveTransparency, glass.ReadabilityPresetActive || glass.Mode == AeroGlassOpacityMode.Auto);
-        if (GlassTransparencySlider.Interacting) return;
     }
     public void SetHover(UnityEngine.UI.Button left, UnityEngine.UI.Button right)
     {

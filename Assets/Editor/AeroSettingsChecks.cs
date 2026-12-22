@@ -59,8 +59,12 @@ public static class AeroSettingsChecks
         Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");
         bool slideFlag=AeroHudView.InstantPageSlideForChecks;AeroHudView.InstantPageSlideForChecks=false;
         v.ShowMap(false);Require(v.PageSlideActive,"Data slide did not start");
-        v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&!v.IsMapOpen&&GameObject.Find("HeartRate")!=null&&!v.MapView.gameObject.activeSelf,"Data slide did not settle");
+        Require(!v.PauseButton.IsInteractable()&&v.CloseButton.IsInteractable()&&v.MapButton.IsInteractable(),"Sliding data page stayed interactable or blocked outer controls");
+        Point(v.PauseButton.transform,false);Point(v.PauseButton.transform,true);Require(!v.SessionPaused,"Ray clicked sliding pause button");
+        v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&!v.IsMapOpen&&GameObject.Find("HeartRate")!=null&&!v.MapView.gameObject.activeSelf&&v.PauseButton.IsInteractable(),"Data slide did not settle");
         v.ShowMap(true);Require(v.PageSlideActive,"Map slide did not start");
+        Require(!v.PauseButton.IsInteractable(),"Outgoing data page stayed interactable during map slide");
+        foreach(var mapBtn in v.MapView.GetComponentsInChildren<UnityEngine.UI.Button>(true))Require(!mapBtn.IsInteractable(),"Sliding map button stayed interactable: "+mapBtn.name);
         v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&v.IsMapOpen&&v.MapView.gameObject.activeSelf&&GameObject.Find("HeartRate")==null,"Map slide did not settle");
         v.ShowMap(false);Require(v.PageSlideActive,"Mid-slide disable setup failed");
         v.gameObject.SetActive(false);v.gameObject.SetActive(true);
