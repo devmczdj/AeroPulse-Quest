@@ -397,6 +397,7 @@ public static class AeroV025PlayModeRun
         AeroV025FeatureChecks.Run, AeroV0251Checks.Run, AeroLocalizationChecks.Run
     };
     static int index, failures, readyFrame;
+    static string savedLanguage;
     static double started;
 
     static AeroV025PlayModeRun()
@@ -409,6 +410,7 @@ public static class AeroV025PlayModeRun
         if (EditorApplication.isPlaying) throw new InvalidOperationException("Run from Edit Mode");
         EditorSceneManager.OpenScene(ScenePath);
         SessionState.SetBool(ActiveKey, true);
+        savedLanguage = PlayerPrefs.GetString(AeroLoc.PrefsKey, "zh");
         index = failures = readyFrame = 0;
         started = EditorApplication.timeSinceStartup;
         EditorApplication.update += Tick;
@@ -430,6 +432,7 @@ public static class AeroV025PlayModeRun
         if (hud == null || hud.Widgets == null) return;
         hud.DirectInputForChecks = true;
         if (Time.frameCount < readyFrame) return;
+        if (index == 0) AeroLoc.SetLanguage(AeroLanguage.Chinese);
         var check = Checks[index++];
         string name = check.Method.DeclaringType.Name + "." + check.Method.Name;
         try
@@ -453,6 +456,7 @@ public static class AeroV025PlayModeRun
     static void Finish(int exitCode)
     {
         SessionState.SetBool(ActiveKey, false);
+        AeroLoc.SetLanguage(savedLanguage == "en" ? AeroLanguage.English : AeroLanguage.Chinese);
         EditorApplication.update -= Tick;
         EditorApplication.isPlaying = false;
         if (Application.isBatchMode) EditorApplication.Exit(exitCode);
