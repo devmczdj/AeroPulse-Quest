@@ -27,7 +27,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     RenderTexture target;
     RawImage viewfinder;
     Button freeze, two, four;
-    TextMeshProUGUI caption, status, waiting;
+    TextMeshProUGUI caption, status, waiting, lockCaption;
     RectTransform frozenFrame;
     Image timestampBacking, frameTint;
     BoxCollider panCollider;
@@ -283,7 +283,10 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             if(Locked){EndPan();Locked=false;panAngles=Vector2.zero;MarkFrameStale();}
             else Lock(AimDirection,Magnification);
         });
-        lockButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
+        lockCaption = lockButton.GetComponentInChildren<TextMeshProUGUI>();
+        lockCaption.fontSize = 15;
+        AeroLocalizationRuntime.Exclude(caption);
+        AeroLocalizationRuntime.Exclude(lockCaption);
         AeroUiIcons.Apply(lockButton, "crosshair", 22);
         TopCloseButton = AeroDemoCards.Action(transform, "ZoomTopClose", "关闭", new Vector2(182, 116), new Vector2(44, 38), () => {});
         TopCloseButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
@@ -299,11 +302,17 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         SetMagnification(2);
     }
 
-    void OnEnable() => RenderPipelineManager.endCameraRendering += FrameRendered;
+    void OnEnable()
+    {
+        RenderPipelineManager.endCameraRendering += FrameRendered;
+        AeroLoc.Changed += OnLanguageChanged;
+    }
+    void OnLanguageChanged() { if (caption != null) RefreshState(); }
 
     void OnDisable()
     {
         RenderPipelineManager.endCameraRendering -= FrameRendered;
+        AeroLoc.Changed -= OnLanguageChanged;
         EndPan();
         if (ZoomCamera == null) return;
         SetCanvasVisible(false);
@@ -386,7 +395,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         if (panCollider != null) panCollider.enabled = CanPan;
         status.gameObject.SetActive(Frozen);
         timestampBacking.gameObject.SetActive(Frozen);
-        caption.text = Frozen ? "实时" : "定格";
+        caption.text = AeroLoc.L(Frozen ? "实时" : "定格");
         caption.color = Frozen ? AeroUiTokens.Amber : AeroUiTokens.Ink;
         freeze.interactable = Frozen || (hasFrame && frameFresh);
         AeroUiIcons.Set(freeze, Frozen ? "play" : "pause");
@@ -396,7 +405,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             : Frozen ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
         AeroUiIcons.Tint(freeze, Frozen ? AeroUiTokens.Amber : (freeze.interactable ? AeroUiTokens.Ink : AeroUiTokens.Tertiary));
         lockButton.interactable=!Frozen;
-        lockButton.GetComponentInChildren<TextMeshProUGUI>(true).text=Locked?"锁定":"随镜";
+        if (lockCaption != null) lockCaption.text=AeroLoc.L(Locked?"锁定":"随镜");
         AeroUiIcons.Set(lockButton, Locked ? "pushpin" : "crosshair");
         bool lockHover = lockButton.interactable && (lockButton == hoverLeft || lockButton == hoverRight);
         lockButton.GetComponent<Image>().color = !lockButton.interactable ? new Color(.08f, .11f, .12f, .45f)

@@ -52,6 +52,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
             if (target != null)
                 confirmLabel.text = AeroLoc.IsEnglish ? "Switching to: " + target : "切换到：" + target;
         }
+        Refresh();
     }
 
     public static AeroLayoutProfileView Build(Camera camera, PinchHudExperiment owner, AeroWidgetCatalog catalog, string storagePath = null)
@@ -557,8 +558,8 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         page = Mathf.Clamp(page, 0, pages - 1);
         string currentName = Store.Find(Store.Data.activeId)?.name;
         activeLabel.text = AeroLoc.IsEnglish ? "Current: " + (currentName ?? "Not saved") : "当前：" + (currentName ?? "尚未保存");
-        stateLabel.text = IsDirty ? (message.Length > 0 ? "未保存 · " + message : "有未保存的修改")
-            : message.Length > 0 ? message : profiles.Length == 0 ? "保存一套布局，随时启用" : "布局已保存";
+        stateLabel.text = IsDirty ? (message.Length > 0 ? AeroLoc.L("未保存 · ") + AeroLoc.L(message) : AeroLoc.L("有未保存的修改"))
+            : message.Length > 0 ? AeroLoc.L(message) : profiles.Length == 0 ? AeroLoc.L("保存一套布局，随时启用") : AeroLoc.L("布局已保存");
         stateLabel.color = IsDirty ? AeroUiTokens.Amber : AeroUiTokens.Secondary;
         for (int i = 0; i < rows.Length; i++)
         {
@@ -567,7 +568,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
             rows[i].gameObject.SetActive(visible);
             if (!visible) continue;
             bool active = profiles[index].id == Store.Data.activeId;
-            rowNames[i].text = profiles[index].name; rowStates[i].text = active ? "已启用" : "启用";
+            rowNames[i].text = profiles[index].name; rowStates[i].text = AeroLoc.L(active ? "已启用" : "启用");
             rowStates[i].color = active ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
             rows[i].interactable = !active && !owner.Layout.Dragging;
         }

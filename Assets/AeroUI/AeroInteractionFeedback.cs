@@ -293,7 +293,8 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     void SetText(string value)
     {
         if (label == null || feedbackCanvas == null) return;
-        if (label.text != value) label.text = value;
+        string shown = AeroLoc.L(value);
+        if (label.text != shown) label.text = shown;
         if (!feedbackCanvas.enabled) feedbackCanvas.enabled = true;
     }
 

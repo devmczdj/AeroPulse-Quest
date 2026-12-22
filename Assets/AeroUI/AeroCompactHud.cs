@@ -28,6 +28,7 @@ public class AeroCompactHud : MonoBehaviour
         AeroHudView.Text(go.transform,"CompactDisclosure","SIM DATA",new Vector2(-140,45),new Vector2(280,29),18,AeroUiFonts.SemiBold,AeroUiTokens.Secondary,TextAlignmentOptions.Left,0,0);
         AeroHudView.Text(go.transform,"CompactMetrics","142 BPM   5:20",new Vector2(-140,7),new Vector2(280,45),28,AeroUiFonts.SemiBold,AeroUiTokens.Ink,TextAlignmentOptions.Left,0,0);
         widget.NextLabel=AeroHudView.Text(go.transform,"CompactNext","",new Vector2(-140,-34),new Vector2(280,34),20,AeroUiFonts.SemiBold,AeroUiTokens.Mint,TextAlignmentOptions.Left,0,0);
+        AeroLocalizationRuntime.Exclude(widget.NextLabel);
         widget.fallback=new GameObject("FallbackOpenHUD",typeof(RectTransform),typeof(Canvas),typeof(UnityEngine.UI.GraphicRaycaster));
         widget.fallback.transform.SetParent(camera.transform,false);widget.fallback.transform.localPosition=new Vector3(0,-0.42f,1.1f);widget.fallback.transform.localScale=Vector3.one*0.001f;
         ((RectTransform)widget.fallback.transform).sizeDelta=new Vector2(220,80);
@@ -37,12 +38,15 @@ public class AeroCompactHud : MonoBehaviour
         widget.OpenButton.onClick.AddListener(()=>open());widget.fallback.SetActive(false);
         route.Changed+=widget.Refresh;widget.Refresh();widget.SetPlacement(Placement.Hidden);return widget;
     }
+    void OnEnable(){AeroLoc.Changed+=Refresh;}
+    void OnDisable(){AeroLoc.Changed-=Refresh;}
     void OnDestroy()
     {
+        AeroLoc.Changed-=Refresh;
         if(Route!=null)Route.Changed-=Refresh;
         if(fallback!=null) { if(Application.isPlaying)Destroy(fallback);else DestroyImmediate(fallback); }
     }
-    void Refresh() { if(NextLabel!=null)NextLabel.text="NEXT  "+Route.NextName; }
+    void Refresh() { if(NextLabel!=null)NextLabel.text="NEXT  "+AeroLoc.L(Route.NextName); }
     public void CyclePlacement() => SetPlacement((Placement)(((int)Side+1)%3));
     public void SetPlacement(Placement side)
     {
