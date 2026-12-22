@@ -61,7 +61,7 @@ public static class AeroSettingsChecks
         bool sky0=h.Sky.Visible;
         Click(s.SkyToggle.Button);Require(h.Sky.Visible!=sky0&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable()==h.Sky.Visible&&h.IsCardOpen,"Sky toggle did not switch");
         s.SkyToggle.StepForChecks(.03f);Require(s.SkyToggle.Blend>0f&&s.SkyToggle.Blend<1f,"Toggle animation did not step");
-        s.SkyToggle.StepForChecks(.2f);Require(Mathf.Approximately(s.SkyToggle.Blend,1f),"Toggle animation did not settle");
+        s.SkyToggle.StepForChecks(.2f);Require(Mathf.Approximately(s.SkyToggle.Blend,s.SkyToggle.IsOn?1f:0f),"Toggle animation did not settle");
         Click(s.SkyToggle.Button);Require(h.Sky.Visible==sky0,"Sky toggle did not restore");
         if(!h.Sky.Visible)Click(s.SkyToggle.Button);
         Require(h.Sky.Visible&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable(),"Sky toggle on failed");
@@ -125,7 +125,7 @@ public static class AeroSettingsChecks
         Require(s.GlassHint.text.Contains("随背景亮度自动调整"),"Auto hint stuck after drag commit");
         h.GlassOpacity.SetReadabilityPreset(0);s.Refresh();
         Require(s.GlassHint.text.Contains("快捷预设")&&s.GlassHint.text.Contains("林荫"),"Preset transparency hint missing");
-        Click(s.GlassModeOptions[0]);Require(h.GlassHint.text.Contains("随背景亮度自动调整"),"Auto hint missing after preset");
+        Click(s.GlassModeOptions[0]);Require(s.GlassHint.text.Contains("随背景亮度自动调整"),"Auto hint missing after preset");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
         Require(s.Fading&&s.FadeAlpha<1f,"Tab fade did not start");
         s.StepFadeForChecks(.05f);

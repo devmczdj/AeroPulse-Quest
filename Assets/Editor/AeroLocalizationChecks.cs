@@ -27,8 +27,15 @@ public static class AeroLocalizationChecks
         Require(view.IsSettingsOpen, "Settings panel is not open for localization checks");
 
         string saved = PlayerPrefs.GetString(AeroLoc.PrefsKey, "zh");
+        string tempProfile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aero-loc-profiles.json");
+        if (System.IO.File.Exists(tempProfile)) System.IO.File.Delete(tempProfile);
         try
         {
+            using (hud.Profiles.UseStoreForChecks(tempProfile))
+            {
+            hud.Layout.BeginEdit(false);
+            Require(hud.Profiles.SaveAs("我的路线"), "Cannot create temporary profile");
+            hud.Layout.EndEdit();
             AeroLoc.SetLanguage(AeroLanguage.Chinese);
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "显示", "Chinese tab label");
             Require(settings.LanguageOptions != null && settings.LanguageOptions.Length == 2, "Missing language switch buttons");
@@ -38,6 +45,9 @@ public static class AeroLocalizationChecks
             Canvas.ForceUpdateCanvases();
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "Display", "English tab label");
             Require(settings.TabButtons[3].GetComponentInChildren<TextMeshProUGUI>().text == "System", "English system tab label");
+            Require(hud.Profiles.Store.Data.profiles.Length > 0 && hud.Profiles.Store.Data.profiles[0].name == "我的路线", "Profile name translated");
+            Require(settings.CurrentModeLabel.text.Length > 0 && !AeroLoc.ContainsCjk(settings.CurrentModeLabel.text), "Dock state not localized in English");
+            Require(settings.GlassHint.text.Length > 0 && !AeroLoc.ContainsCjk(settings.GlassHint.text), "Glass hint not localized in English");
             var systemPanel = settings.transform.Find("SystemSettings") as RectTransform;
             Require(systemPanel != null, "Missing SystemSettings page");
             Canvas.ForceUpdateCanvases();
@@ -58,7 +68,7 @@ public static class AeroLocalizationChecks
             var missing = new List<string>();
             foreach (var t in UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include))
             {
-                if (t == null) continue;
+                if (t == null || AeroLocalizationRuntime.IsExcluded(t)) continue;
                 string txt = t.text ?? string.Empty;
                 if (AeroLoc.ContainsCjk(txt) && !allowed.Contains(txt))
                     leftovers.Add(t.name + ":" + txt.Replace("\n", " / "));
@@ -96,6 +106,7 @@ public static class AeroLocalizationChecks
                 }
             }
 
+            if (!view.IsSettingsOpen) view.ToggleSettings();
             var originalTab = settings.CurrentTab;
             for (int i = 0; i < 4; i++)
             {
@@ -121,6 +132,9 @@ public static class AeroLocalizationChecks
             Canvas.ForceUpdateCanvases();
             Require(!AeroLoc.IsEnglish && PlayerPrefs.GetString(AeroLoc.PrefsKey, "") == "zh", "Chinese preference not saved");
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "显示", "Chinese label not restored");
+            Require(AeroLoc.ContainsCjk(settings.CurrentModeLabel.text), "Dock state not restored in Chinese");
+            Require(AeroLoc.ContainsCjk(settings.GlassHint.text), "Glass hint not restored in Chinese");
+            }
         }
         finally
         {

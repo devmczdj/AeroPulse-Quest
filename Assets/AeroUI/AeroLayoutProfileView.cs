@@ -84,6 +84,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 141), new Vector2(448, 32), 23);
         AeroLocalizationRuntime.Exclude(activeLabel);
         stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 109), new Vector2(448, 30), 22);
+        AeroLocalizationRuntime.Exclude(stateLabel);
         for (int i = 0; i < rows.Length; i++)
         {
             int row = i;

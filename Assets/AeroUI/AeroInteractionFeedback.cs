@@ -75,6 +75,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         feedback.label = AeroHudView.Text(go.transform, "GuidanceMessage", TouchIntro,
             Vector2.zero, new Vector2(636f, 88f), 21f, AeroUiFonts.Interface,
             AeroUiTokens.Ink, TextAlignmentOptions.Center, 0f, 0f, true);
+        AeroLocalizationRuntime.Exclude(feedback.label);
         var emitter = new GameObject("SpatialFeedback");
         emitter.transform.SetParent(go.transform,false);
         feedback.source = emitter.AddComponent<AudioSource>();

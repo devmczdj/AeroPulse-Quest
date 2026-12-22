@@ -105,6 +105,7 @@ public class AeroHudSettingsView : MonoBehaviour
             value => { if (view.owner != null) view.owner.SetGlassTransparency(value); });
         view.GlassHint = view.Text(display, "GlassModeHint", "", new Vector2(-40, -46), new Vector2(272, 18), 16,
             new Color(AeroUiTokens.Secondary.r, AeroUiTokens.Secondary.g, AeroUiTokens.Secondary.b, .82f));
+        AeroLocalizationRuntime.Exclude(view.GlassHint);
 
         view.GlassTransparencySlider.Preview = value => {
             if (view.owner == null || view.owner.GlassOpacity == null) return;
@@ -165,6 +166,7 @@ public class AeroHudSettingsView : MonoBehaviour
             view.ModeOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetFollowMode((HudSoftFollow.FollowMode)index); });
         }
         view.CurrentModeLabel = view.Text(layout, "CurrentDockState", "", new Vector2(-230, 43), new Vector2(496, 36), 22, AeroUiTokens.Secondary);
+        AeroLocalizationRuntime.Exclude(view.CurrentModeLabel);
         view.RecenterButton = view.Button(layout, "RecenterHud", "移到面前", new Vector2(-122, -43), new Vector2(232, 48));
         view.RecenterButton.onClick.AddListener(() => { if (view.owner != null) view.owner.Recenter(); });
         view.EditCardButton = view.Button(layout, "EditCard", "编辑位置", new Vector2(122, -43), new Vector2(232, 48));
@@ -240,8 +242,8 @@ public class AeroHudSettingsView : MonoBehaviour
         RowCard(system, "LanguageRow", -135, 48);
         RowLabel(system, "LanguageHeading", "语言", -135);
         LanguageOptions = Segmented(system, "Language", new[] { "中文", "English" }, -135, 96, 272);
-        LanguageOptions[0].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.Chinese); Refresh(false); });
-        LanguageOptions[1].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.English); Refresh(false); });
+        LanguageOptions[0].onClick.AddListener(() => AeroLoc.SetLanguage(AeroLanguage.Chinese));
+        LanguageOptions[1].onClick.AddListener(() => AeroLoc.SetLanguage(AeroLanguage.English));
 
         debugPanel = Panel(root, "DebugPanel");
         Text(debugPanel, "DebugTitle", "调试功能", new Vector2(-238, 130), new Vector2(476, 42), 26, AeroUiTokens.Ink);
@@ -420,6 +422,8 @@ public class AeroHudSettingsView : MonoBehaviour
         owner = hud;
         route = hud.Sky.Route;
         route.Changed += OnRouteChanged;
+        AeroLoc.Changed -= OnLanguageChanged;
+        AeroLoc.Changed += OnLanguageChanged;
         Refresh();
     }
     void OnRouteChanged()
@@ -429,6 +433,7 @@ public class AeroHudSettingsView : MonoBehaviour
     void OnDestroy()
     {
         if (route != null) route.Changed -= OnRouteChanged;
+        AeroLoc.Changed -= OnLanguageChanged;
     }
     public void SelectTab(SettingsTab tab)
     {
@@ -495,7 +500,11 @@ public class AeroHudSettingsView : MonoBehaviour
         fadePanel = null;
         fadeGroup = null;
     }
-    void OnEnable() { if (systemReset) { ApplyVisibility(); Refresh(); } }
+    void OnEnable()
+    {
+        if (systemReset) { ApplyVisibility(); Refresh(); }
+    }
+    void OnLanguageChanged() { if (systemReset != null) Refresh(false); }
     void OnDisable()
     {
         if (fadeGroup != null) fadeGroup.alpha = 1f;

@@ -169,9 +169,6 @@ public static class AeroLoc
             {"快捷窗口置顶", "Keep shortcuts on top"},
             {"优先显示并操作最近打开的快捷窗口", "Recent shortcuts take input first"},
             {"快捷预设：", "Preset: "},
-            {"林荫 55%", "Shade 55%"},
-            {"标准 85%", "Standard 85%"},
-            {"雪线 100%", "Snow line 100%"},
             {"提示音", "Sound feedback"},
             {"关闭多路标演示", "Turn off multi-sign demo"},
             {"开启多路标演示", "Turn on multi-sign demo"},
@@ -531,6 +528,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
         AeroLoc.Changed -= ApplyAll;
     }
 
+    public static bool IsExcluded(TMP_Text text) => text != null && excluded.Contains(text);
     public static void Exclude(TMP_Text text)
     {
         if (text == null) return;
@@ -602,6 +600,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
                 for (int i = 0; i < dead.Count; i++) entries.Remove(dead[i]);
         }
         if (pending.Count > 0) pending.RemoveAll(t => t == null);
+        if (excluded.Count > 0) excluded.RemoveWhere(t => t == null);
     }
 
     static void Handle(TMP_Text t)
