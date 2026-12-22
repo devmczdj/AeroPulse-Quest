@@ -82,7 +82,7 @@ public class AeroHudSettingsView : MonoBehaviour
         foreach (var page in view.pages) page.anchoredPosition = new Vector2(98, -20);
 
         var display = view.pages[0];
-        view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56);
+        view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56, 376f, -60f);
         view.SkyToggle.Button.onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(!view.owner.Sky.Visible); view.Refresh(); });
         view.CompactOptions = view.Options(display, "CompactPlacement", new[] { "隐藏", "左侧", "右侧" }, 65);
         for (int i = 0; i < 3; i++)
@@ -485,13 +485,8 @@ public class AeroHudSettingsView : MonoBehaviour
         if (owner != null)
         {
             bool skyVisible = owner.Sky.Visible;
-            EditSkyButton.gameObject.SetActive(skyVisible);
-            var skyRect = (RectTransform)SkyToggle.Button.transform;
-            float skyWidth = skyVisible ? 376f : 496f;
-            skyRect.sizeDelta = new Vector2(skyWidth, 56f);
-            skyRect.anchoredPosition = new Vector2(skyVisible ? -60f : 0f, 126f);
-            SkyToggle.Button.GetComponent<BoxCollider>().size = new Vector3(skyWidth, 58f, 8f);
-            SkyToggle.SetTrackX(skyWidth * .5f - 46f);
+            EditSkyButton.gameObject.SetActive(true);
+            EditSkyButton.interactable = skyVisible;
             SkyToggle.Set(skyVisible);
             ShortcutToggle.Set(owner.Layout.ShortcutInput);
             SoundToggle.Set(owner.FeedbackSoundEnabled);
@@ -538,7 +533,6 @@ public class AeroHudSettingsView : MonoBehaviour
                 owner.Layout.MainAnchor == AeroWindowAnchor.View ? "随视野 · 调整远近" : "编辑布局中拖动「远近」调整距离";
         }
         Paint();
-        if (AeroLoc.IsEnglish) AeroLocalizationRuntime.ApplyAll();
         AeroUiIcons.RelayoutAll();
     }
 

@@ -9,6 +9,7 @@ public sealed class AeroToggleSwitch : MonoBehaviour
     public bool IsOn { get; private set; }
     Image track, knob;
     float target, blend, trackX;
+    bool initialized;
 
     public void Configure(Button button, Image trackImage, Image knobImage, float x)
     {
@@ -20,6 +21,7 @@ public sealed class AeroToggleSwitch : MonoBehaviour
     {
         IsOn = value;
         target = value ? 1f : 0f;
+        if (!initialized) { initialized = true; blend = target; }
         if (instant || Application.isBatchMode || !Application.isPlaying) blend = target;
         Paint();
     }

@@ -318,7 +318,14 @@ public static class AeroWidgets020Checks
             var exitError=Vector3.Distance(heartCard.GetComponent<HudSoftFollow>().Offset.position,expectedHeartOffset);
             for(int run=0;run<2;run++)
             {
-                if(run==1)Require(l.ApplyLayout(snapshot),"Cannot reload paired widgets");
+                if(run==1)
+                {
+                    Require(l.ApplyLayout(snapshot),"Cannot reload paired widgets");
+                    // GUI Play Mode plays the layout morph genie; finish it before
+                    // ticking follow deterministically in the synchronous test loop.
+                    AeroWindowGenie.Cancel(next);
+                    AeroWindowGenie.Cancel(heartCard);
+                }
                 var start = next.position;
                 eye.transform.rotation *= Quaternion.Euler(0,80,0);
                 for(int frame=0;frame<105;frame++)

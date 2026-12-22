@@ -55,10 +55,10 @@ public static class AeroSettingsChecks
         Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");Click(v.SettingsButton);
         Click(s.TabButtons[0]);
         bool sky0=h.Sky.Visible;
-        Click(s.SkyToggle.Button);Require(h.Sky.Visible!=sky0&&s.EditSkyButton.gameObject.activeSelf==h.Sky.Visible&&h.IsCardOpen,"Sky toggle did not switch");
+        Click(s.SkyToggle.Button);Require(h.Sky.Visible!=sky0&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable()==h.Sky.Visible&&h.IsCardOpen,"Sky toggle did not switch");
         Click(s.SkyToggle.Button);Require(h.Sky.Visible==sky0,"Sky toggle did not restore");
         if(!h.Sky.Visible)Click(s.SkyToggle.Button);
-        Require(h.Sky.Visible&&s.EditSkyButton.gameObject.activeSelf,"Sky toggle on failed");
+        Require(h.Sky.Visible&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable(),"Sky toggle on failed");
         Require(s.WidgetLibraryButton==null&&s.SkyToggle.Button.transform.parent.Find("WidgetLibrary")==null&&
             s.SkyToggle.Button.transform.parent.Find("CompactHeading")==null,
             "Display page still duplicates the layout shortcut");

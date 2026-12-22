@@ -675,12 +675,19 @@ public static class AeroV0251Checks
         Aim(eye.position,direction,false);
         Aim(eye.position,direction,true);
         AeroHandRayChecks.Set(MetaAimHand.right,false,false,default,Quaternion.identity);
-        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.CanDragHandle(orbitHandle.GetComponent<AeroDragHandle>()) &&
-            !hud.Profiles.IsDirty && !layout.WidgetClose("heart").gameObject.activeInHierarchy,"Close leaked controls or dirty state");
+        AeroWindowGenie.Cancel(root);
+        Require(!root.gameObject.activeSelf,"Close leaked zoom root");
+        Require(!zoom.ZoomCamera.enabled,"Close leaked zoom camera");
+        Require(!layout.CanDragHandle(orbitHandle.GetComponent<AeroDragHandle>()),"Close left drag handle interactive");
+        Require(!hud.Profiles.IsDirty,"Close dirtied layout profile");
+        Require(!layout.WidgetClose("heart").gameObject.activeInHierarchy,"Close leaked heart close button");
         layout.OpenSelection(eye.forward,new Vector2(380,200),3);
         zoom.TopCloseButton.onClick.Invoke();
-        Require(!root.gameObject.activeSelf && !zoom.ZoomCamera.enabled && !layout.CanDragHandle(orbitHandle.GetComponent<AeroDragHandle>()) &&
-            !hud.Profiles.IsDirty,"Top-right close button did not close temporary telephoto cleanly");
+        AeroWindowGenie.Cancel(root);
+        Require(!root.gameObject.activeSelf,"Top-right close left zoom root");
+        Require(!zoom.ZoomCamera.enabled,"Top-right close left zoom camera enabled");
+        Require(!layout.CanDragHandle(orbitHandle.GetComponent<AeroDragHandle>()),"Top-right close left drag handle interactive");
+        Require(!hud.Profiles.IsDirty,"Top-right close dirtied layout profile");
     }
 
     static float CheckZoom(PinchHudExperiment hud, Camera eye, Transform root, AeroTelephotoCamera zoom)
@@ -911,6 +918,7 @@ public static class AeroV0251Checks
             Require(hud.Layout.ActiveViewportMode == 1 && hud.Layout.WidgetRoot("elevation").gameObject.activeSelf &&
                 hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 1 failed");
             view.PresetCards[2].onClick.Invoke();
+            foreach (var id in allWidgets) AeroWindowGenie.Cancel(hud.Layout.WidgetRoot(id));
             var clearCaption = view.PresetCards[2].transform.Find("PresetCaption").GetComponent<TMPro.TextMeshProUGUI>();
             Require(hud.Layout.ActiveViewportMode == 2 && hud.Layout.CanRestoreClearedView &&
                 clearCaption.text == "恢复视野" &&
@@ -918,6 +926,7 @@ public static class AeroV0251Checks
                 !hud.Layout.WidgetRoot("next").gameObject.activeSelf &&
                 hud.Profiles.IsDirty == dirtyBeforePreset, "Viewport preset 2 failed");
             view.PresetCards[2].onClick.Invoke();
+            foreach (var id in allWidgets) AeroWindowGenie.Cancel(hud.Layout.WidgetRoot(id));
             Require(hud.Layout.ActiveViewportMode == 1 && !hud.Layout.CanRestoreClearedView &&
                 clearCaption.text == "清空视野" &&
                 hud.Layout.WidgetRoot("heart").gameObject.activeSelf &&
@@ -1024,6 +1033,7 @@ public static class AeroV0251Checks
             hud.HandEntry.Sample(true, palmHandPos, palmUp, false, default, .25f);
             hud.Layout.PrepareFrame();
             view.PalmDockButton.onClick.Invoke();
+            AeroWindowGenie.Cancel(screen);
             hud.HandEntry.Sample(true, palmHandPos, palmUp, false, default, .25f);
             hud.Layout.PrepareFrame();
             Require(!bar.gameObject.activeInHierarchy && hud.MainInPalm && !hud.HandEntry.PalmMap.isActiveAndEnabled &&
@@ -1033,6 +1043,7 @@ public static class AeroV0251Checks
             hud.Layout.PrepareFrame();
             Require(!hud.Follow.GetComponent<Canvas>().enabled, "Main card stayed visible when palm turned away");
             hud.RecallMainFromHand();
+            AeroWindowGenie.Cancel(screen);
             Require(!hud.MainInPalm && hud.Follow.GetComponent<Canvas>().enabled &&
                 screen.localScale == originalScale && Vector3.Distance(screen.position, originalPosition)<.001f && hud.Layout.MainAnchor == originalAnchor,
                 "RecallMainFromHand did not undock main card back to big screen");
@@ -1065,7 +1076,9 @@ public static class AeroV0251Checks
             }
             screen.position = originalPosition;
             view.PalmDockButton.onClick.Invoke();
+            AeroWindowGenie.Cancel(screen);
             hud.CloseCardForChecks();
+            AeroWindowGenie.Cancel(screen);
             Require(!hud.MainInPalm && screen.localScale == originalScale && Vector3.Distance(screen.position, originalPosition)<.001f && hud.Layout.MainAnchor == originalAnchor,
                 "Closing palm-docked main card did not reset palm state");
             hud.HandEntry.Sample(false, palmHandPos, palmAway, false, default, .02f);
@@ -1077,6 +1090,7 @@ public static class AeroV0251Checks
             Require(hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,
                 "Elevation dock shortcut failed to open cleanly");
             tools.DockButton("elevation").onClick.Invoke();
+            AeroWindowGenie.Cancel(hud.Layout.WidgetRoot("elevation"));
             Require(!hud.Layout.WidgetRoot("elevation").gameObject.activeSelf && hud.Profiles.IsDirty == dirtyBefore,
                 "Elevation dock shortcut failed to close cleanly");
 

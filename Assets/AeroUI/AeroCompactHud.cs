@@ -13,7 +13,7 @@ public class AeroCompactHud : MonoBehaviour
     public bool ToolsFallbackVisible => FallbackVisible&&toolsRequested;
     GameObject fallback;
     TextMeshProUGUI openLabel;
-    bool paused, fallbackRequested, recallRequested,toolsRequested;
+    bool paused, fallbackRequested, recallRequested,toolsRequested; int labelMode=-1;
     public System.Action<Placement> PlacementChanged;
     public static AeroCompactHud Build(Camera camera,AeroRouteDemo route,System.Action open)
     {
@@ -56,8 +56,10 @@ public class AeroCompactHud : MonoBehaviour
         bool changedMode=toolsRequested!=tools;fallbackRequested=value;recallRequested=recall;toolsRequested=tools;
         bool visible=value&&!paused;if(fallback.activeSelf!=visible)fallback.SetActive(visible);
         string label=tools?"打开工具":recall?"RECALL HUD":"OPEN HUD";
-        if(changedMode||openLabel.text!=label)
+        int mode=tools?2:recall?1:0;
+        if(changedMode||mode!=labelMode)
         {
+            labelMode=mode;
             openLabel.text=label;
             if(tools)AeroUiIcons.Label(OpenButton,"settings",label);
             else{AeroUiIcons.Apply(OpenButton,recall?"crosshair":"browser",40);((RectTransform)OpenButton.transform.Find("ActionIcon")).anchoredPosition=Vector2.zero;}

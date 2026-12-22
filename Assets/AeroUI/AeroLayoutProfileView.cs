@@ -39,6 +39,21 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     UnityEngine.UI.Button nameCancelButton;
     const float KeyboardOpenTimeout = 3f;
 
+    void OnEnable() { AeroLoc.Changed += OnLanguageChanged; }
+
+    void OnLanguageChanged()
+    {
+        if (Store == null) return;
+        string currentName = Store.Find(Store.Data.activeId)?.name;
+        activeLabel.text = AeroLoc.IsEnglish ? "Current: " + (currentName ?? "Not saved") : "当前：" + (currentName ?? "尚未保存");
+        if (confirming && !string.IsNullOrEmpty(pendingId))
+        {
+            string target = Store.Find(pendingId)?.name;
+            if (target != null)
+                confirmLabel.text = AeroLoc.IsEnglish ? "Switching to: " + target : "切换到：" + target;
+        }
+    }
+
     public static AeroLayoutProfileView Build(Camera camera, PinchHudExperiment owner, AeroWidgetCatalog catalog, string storagePath = null)
     {
         var view = catalog.gameObject.AddComponent<AeroLayoutProfileView>();
@@ -66,6 +81,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         pickerGlass.type=UnityEngine.UI.Image.Type.Sliced;
         pickerGlass.pixelsPerUnitMultiplier=3f;
         activeLabel = Label(listPanel, "ActiveProfile", "", new Vector2(0, 141), new Vector2(448, 32), 23);
+        AeroLocalizationRuntime.Exclude(activeLabel);
         stateLabel = Label(listPanel, "ProfileStatus", "", new Vector2(0, 109), new Vector2(448, 30), 22);
         for (int i = 0; i < rows.Length; i++)
         {
@@ -74,6 +90,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
             rows[i].GetComponentInChildren<TextMeshProUGUI>(true).enabled = false;
             rowNames[i] = Label(rows[i].transform, "Name", "", new Vector2(-70, 0), new Vector2(286, 38), 22);
             rowNames[i].alignment = TextAlignmentOptions.Left;
+            AeroLocalizationRuntime.Exclude(rowNames[i]);
             rowStates[i] = Label(rows[i].transform, "State", "", new Vector2(130, 0), new Vector2(80, 38), 22);
         }
         saveButton = Button(listPanel, "SaveCurrentProfile", "保存", new Vector2(-142, -108), new Vector2(132, 42), () => SaveCurrent());
@@ -100,6 +117,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         nameLabel = input.GetComponentInChildren<TextMeshProUGUI>(true); nameLabel.name = "NameValue";
         nameLabel.enableAutoSizing = false; nameLabel.fontSize = 22; nameLabel.overflowMode = TextOverflowModes.Ellipsis;
         nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        AeroLocalizationRuntime.Exclude(nameLabel);
         Label(namePanel, "KeyboardHint", "点名称打开键盘；语言由系统键盘决定", new Vector2(0, 46), new Vector2(448, 32), 20);
         string[] presets = { "日常", "运动", "演示" };
         for (int i = 0; i < presets.Length; i++)
@@ -120,6 +138,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         Backing(confirmPanel, new Vector2(460, 320));
         Label(confirmPanel, "UnsavedTitle", "当前布局未保存", new Vector2(0, 106), new Vector2(448, 42), 27);
         confirmLabel = Label(confirmPanel, "SwitchTarget", "", new Vector2(0, 58), new Vector2(448, 38), 22);
+        AeroLocalizationRuntime.Exclude(confirmLabel);
         Button(confirmPanel, "SaveThenSwitch", "保存并切换", new Vector2(0, 4), new Vector2(448, 46), () => ResolveSwitch(true));
         Button(confirmPanel, "DiscardThenSwitch", "放弃并切换", new Vector2(0, -54), new Vector2(448, 46), () => ResolveSwitch(false));
         Button(confirmPanel, "CancelProfileSwitch", "取消", new Vector2(0, -112), new Vector2(448, 46), () => ResolveSwitch(false, true));
@@ -262,7 +281,8 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         {
             if(!QuickOpen)catalog.SetPage(true);
             confirming = true; SetModalState();
-            confirmLabel.text = "切换到：" + Store.Find(id).name;
+            string targetName = Store.Find(id).name;
+            confirmLabel.text = AeroLoc.IsEnglish ? "Switching to: " + targetName : "切换到：" + targetName;
         }
         else { Activate(id); pendingId = null; }
     }
@@ -535,7 +555,8 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         var profiles = Store.Data.profiles;
         int pages = Mathf.Max(1, (profiles.Length + rows.Length - 1) / rows.Length);
         page = Mathf.Clamp(page, 0, pages - 1);
-        activeLabel.text = "当前：" + ActiveName;
+        string currentName = Store.Find(Store.Data.activeId)?.name;
+        activeLabel.text = AeroLoc.IsEnglish ? "Current: " + (currentName ?? "Not saved") : "当前：" + (currentName ?? "尚未保存");
         stateLabel.text = IsDirty ? (message.Length > 0 ? "未保存 · " + message : "有未保存的修改")
             : message.Length > 0 ? message : profiles.Length == 0 ? "保存一套布局，随时启用" : "布局已保存";
         stateLabel.color = IsDirty ? AeroUiTokens.Amber : AeroUiTokens.Secondary;
@@ -659,6 +680,6 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     }
 #endif
 
-    void OnDisable() { CloseKeyboard(); }
+    void OnDisable() { AeroLoc.Changed -= OnLanguageChanged; CloseKeyboard(); }
     void OnDestroy() { if(quickRoot)Destroy(quickRoot.gameObject); CloseKeyboard(); if (catalog != null) catalog.PageChanged -= Refresh; }
 }

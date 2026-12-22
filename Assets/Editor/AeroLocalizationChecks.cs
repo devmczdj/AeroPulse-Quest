@@ -18,6 +18,13 @@ public static class AeroLocalizationChecks
         Require(hud != null, "HUD not found");
         var view = hud.Follow.GetComponent<AeroHudView>();
         var settings = view.SettingsView;
+        bool wasSettingsOpen = view.IsSettingsOpen;
+        if (!wasSettingsOpen)
+        {
+            hud.OpenDataFromShortcut();
+            if (!view.IsSettingsOpen) view.ToggleSettings();
+        }
+        Require(view.IsSettingsOpen, "Settings panel is not open for localization checks");
 
         string saved = PlayerPrefs.GetString(AeroLoc.PrefsKey, "zh");
         try
@@ -96,13 +103,17 @@ public static class AeroLocalizationChecks
                 Canvas.ForceUpdateCanvases();
                 var page = settings.transform.Find(((AeroHudSettingsView.SettingsTab)i) + "Settings");
                 Require(page != null, "Missing page " + ((AeroHudSettingsView.SettingsTab)i));
+                Require(page.gameObject.activeInHierarchy, "Inactive page " + ((AeroHudSettingsView.SettingsTab)i));
+                int checkedTexts = 0;
                 foreach (var t in page.GetComponentsInChildren<TextMeshProUGUI>(true))
                 {
                     if (!t.gameObject.activeInHierarchy) continue;
+                    checkedTexts++;
                     t.ForceMeshUpdate();
                     Require(!t.isTextOverflowing, "English page overflow in " + ((AeroHudSettingsView.SettingsTab)i) + "/" + t.name + " = " + t.text);
                     Require(!t.text.Contains("\\n"), "Literal newline in " + ((AeroHudSettingsView.SettingsTab)i) + "/" + t.name);
                 }
+                Require(checkedTexts > 0, "No active texts checked on " + ((AeroHudSettingsView.SettingsTab)i));
             }
             settings.SelectTab(originalTab);
 

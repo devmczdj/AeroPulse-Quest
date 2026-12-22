@@ -37,7 +37,6 @@ public static class AeroLoc
         PlayerPrefs.SetString(PrefsKey, value == AeroLanguage.English ? EnglishCode : "zh");
         PlayerPrefs.Save();
         Changed?.Invoke();
-        AeroLocalizationRuntime.ApplyAll();
     }
 
     public static void Toggle() { SetLanguage(IsEnglish ? AeroLanguage.Chinese : AeroLanguage.English); }
@@ -165,7 +164,7 @@ public static class AeroLoc
             {"自动", "Auto"},
             {"手动", "Manual"},
             {"玻璃", "Glass"},
-            {"透明度", "Opacity"},
+            {"透明度", "Transparency"},
             {"快捷优先", "Priority"},
             {"提示音", "Sounds"},
             {"关闭多路标演示", "Turn off multi-sign demo"},
@@ -187,7 +186,7 @@ public static class AeroLoc
             {"版本 ", "Version "},
             {"运动眼镜交互演示 · Quest 2\n体征、路线与海拔为模拟数据。\n镜腿手势由演示卡模拟。", "Sport eyewear interaction demo · Quest 2\nVitals, route and elevation are simulated.\nTemple gestures are simulated by the demo card."},
             {"只恢复单击、双击、滑动与长按的默认键位。", "Restores only the default single-tap, double-tap, swipe and hold actions."},
-            {"恢复自动透明度和快捷应用优先级。", "Restores automatic clarity and shortcut priority."},
+            {"恢复自动透明度和快捷应用优先级。", "Restores automatic transparency and shortcut priority."},
             {"恢复手背入口、高度、右手快捷栏和镜腿键位。", "Restores hand-back entry, height, right-hand shortcuts and temple buttons."},
             {"恢复组件显示、位置、大小与跟随方式。", "Restores widget visibility, position, size and follow mode."},
             {"恢复显示、交互、当前布局及提示音。", "Restores display, interaction, current layout and sound cues."},
@@ -337,8 +336,8 @@ public static class AeroLoc
             {"标准 85%", "Standard 85%"},
             {"林荫 55%", "Shade 55%"},
             {"雪线 100%", "Snow line 100%"},
-            {"玻璃透明度已切换为手动", "Glass clarity switched to manual"},
-            {"玻璃透明度已切换为自动", "Glass clarity switched to automatic"},
+            {"玻璃透明度已切换为手动", "Glass transparency switched to manual"},
+            {"玻璃透明度已切换为自动", "Glass transparency switched to automatic"},
             {"等待取景", "Waiting for view"},
             {"定格", "Freeze"},
             {"实时", "Live"},
@@ -443,7 +442,7 @@ public static class AeroLoc
         new Rule(@"^已标第 (\d+) 个补给点$", m => "Waypoint " + m.Groups[1].Value + " marked"),
         new Rule(@"^已暂停 · 第 (\d+) 段$", m => "Paused · Lap " + m.Groups[1].Value),
         new Rule(@"^第 (\d+) 段 · 运行中$", m => "Lap " + m.Groups[1].Value + " · Running"),
-        new Rule(@"^玻璃透明度已设为(\d+)%$", m => "Glass clarity set to " + m.Groups[1].Value + "%"),
+        new Rule(@"^玻璃透明度已设为(\d+)%$", m => "Glass transparency set to " + m.Groups[1].Value + "%"),
         new Rule(@"^恢复(.+)？$", m => "Restore " + Tr(m, 1) + "?"),
         new Rule(@"^(.+) · 选择功能$", m => Tr(m, 1) + " · Choose action"),
         new Rule(@"^已保存并启用 (.+)$", m => "Saved and enabled " + Translate(m.Groups[1].Value)),
@@ -494,6 +493,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
     }
 
     static readonly Dictionary<TMP_Text, Entry> entries = new Dictionary<TMP_Text, Entry>();
+    static readonly HashSet<TMP_Text> excluded = new HashSet<TMP_Text>();
     static readonly List<TMP_Text> pending = new List<TMP_Text>();
     static AeroLocalizationRuntime instance;
     static bool reflowing;
@@ -524,6 +524,14 @@ public class AeroLocalizationRuntime : MonoBehaviour
         AeroLoc.Changed -= ApplyAll;
     }
 
+    public static void Exclude(TMP_Text text)
+    {
+        if (text == null) return;
+        excluded.Add(text);
+        entries.Remove(text);
+        pending.Remove(text);
+    }
+
     public static void Bind(TMP_Text text, string source)
     {
         if (text == null) return;
@@ -547,7 +555,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
     {
         if (reflowing) return;
         var text = obj as TMP_Text;
-        if (text == null) return;
+        if (text == null || excluded.Contains(text)) return;
         if (!pending.Contains(text)) pending.Add(text);
     }
 
@@ -584,7 +592,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
 
     static void Handle(TMP_Text t)
     {
-        if (t == null) return;
+        if (t == null || excluded.Contains(t)) return;
         string cur = t.text ?? string.Empty;
         Entry e;
         if (!entries.TryGetValue(t, out e))
@@ -660,7 +668,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
             for (int i = 0; i < texts.Length; i++)
             {
                 var t = texts[i];
-                if (t == null) continue;
+                if (t == null || excluded.Contains(t)) continue;
                 string cur = t.text ?? string.Empty;
                 if (cur.Length == 0) continue;
                 Entry e;
