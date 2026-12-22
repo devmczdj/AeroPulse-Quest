@@ -194,6 +194,7 @@ public class PinchHudExperiment : MonoBehaviour
         var hoverL = DirectTouch.HoverLeft ?? leftPointer.button;
         var hoverR = DirectTouch.HoverRight ?? rightPointer.button;
         Layout.UpdateTransientChrome(leftPointer.handle,rightPointer.handle,hoverL,hoverR,Time.unscaledDeltaTime);
+        if(Widgets!=null)Widgets.UpdateChrome(leftPointer.handle,rightPointer.handle,hoverL,hoverR,Time.unscaledDeltaTime);
         Near.PaintRays(leftPointer.handle,rightPointer.handle);
         Layout.SetHover(hoverL, hoverR);
         Profiles.SetHover(hoverL, hoverR);

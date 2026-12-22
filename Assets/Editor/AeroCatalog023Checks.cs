@@ -144,6 +144,11 @@ public static class AeroCatalog023Checks
             catalog.LayerRequested = layer => { requests++; };
             catalog.SetOpen(true);
             Require(Close(catalog.CatalogRoot.position, camera.transform.TransformPoint(new Vector3(0, -.05f, .55f))), "Explicit open did not place tools in front");
+            Require(!catalog.CatalogDepthHandle.gameObject.activeSelf, "Catalog chrome should start collapsed");
+            catalog.UpdateChrome(catalog.CatalogMoveHandle, null, null, null, .02f);
+            Require(catalog.CatalogDepthHandle.gameObject.activeSelf, "Catalog chrome did not expand on hover");
+            for (int i = 0; i < 4; i++) catalog.UpdateChrome(null, null, null, null, .25f);
+            Require(!catalog.CatalogDepthHandle.gameObject.activeSelf, "Catalog chrome did not collapse");
             var initialPosition = catalog.CatalogRoot.position; var initialRotation = catalog.CatalogRoot.rotation;
             camera.transform.SetPositionAndRotation(new Vector3(2, 1.7f, .2f), Quaternion.Euler(0, 65, 0));
             catalog.SetOpen(true, false);
@@ -158,7 +163,8 @@ public static class AeroCatalog023Checks
             var fixedPosition = catalog.CatalogRoot.position;
             camera.transform.position += Vector3.right * .25f;
             catalog.SendMessage("Update");
-            Require(Quaternion.Angle(catalog.CatalogRoot.rotation, camera.transform.rotation) < .01f,
+            Require(Quaternion.Angle(catalog.CatalogRoot.rotation, HudSoftFollow.ComputeFacing(catalog.CatalogRoot.position, camera.transform.position, camera.transform.rotation)) < .01f &&
+                    Mathf.Abs(catalog.CatalogRoot.right.y) < .01f,
                     "Catalog did not face the viewer");
             Require(Vector3.Distance(catalog.CatalogRoot.position, fixedPosition) < .001f,
                     "Catalog rotation moved its fixed position");

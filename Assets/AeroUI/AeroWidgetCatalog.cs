@@ -57,6 +57,12 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     readonly List<Item> items = new List<Item>();
     Camera viewCamera;
+    PinchHudExperiment catalogOwner;
+    UnityEngine.UI.Image catalogChromeBar;
+    bool catalogChromeExpanded;
+    float catalogChromeBlend, catalogChromeTimer;
+    const float CatalogBarWidth = 300f;
+    const float CatalogBarY = -PanelHeight * .5f - 36f;
     AeroRouteDemo route;
     TextMeshProUGUI nextValue, nextDetail, timerValue, timerDetail, heartValue, heartZone, distanceValue;
     AeroHudView sessionView;
@@ -129,6 +135,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
 
     void Create(PinchHudExperiment owner)
     {
+        catalogOwner = owner;
         CatalogRoot = CreateCanvas("WidgetCatalog", new Vector2(PanelWidth, PanelHeight), PanelScale);
         catalogCanvas=CatalogRoot.GetComponent<Canvas>();catalogCanvas.sortingOrder=100;
         CatalogRoot.gameObject.AddComponent<BoxCollider>().size=new Vector3(PanelWidth,PanelHeight,3);
@@ -138,9 +145,14 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         AeroUiIcons.Apply(CloseButton, "close", 28);
         CloseButton.onClick.AddListener(() => { if (!modal) Hidden?.Invoke(); });
         CreateLayerControls();
-        CatalogMoveHandle = ToolHandle("CatalogMove", new Vector2(-34, 380), new Vector2(52, 44), "grip-vertical", "环绕", false, false);
-        CatalogDepthHandle = ToolHandle("CatalogDepth", new Vector2(34, 380), new Vector2(52, 44), "crosshair", "远近", true, false);
+        var chrome = AeroHudView.AddPanelImage(CatalogRoot, "CatalogChromeBar", Resources.Load<Sprite>("JetStyle/RoundedRect"),
+            new Vector2(0f, CatalogBarY), new Vector2(76f, 6f), new Color(1f, 1f, 1f, .84f));
+        chrome.type = UnityEngine.UI.Image.Type.Sliced; chrome.pixelsPerUnitMultiplier = 3f; chrome.raycastTarget = false;
+        catalogChromeBar = chrome;
+        CatalogMoveHandle = ToolHandle("CatalogMove", new Vector2(0f, CatalogBarY), new Vector2(110f, 38f), "grip-vertical", "环绕", false, false);
+        CatalogDepthHandle = ToolHandle("CatalogDepth", new Vector2(-CatalogBarWidth * .5f + 26f, CatalogBarY), new Vector2(40f, 36f), "crosshair", "远近", true, false);
         ToolHandle("CatalogScale", new Vector2(296, -384), new Vector2(52, 52), "move-diagonal", "缩放", false, true);
+        ApplyCatalogChrome(false);
         ComponentsTab = Tab("ComponentsTab", "组件", -117, false);
         ProfilesTab = Tab("ProfilesTab", "档案", 117, true);
         ComponentsPage = AeroHudView.NewRect("ComponentsPage", CatalogRoot, new Vector2(0,-55), new Vector2(460, 320));
@@ -239,6 +251,59 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         return handle;
     }
 
+    public void UpdateChrome(AeroDragHandle rayL, AeroDragHandle rayR, UnityEngine.UI.Button btnL, UnityEngine.UI.Button btnR, float dt)
+    {
+        if (!IsOpen || modal || CatalogRoot == null || catalogChromeBar == null) return;
+        var nearL = catalogOwner != null && catalogOwner.Near != null ? catalogOwner.Near.HoverLeft : null;
+        var nearR = catalogOwner != null && catalogOwner.Near != null ? catalogOwner.Near.HoverRight : null;
+        bool hovered = rayL == CatalogMoveHandle || rayR == CatalogMoveHandle || nearL == CatalogMoveHandle || nearR == CatalogMoveHandle ||
+            (catalogChromeExpanded && (rayL == CatalogDepthHandle || rayR == CatalogDepthHandle || nearL == CatalogDepthHandle || nearR == CatalogDepthHandle));
+        bool prev = catalogChromeExpanded;
+        float clampedDt = Mathf.Clamp(dt, 0f, .25f);
+        if (hovered) { catalogChromeExpanded = true; catalogChromeTimer = .5f; }
+        else if (catalogChromeExpanded)
+        {
+            catalogChromeTimer -= clampedDt;
+            if (catalogChromeTimer <= 0f) catalogChromeExpanded = false;
+        }
+        if (prev != catalogChromeExpanded) ApplyCatalogChrome(catalogChromeExpanded);
+        float target = catalogChromeExpanded ? 1f : 0f;
+        if (!Mathf.Approximately(catalogChromeBlend, target))
+        {
+            catalogChromeBlend = Mathf.MoveTowards(catalogChromeBlend, target, Mathf.Clamp01(dt * 10f));
+            LerpCatalogChrome(catalogChromeBlend);
+        }
+    }
+
+    void ApplyCatalogChrome(bool expanded)
+    {
+        if (CatalogMoveHandle != null)
+        {
+            CatalogMoveHandle.gameObject.SetActive(true);
+            ((RectTransform)CatalogMoveHandle.transform).sizeDelta = expanded ? new Vector2(CatalogBarWidth - 104f, 38f) : new Vector2(110f, 38f);
+            var col = CatalogMoveHandle.GetComponent<BoxCollider>();
+            if (col != null) col.size = expanded ? new Vector3(CatalogBarWidth - 100f, 56f, 8f) : new Vector3(CatalogBarWidth + 32f, 72f, 8f);
+            var img = CatalogMoveHandle.GetComponent<UnityEngine.UI.Image>();
+            if (img != null) img.color = Color.clear;
+            var icon = CatalogMoveHandle.transform.Find("Icon");
+            if (icon != null) icon.gameObject.SetActive(expanded);
+        }
+        if (CatalogDepthHandle != null)
+        {
+            CatalogDepthHandle.gameObject.SetActive(expanded);
+            var img = CatalogDepthHandle.GetComponent<UnityEngine.UI.Image>();
+            if (img != null) img.color = Color.clear;
+        }
+        LerpCatalogChrome(catalogChromeBlend);
+    }
+
+    void LerpCatalogChrome(float t)
+    {
+        if (catalogChromeBar == null) return;
+        catalogChromeBar.rectTransform.sizeDelta = Vector2.Lerp(new Vector2(76f, 6f), new Vector2(CatalogBarWidth, 44f), t);
+        catalogChromeBar.color = Color.Lerp(new Color(1f, 1f, 1f, .84f), new Color(.04f, .07f, .08f, .92f), t);
+    }
+
     public void SetEditingView(int mask)
     {
         LayerMask = mask;
@@ -302,6 +367,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         ComponentsTab.gameObject.SetActive(!value);ProfilesTab.gameObject.SetActive(!value);
         DoneButton.gameObject.SetActive(!value);
         LayerControls.gameObject.SetActive(!value);
+        if (catalogChromeBar != null) catalogChromeBar.gameObject.SetActive(!value);
         foreach (var button in LayerButtons) button.interactable = !value;
         RecallButton.interactable = KeepOpenButton.interactable = !value;
         RefreshTabs(null, null);
@@ -341,7 +407,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         if (viewCamera != null)
         {
             root.position = viewCamera.transform.TransformPoint(new Vector3(0, 0, .8f));
-            root.rotation = viewCamera.transform.rotation;
+            root.rotation = HudSoftFollow.ComputeFacing(root.position, viewCamera.transform.position, viewCamera.transform.rotation);
         }
         Backing(root, new Vector2(MetricMinWidth, MetricMinHeight));
         float contentX = -MetricMinWidth * .5f + MetricPadX;
@@ -551,11 +617,17 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     public void SetOpen(bool open, bool reposition = true)
     {
         if (CatalogRoot == null) return;
+        bool wasOpen = IsOpen;
         if (open)
         {
             if (reposition && !PlacementFixed) PlaceCatalog();
             Refresh();
             PageChanged?.Invoke();
+            if (!wasOpen)
+            {
+                catalogChromeExpanded = false; catalogChromeTimer = 0f; catalogChromeBlend = 0f;
+                ApplyCatalogChrome(false);
+            }
         }
         CatalogRoot.gameObject.SetActive(open);
         Physics.SyncTransforms();
@@ -616,7 +688,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         if (sessionView != null) sessionView.TickSession(Time.unscaledDeltaTime);
         UpdateTimer();
         if (!IsOpen || viewCamera == null || CatalogRoot == null) return;
-        CatalogRoot.rotation = viewCamera.transform.rotation;
+        CatalogRoot.rotation = HudSoftFollow.ComputeFacing(CatalogRoot.position, viewCamera.transform.position, viewCamera.transform.rotation);
     }
 
     internal void RefreshReadouts()
@@ -650,7 +722,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     {
         if (viewCamera == null || CatalogRoot == null) return;
         CatalogRoot.position = viewCamera.transform.TransformPoint(new Vector3(0, -.05f, .55f));
-        CatalogRoot.rotation = viewCamera.transform.rotation;
+        CatalogRoot.rotation = HudSoftFollow.ComputeFacing(CatalogRoot.position, viewCamera.transform.position, viewCamera.transform.rotation);
     }
 
     void OnDestroy()

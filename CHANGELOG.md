@@ -1,3 +1,10 @@
+## v0.27.0-rc.7 / versionCode 116 — 2026-12-22
+
+- 组件编辑主窗口（`WidgetCatalog`）补齐底部白条：默认收起为 76×6 白色圆角条，手/射线悬停 `CatalogMove` 时展开为深色 300×44 条，露出环绕与远近手柄；离开 0.5s 后收起；顶部的 `CatalogMove`/`CatalogDepth` 两个键已移除，位置移到面板底部。
+- 组件编辑主窗口朝向改为 `HudSoftFollow.ComputeFacing` 面向眼位（不再 `viewCamera.rotation`），并保持零世界滚转；编辑态组件库/预览卡初始朝向同步。
+- 新增 `AeroCatalog023Checks` 底部条展开/收起断言；Play Mode 17/17 PASS。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,241,991 字节，SHA-256 `a8d90506453798dce61d079d30f5b52f6cc8f617eded55ceaa76072f1e989147`。
+
 ## v0.27.0-rc.6 / versionCode 115 — 2026-12-22
 
 - 环境卡片不再统一垂直视线：`HudSoftFollow.ComputeFacing` 让 Follow/World 卡片正面朝向眼位，俯仰限幅 ±25°（原始仰角 ×0.75），并用世界 `Vector3.up` 消除头部 roll；`ApplyOffset`、`Tick`、拖动/环绕/放置、运动隐退返回统一使用同一朝向函数。
