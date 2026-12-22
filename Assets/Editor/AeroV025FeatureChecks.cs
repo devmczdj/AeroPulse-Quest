@@ -411,6 +411,7 @@ public static class AeroV025PlayModeRun
         EditorSceneManager.OpenScene(ScenePath);
         SessionState.SetBool(ActiveKey, true);
         savedLanguage = PlayerPrefs.GetString(AeroLoc.PrefsKey, "zh");
+        AeroHudView.InstantPageSlideForChecks = true;
         index = failures = readyFrame = 0;
         started = EditorApplication.timeSinceStartup;
         EditorApplication.update += Tick;
@@ -456,6 +457,7 @@ public static class AeroV025PlayModeRun
     static void Finish(int exitCode)
     {
         SessionState.SetBool(ActiveKey, false);
+        AeroHudView.InstantPageSlideForChecks = false;
         AeroLoc.SetLanguage(savedLanguage == "en" ? AeroLanguage.English : AeroLanguage.Chinese);
         EditorApplication.update -= Tick;
         EditorApplication.isPlaying = false;

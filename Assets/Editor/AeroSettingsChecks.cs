@@ -56,7 +56,14 @@ public static class AeroSettingsChecks
                 "Selected tab too small or using synthetic bold");
             Preview(s.CurrentTab.ToString());
         }
-        Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");Click(v.SettingsButton);
+        Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");
+        bool slideFlag=AeroHudView.InstantPageSlideForChecks;AeroHudView.InstantPageSlideForChecks=false;
+        v.ShowMap(false);Require(v.PageSlideActive,"Data slide did not start");
+        v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&!v.IsMapOpen&&GameObject.Find("HeartRate")!=null&&!v.MapView.gameObject.activeSelf,"Data slide did not settle");
+        v.ShowMap(true);Require(v.PageSlideActive,"Map slide did not start");
+        v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&v.IsMapOpen&&v.MapView.gameObject.activeSelf&&GameObject.Find("HeartRate")==null,"Map slide did not settle");
+        AeroHudView.InstantPageSlideForChecks=slideFlag;
+        Click(v.SettingsButton);
         Click(s.TabButtons[0]);
         bool sky0=h.Sky.Visible;
         Click(s.SkyToggle.Button);Require(h.Sky.Visible!=sky0&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable()==h.Sky.Visible&&h.IsCardOpen,"Sky toggle did not switch");

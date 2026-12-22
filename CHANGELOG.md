@@ -1,3 +1,9 @@
+## v0.27.0-rc.5 / versionCode 114 — 2026-12-22
+
+- 主卡数据 ↔ 地图改为手机式水平滑动切换：数据页在左、地图页在右，切换时两页同时横向滑动（0.22s ease-out，方向与左右翻页一致），内容区加 `RectMask2D` 裁切；切换期间旧页禁用射线，完成后只保留目标页。
+- 设置页打开时取消进行中的滑动；测试通过 `AeroHudView.InstantPageSlideForChecks` 保持即时切换，另在 `AeroSettingsChecks` 增加滑动起止断言。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,236,091 字节，SHA-256 `25d360e360f05548fc8b5f43d43783c18854a2c1a7b90f54487c8779bb9db758`。
+
 ## v0.27.0-rc.4 / versionCode 113 — 2026-12-22
 
 - 主卡打开/关闭动画接上：手背 HUD 按键（戳手背）改为把 `tile.transform` 作为锚点传给 `ToggleFromHand`，打开走 `PlayOpenIf`、关闭走 `PlayCloseIf`；主卡右上角 X 关闭改为吸到手背 HUD 按键（手未追踪时回退到 X 按钮）调用 `CloseCard`，不再直接 `FinishCloseCard`。

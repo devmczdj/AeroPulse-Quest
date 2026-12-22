@@ -32,6 +32,10 @@ public class AeroHudView : MonoBehaviour
 
 #if UNITY_EDITOR
     public static bool ForceTelemetryTickForChecks;
+    public static bool InstantPageSlideForChecks;
+    static bool InstantSlide => InstantPageSlideForChecks;
+#else
+    static bool InstantSlide => false;
 #endif
 
     public Button PauseButton { get; private set; }
@@ -65,6 +69,12 @@ public class AeroHudView : MonoBehaviour
     TextMeshProUGUI pauseLabel, lapLabel, markLabel, stopLabel, manageLabel;
     readonly TextMeshProUGUI[] presetLabels = new TextMeshProUGUI[3];
     RectTransform dataBody;
+    CanvasGroup dataGroup, mapGroup;
+    float pageSlide;
+    bool pageSliding;
+    float pageSlideFrom, pageSlideTo, pageSlideElapsed;
+    const float PageSlideDuration = 0.22f;
+    public bool PageSlideActive => pageSliding;
     TextMeshProUGUI sourceLabel;
     Image closeFill;
     TextMeshProUGUI closeLabel;
@@ -303,6 +313,7 @@ public class AeroHudView : MonoBehaviour
         }
         wordmark.text = "设置";
         wordmark.rectTransform.anchoredPosition = new Vector2(-276, 169);
+        pageSliding = false;
         dataBody.gameObject.SetActive(false);
         MapView.gameObject.SetActive(false);
         SettingsView.gameObject.SetActive(true);
@@ -319,7 +330,7 @@ public class AeroHudView : MonoBehaviour
 
     public void ShowMap(bool show)
     {
-        mapMode = show;
+        bool changed = mapMode != show;
         wordmark.rectTransform.anchoredPosition = new Vector2(-344, 172);
         wordmark.text = "";
         RefreshSkyButton(skyVisible);
@@ -330,8 +341,28 @@ public class AeroHudView : MonoBehaviour
         hoverInitialized = false;
         SettingsView.gameObject.SetActive(false);
         SetSettingsButton(false);
-        dataBody.gameObject.SetActive(!show);
-        MapView.gameObject.SetActive(show);
+        mapMode = show;
+        bool visible = dataBody.gameObject.activeSelf || MapView.gameObject.activeSelf;
+        bool animate = changed && visible && Application.isPlaying && !InstantSlide && gameObject.activeInHierarchy;
+        if (animate)
+        {
+            pageSliding = true;
+            pageSlideFrom = pageSlide;
+            pageSlideTo = show ? 1f : 0f;
+            pageSlideElapsed = 0f;
+            dataBody.gameObject.SetActive(true);
+            MapView.gameObject.SetActive(true);
+            SetPageInteraction(show);
+        }
+        else
+        {
+            pageSliding = false;
+            pageSlide = show ? 1f : 0f;
+            ApplyPageSlide(pageSlide);
+            dataBody.gameObject.SetActive(!show);
+            MapView.gameObject.SetActive(show);
+            SetPageInteraction(show);
+        }
         sourceLabel.text = show ? "示意路线" : "模拟数据";
         RefreshPageDots();
         RefreshHub();
@@ -452,6 +483,39 @@ public class AeroHudView : MonoBehaviour
         }
     }
 
+    void Update() { StepPageSlide(Time.unscaledDeltaTime); }
+    public void StepPageSlideForChecks(float dt) { StepPageSlide(dt); }
+
+    void StepPageSlide(float dt)
+    {
+        if (!pageSliding) return;
+        if (IsSettingsOpen) { pageSliding = false; return; }
+        pageSlideElapsed += dt;
+        float t = Mathf.Clamp01(pageSlideElapsed / PageSlideDuration);
+        float e = 1f - (1f - t) * (1f - t) * (1f - t);
+        pageSlide = Mathf.Lerp(pageSlideFrom, pageSlideTo, e);
+        ApplyPageSlide(pageSlide);
+        if (t < 1f) return;
+        pageSliding = false;
+        pageSlide = pageSlideTo;
+        ApplyPageSlide(pageSlide);
+        dataBody.gameObject.SetActive(!mapMode);
+        MapView.gameObject.SetActive(mapMode);
+        SetPageInteraction(mapMode);
+    }
+
+    void ApplyPageSlide(float t)
+    {
+        if (dataBody != null) dataBody.anchoredPosition = new Vector2(-t * AeroUiTokens.PanelWidth, 0f);
+        if (MapView != null) ((RectTransform)MapView.transform).anchoredPosition = new Vector2((1f - t) * AeroUiTokens.PanelWidth, 0f);
+    }
+
+    void SetPageInteraction(bool map)
+    {
+        if (dataGroup != null) { dataGroup.interactable = !map; dataGroup.blocksRaycasts = !map; }
+        if (mapGroup != null) { mapGroup.interactable = map; mapGroup.blocksRaycasts = map; }
+    }
+
     public void PlayReveal()
     {
         if (reveal == null) reveal = GetComponent<HudReveal>();
@@ -480,6 +544,7 @@ public class AeroHudView : MonoBehaviour
         var content = NewRect("Content", card.transform, Vector2.zero,
             new Vector2(AeroUiTokens.PanelWidth, AeroUiTokens.PanelHeight));
         content.SetAsLastSibling();
+        content.gameObject.AddComponent<RectMask2D>();
 
         wordmark = Text(content, "Wordmark", "", new Vector2(-344f, 172f), new Vector2(180f, 40f),
             26f, AeroUiFonts.Interface, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0f, 0f);
@@ -551,6 +616,7 @@ public class AeroHudView : MonoBehaviour
         // Page 1: Airy fitness load + 3 built-in thumbnail viewport presets.
         dataBody = NewRect("DataContent", content, Vector2.zero,
             new Vector2(AeroUiTokens.PanelWidth, AeroUiTokens.PanelHeight));
+        dataGroup = dataBody.gameObject.AddComponent<CanvasGroup>();
 
         timerLabel = Text(dataBody, "SessionTimer", "00:00", new Vector2(-314f, 120f), new Vector2(116f, 38f),
             28f, AeroUiFonts.SemiBold, AeroUiTokens.Ink, TextAlignmentOptions.Left, 0f, 0f);
@@ -609,6 +675,7 @@ public class AeroHudView : MonoBehaviour
 
         Route = new AeroRouteDemo();
         MapView = AeroMapView.Build(content, Route);
+        mapGroup = MapView.gameObject.AddComponent<CanvasGroup>();
         MapView.NavRequested += ToggleNavigation;
         SettingsView = AeroHudSettingsView.Build(content);
         AeroUiIcons.Label(MapView.AdvanceButton, "arrow-right", "下一站", 18, 18);
