@@ -193,6 +193,7 @@ public class AeroHudSettingsView : MonoBehaviour
         AeroUiIcons.Label(view.TabButtons[0], "vr-headset", "显示", 28, 24);
         AeroUiIcons.Label(view.TabButtons[1], "hand-open", "交互", 28, 24);
         AeroUiIcons.Label(view.TabButtons[2], "grip-vertical", "布局", 28, 24);
+        view.PrewarmText();
         view.PrepareFadeGroups();
         view.SelectTab(SettingsTab.Display);
         return view;
@@ -493,6 +494,11 @@ public class AeroHudSettingsView : MonoBehaviour
         foreach (var page in pages) page.gameObject.AddComponent<CanvasGroup>();
         foreach (var panel in new[] { shortcutEditor, systemReset, resetConfirmation, debugPanel, about, bindings, choices, motion })
             if (panel != null && panel.GetComponent<CanvasGroup>() == null) panel.gameObject.AddComponent<CanvasGroup>();
+    }
+    void PrewarmText()
+    {
+        foreach (var text in GetComponentsInChildren<TextMeshProUGUI>(true))
+            if (text != null) text.ForceMeshUpdate(true, true);
     }
     public void FinishMotionForChecks()
     {
