@@ -117,6 +117,9 @@ public static class AeroSettingsChecks
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");
         Require(s.GlassHint.text.Contains("随背景亮度自动调整"),"Auto transparency hint missing");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
+        Require(s.Fading&&s.FadeAlpha<1f,"Tab fade did not start");
+        s.FinishMotionForChecks();
+        Require(!s.Fading&&Mathf.Approximately(s.FadeAlpha,1f),"Tab fade did not settle");
         Click(s.MotionButton);
         Require(s.RetreatToggle.Button.gameObject.activeInHierarchy && h.Layout.RetreatEnabled && h.Layout.CatchUp && s.RetreatToggle.IsOn,
             "Motion defaults missing");

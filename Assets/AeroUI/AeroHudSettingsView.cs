@@ -44,6 +44,10 @@ public class AeroHudSettingsView : MonoBehaviour
     RectTransform resetConfirmation;
     readonly List<Control> controls = new List<Control>();
     UnityEngine.UI.Button hoverLeft, hoverRight;
+    RectTransform fadePanel;
+    float fadeStart;
+    public bool Fading => fadePanel != null;
+    public float FadeAlpha { get { var g = fadePanel != null ? fadePanel.GetComponent<CanvasGroup>() : null; return g != null ? g.alpha : 1f; } }
 
     sealed class Control
     {
@@ -466,6 +470,22 @@ public class AeroHudSettingsView : MonoBehaviour
         bindings.gameObject.SetActive(detail == bindings);
         choices.gameObject.SetActive(detail == choices);
         motion.gameObject.SetActive(detail == motion);
+        var activePanel = detail != null ? detail : pages[(int)CurrentTab];
+        if (activePanel != null && activePanel.gameObject.activeInHierarchy)
+        {
+            var group = activePanel.GetComponent<CanvasGroup>();
+            if (group == null) group = activePanel.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = .82f;
+            fadePanel = activePanel;
+            fadeStart = Time.unscaledTime;
+        }
+    }
+    public void FinishMotionForChecks()
+    {
+        if (fadePanel == null) return;
+        var group = fadePanel.GetComponent<CanvasGroup>();
+        if (group != null) group.alpha = 1f;
+        fadePanel = null;
     }
     void OnEnable() { if (systemReset) { ApplyVisibility(); Refresh(); } }
     void OnDisable() { detail = null; ResetConfirmationOpen = false; }
@@ -541,6 +561,18 @@ public class AeroHudSettingsView : MonoBehaviour
 
     void Update()
     {
+        if (fadePanel != null)
+        {
+            var group = fadePanel.GetComponent<CanvasGroup>();
+            float t = Mathf.Clamp01((Time.unscaledTime - fadeStart) / .15f);
+            float eased = 1f - (1f - t) * (1f - t);
+            if (group != null) group.alpha = Mathf.Lerp(.82f, 1f, eased);
+            if (t >= 1f)
+            {
+                if (group != null) group.alpha = 1f;
+                fadePanel = null;
+            }
+        }
         if (owner == null || owner.GlassOpacity == null || GlassTransparencySlider == null || CurrentTab != SettingsTab.Display) return;
         RefreshGlassTransparency();
     }
