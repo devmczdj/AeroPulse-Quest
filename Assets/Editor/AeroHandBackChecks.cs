@@ -105,8 +105,11 @@ public static class AeroHandBackChecks
         for(int i=0;i<4;i++) Sample(near);
         hud.ProcessInput();
         Require(hud.IsCardOpen,"Hand opening also clicked HIDE on the same pinch");
+        var genie = view.GetComponent<AeroWindowGenie>();
+        if (genie != null) genie.StepForChecks(1f);
         RightAim(false); hud.ProcessInput();
         RightAim(true); hud.ProcessInput();
+        if (genie != null) genie.StepForChecks(1f);
         Require(!hud.IsCardOpen,"Fresh pinch cannot click HIDE after hand opening");
         RightAim(false);
         entry.enabled = true;

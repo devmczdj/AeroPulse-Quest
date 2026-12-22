@@ -1,3 +1,8 @@
+## v0.27.0-rc.4 / versionCode 113 — 2026-12-22
+
+- 主卡打开/关闭动画接上：手背 HUD 按键（戳手背）改为把 `tile.transform` 作为锚点传给 `ToggleFromHand`，打开走 `PlayOpenIf`、关闭走 `PlayCloseIf`；主卡右上角 X 关闭改为吸到手背 HUD 按键（手未追踪时回退到 X 按钮）调用 `CloseCard`，不再直接 `FinishCloseCard`。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,237,579 字节，SHA-256 `dfe4a064e56bee66d75f5e87685a0a0e0cc0382baa71cf9e4aed62196f0d69e5`。
+
 ## v0.27.0-rc.3 / versionCode 112 — 2026-12-22
 
 - 移除透明度滑条下方的小字提示（`GlassHint`），玻璃组卡收紧到 104px；保留自动/手动分段与滑条。

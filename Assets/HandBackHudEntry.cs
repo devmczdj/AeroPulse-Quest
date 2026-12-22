@@ -21,6 +21,7 @@ public class HandBackHudEntry : MonoBehaviour
     public Pose PalmPose { get; private set; }
     public bool Visible => tile != null && tile.activeSelf;
     public Pose Surface { get; private set; }
+    public Transform TileTransform => tile != null ? tile.transform : null;
     public Pose ContactSurface { get; private set; }
     public float HeightOffset { get; private set; } = 0.035f;
     TextMeshProUGUI caption;
@@ -173,7 +174,7 @@ public class HandBackHudEntry : MonoBehaviour
         if (touch)
         {
             Debug.Log("[AeroPulse HandBack] TOUCH TOGGLE");
-            hud.ToggleFromHand();
+            hud.ToggleFromHand(tile.transform);
         }
         if (holdTime >= .7f)
         {

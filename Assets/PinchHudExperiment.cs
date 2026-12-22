@@ -857,7 +857,7 @@ public class PinchHudExperiment : MonoBehaviour
         closeButton = hudView.CloseButton;
         follow = card.AddComponent<HudSoftFollow>();
         follow.Initialize(view.transform);
-        closeButton.onClick.AddListener(CloseCard);
+        closeButton.onClick.AddListener(() => CloseCard(HandEntry != null && HandEntry.Visible ? HandEntry.TileTransform : closeButton.transform));
         card.SetActive(false);
     }
 
