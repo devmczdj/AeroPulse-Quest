@@ -7,6 +7,7 @@ public sealed class AeroToggleSwitch : MonoBehaviour
 {
     public Button Button { get; private set; }
     public bool IsOn { get; private set; }
+    public float Blend => blend;
     Image track, knob;
     float target, blend, trackX;
     bool initialized;
@@ -34,10 +35,11 @@ public sealed class AeroToggleSwitch : MonoBehaviour
         Paint();
     }
 
-    void Update()
+    void Update() { StepForChecks(Time.unscaledDeltaTime); }
+    public void StepForChecks(float dt)
     {
         if (Mathf.Approximately(blend, target)) return;
-        blend = Mathf.MoveTowards(blend, target, Time.unscaledDeltaTime / .12f);
+        blend = Mathf.MoveTowards(blend, target, Mathf.Max(0f, dt) / .12f);
         Paint();
     }
 

@@ -185,6 +185,9 @@ public sealed class IconButtonLayout : MonoBehaviour
     public float LabelYOffset;
     public bool LeftAligned;
     public bool Chevron;
+    string lastText, lastSummary;
+    float lastWidth, lastHeight, lastIconSize, lastFontSize, lastYOffset;
+    bool lastLeft, lastChevron, lastHasIcon, lastSummaryOn;
 
     public void Apply()
     {
@@ -195,6 +198,15 @@ public sealed class IconButtonLayout : MonoBehaviour
         bool hasIcon = iconTransform != null && iconTransform.gameObject.activeSelf;
         float width = buttonRect.rect.width;
         float height = buttonRect.rect.height;
+        string text = Label.text ?? string.Empty;
+        bool summaryOn = Summary != null && Summary.enabled;
+        string summaryText = summaryOn ? (Summary.text ?? string.Empty) : string.Empty;
+        if (width == lastWidth && height == lastHeight && text == lastText && summaryText == lastSummary &&
+            IconSize == lastIconSize && FontSize == lastFontSize && LabelYOffset == lastYOffset &&
+            LeftAligned == lastLeft && Chevron == lastChevron && hasIcon == lastHasIcon && summaryOn == lastSummaryOn) return;
+        lastWidth = width; lastHeight = height; lastText = text; lastSummary = summaryText;
+        lastIconSize = IconSize; lastFontSize = FontSize; lastYOffset = LabelYOffset;
+        lastLeft = LeftAligned; lastChevron = Chevron; lastHasIcon = hasIcon; lastSummaryOn = summaryOn;
         float iconW = hasIcon ? IconSize : 0f;
         if (hasIcon)
         {

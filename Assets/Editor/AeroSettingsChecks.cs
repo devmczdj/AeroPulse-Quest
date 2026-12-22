@@ -60,6 +60,8 @@ public static class AeroSettingsChecks
         Click(s.TabButtons[0]);
         bool sky0=h.Sky.Visible;
         Click(s.SkyToggle.Button);Require(h.Sky.Visible!=sky0&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable()==h.Sky.Visible&&h.IsCardOpen,"Sky toggle did not switch");
+        s.SkyToggle.StepForChecks(.03f);Require(s.SkyToggle.Blend>0f&&s.SkyToggle.Blend<1f,"Toggle animation did not step");
+        s.SkyToggle.StepForChecks(.2f);Require(Mathf.Approximately(s.SkyToggle.Blend,1f),"Toggle animation did not settle");
         Click(s.SkyToggle.Button);Require(h.Sky.Visible==sky0,"Sky toggle did not restore");
         if(!h.Sky.Visible)Click(s.SkyToggle.Button);
         Require(h.Sky.Visible&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable(),"Sky toggle on failed");
@@ -126,8 +128,15 @@ public static class AeroSettingsChecks
         Click(s.GlassModeOptions[0]);Require(h.GlassHint.text.Contains("随背景亮度自动调整"),"Auto hint missing after preset");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
         Require(s.Fading&&s.FadeAlpha<1f,"Tab fade did not start");
-        s.FinishMotionForChecks();
+        s.StepFadeForChecks(.05f);
+        Require(s.Fading&&s.FadeAlpha>.82f&&s.FadeAlpha<1f,"Tab fade did not step");
+        Click(s.TabButtons[1]);
+        Require(s.Fading&&s.FadeAlpha<1f,"Fade interrupt did not restart");
+        s.StepFadeForChecks(.2f);
         Require(!s.Fading&&Mathf.Approximately(s.FadeAlpha,1f),"Tab fade did not settle");
+        Click(s.TabButtons[2]);
+        Require(s.LayoutPage,"Layout tab not restored after fade check");
+        s.FinishMotionForChecks();
         Click(s.MotionButton);
         Require(s.RetreatToggle.Button.gameObject.activeInHierarchy && h.Layout.RetreatEnabled && h.Layout.CatchUp && s.RetreatToggle.IsOn,
             "Motion defaults missing");

@@ -306,7 +306,6 @@ public class AeroHudView : MonoBehaviour
         dataBody.gameObject.SetActive(false);
         MapView.gameObject.SetActive(false);
         SettingsView.gameObject.SetActive(true);
-        SettingsView.Refresh();
         sourceLabel.text = "";
         SetSettingsButton(true);
         if (SkyButton != null) SkyButton.gameObject.SetActive(false);

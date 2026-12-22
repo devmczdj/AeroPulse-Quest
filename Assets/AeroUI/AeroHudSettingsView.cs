@@ -45,9 +45,10 @@ public class AeroHudSettingsView : MonoBehaviour
     readonly List<Control> controls = new List<Control>();
     UnityEngine.UI.Button hoverLeft, hoverRight;
     RectTransform fadePanel;
-    float fadeStart;
+    CanvasGroup fadeGroup;
+    float fadeElapsed;
     public bool Fading => fadePanel != null;
-    public float FadeAlpha { get { var g = fadePanel != null ? fadePanel.GetComponent<CanvasGroup>() : null; return g != null ? g.alpha : 1f; } }
+    public float FadeAlpha => fadeGroup != null ? fadeGroup.alpha : 1f;
 
     sealed class Control
     {
@@ -190,6 +191,7 @@ public class AeroHudSettingsView : MonoBehaviour
         AeroUiIcons.Label(view.TabButtons[0], "vr-headset", "显示", 28, 24);
         AeroUiIcons.Label(view.TabButtons[1], "hand-open", "交互", 28, 24);
         AeroUiIcons.Label(view.TabButtons[2], "grip-vertical", "布局", 28, 24);
+        view.PrepareFadeGroups();
         view.SelectTab(SettingsTab.Display);
         return view;
     }
@@ -472,22 +474,36 @@ public class AeroHudSettingsView : MonoBehaviour
         var activePanel = detail != null ? detail : pages[(int)CurrentTab];
         if (activePanel != null && activePanel.gameObject.activeInHierarchy)
         {
+            if (fadeGroup != null && fadePanel != activePanel) fadeGroup.alpha = 1f;
             var group = activePanel.GetComponent<CanvasGroup>();
             if (group == null) group = activePanel.gameObject.AddComponent<CanvasGroup>();
             group.alpha = .82f;
             fadePanel = activePanel;
-            fadeStart = Time.unscaledTime;
+            fadeGroup = group;
+            fadeElapsed = 0f;
         }
+    }
+    void PrepareFadeGroups()
+    {
+        foreach (var page in pages) page.gameObject.AddComponent<CanvasGroup>();
+        foreach (var panel in new[] { shortcutEditor, systemReset, resetConfirmation, debugPanel, about, bindings, choices, motion })
+            if (panel != null && panel.GetComponent<CanvasGroup>() == null) panel.gameObject.AddComponent<CanvasGroup>();
     }
     public void FinishMotionForChecks()
     {
-        if (fadePanel == null) return;
-        var group = fadePanel.GetComponent<CanvasGroup>();
-        if (group != null) group.alpha = 1f;
+        if (fadeGroup != null) fadeGroup.alpha = 1f;
         fadePanel = null;
+        fadeGroup = null;
     }
     void OnEnable() { if (systemReset) { ApplyVisibility(); Refresh(); } }
-    void OnDisable() { detail = null; ResetConfirmationOpen = false; }
+    void OnDisable()
+    {
+        if (fadeGroup != null) fadeGroup.alpha = 1f;
+        fadePanel = null;
+        fadeGroup = null;
+        detail = null;
+        ResetConfirmationOpen = false;
+    }
     void Select(UnityEngine.UI.Button[] options, int index)
     {
         AeroSegmentedControl strip = null;
@@ -520,12 +536,15 @@ public class AeroHudSettingsView : MonoBehaviour
                 for (int i = 0; i < bindingLabels.Length; i++) bindingLabels[i].text = AeroTempleBindings.Name(owner.Temple[i]);
             if (owner.ToolsEntry != null && RightShortcutButtons != null)
             {
-                for (int i = 0; i < RightShortcutButtons.Length; i++)
+                if (detail == shortcutEditor)
                 {
-                    bool pinned = owner.ToolsEntry.IsPinned(AeroHandToolsEntry.Specs[i].Id);
-                    foreach (var control in controls)
-                        if (control.Button == RightShortcutButtons[i]) { control.Selected = pinned; break; }
-                    AeroUiIcons.SetSummary(RightShortcutButtons[i], pinned ? "−" : "+");
+                    for (int i = 0; i < RightShortcutButtons.Length; i++)
+                    {
+                        bool pinned = owner.ToolsEntry.IsPinned(AeroHandToolsEntry.Specs[i].Id);
+                        foreach (var control in controls)
+                            if (control.Button == RightShortcutButtons[i]) { control.Selected = pinned; break; }
+                        AeroUiIcons.SetSummary(RightShortcutButtons[i], pinned ? "−" : "+");
+                    }
                 }
                 if (rightShortcutCount != null) rightShortcutCount.text = $"{owner.ToolsEntry.PinnedShortcuts.Count}/6";
                 if (EditShortcutsButton != null) AeroUiIcons.SetSummary(EditShortcutsButton, $"{owner.ToolsEntry.PinnedShortcuts.Count}/6");
@@ -560,20 +579,21 @@ public class AeroHudSettingsView : MonoBehaviour
 
     void Update()
     {
-        if (fadePanel != null)
-        {
-            var group = fadePanel.GetComponent<CanvasGroup>();
-            float t = Mathf.Clamp01((Time.unscaledTime - fadeStart) / .15f);
-            float eased = 1f - (1f - t) * (1f - t);
-            if (group != null) group.alpha = Mathf.Lerp(.82f, 1f, eased);
-            if (t >= 1f)
-            {
-                if (group != null) group.alpha = 1f;
-                fadePanel = null;
-            }
-        }
+        StepFade(Time.unscaledDeltaTime);
         if (owner == null || owner.GlassOpacity == null || GlassTransparencySlider == null || CurrentTab != SettingsTab.Display) return;
         RefreshGlassTransparency();
+    }
+    public void StepFadeForChecks(float dt) { StepFade(dt); }
+    void StepFade(float dt)
+    {
+        if (fadePanel == null || fadeGroup == null) return;
+        fadeElapsed += Mathf.Max(0f, dt);
+        float t = Mathf.Clamp01(fadeElapsed / .15f);
+        fadeGroup.alpha = Mathf.Lerp(.82f, 1f, 1f - (1f - t) * (1f - t));
+        if (t < 1f) return;
+        fadeGroup.alpha = 1f;
+        fadePanel = null;
+        fadeGroup = null;
     }
 
     void RefreshGlassTransparency()
