@@ -42,6 +42,7 @@ public static class AeroLoc
     public static void Toggle() { SetLanguage(IsEnglish ? AeroLanguage.Chinese : AeroLanguage.English); }
 
     public static string T(string zh) { return Translate(zh); }
+    public static string L(string zh) { EnsureLoaded(); return language == AeroLanguage.English ? Translate(zh) : zh; }
 
     public static string Translate(string zh)
     {

@@ -25,6 +25,7 @@
   - **动态文案直接本地化（2026-12-22，单独提交）**：天空地图航向/距离文案按当前语言直接生成并跟踪语言切换；设置页 `CurrentModeLabel` 排除自动扫描并按当前语言格式化，避免动态中文先写入再替换的闪烁。
   - **测试语言隔离（2026-12-22，单独提交）**：`AeroSettingsChecks` 开始时保存当前语言并固定为中文，结束在 `finally` 恢复，避免用户英文偏好导致中文文案断言受执行顺序影响。
   - **主卡底栏关闭键测试（2026-12-22，单独提交）**：`AeroV0251Checks` 检查主卡 ChromeBar 展开时 `MainBarClose` 出现且可交互，收起后隐藏。
+  - **直接本地化语言修复（2026-12-22，单独提交）**：`AeroLoc.L` 按当前语言返回原文/英文；修正设置页状态文案在中文模式下被误返回英文的问题。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
 - Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,234,545 字节，SHA-256 `0cb4844e4d4191d312348fe4529ab225f0b208af4e9f26053e96d57e09f55580`；构建时 Quest 2 未连接，待安装实机验证。
