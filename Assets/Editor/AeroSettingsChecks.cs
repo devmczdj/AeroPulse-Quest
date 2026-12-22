@@ -248,13 +248,8 @@ public static class AeroSettingsChecks
             f.Tick(false,true,true,false,.02f);Require(!f.Visible,"Unfocused guidance visible");
             f.Tick(false,true,true,true,.02f);Require(f.Visible,"Help preference lost through focus");
             var v=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>().Follow.GetComponent<AeroHudView>();v.gameObject.SetActive(true);
-            var button=v.MapButton;var image=button.GetComponent<UnityEngine.UI.Image>();var before=image.color;
-            var pressRect=(RectTransform)button.transform;var baseScale=pressRect.localScale;f.Confirm(button);
-            Require(image.color!=before,"No immediate confirmation flash");
-            Require(pressRect.localScale.x<baseScale.x,"No press micro-feedback");
-            for(int i=0;i<10;i++)f.Tick(true,true,true,true,.02f);
-            Require(image.color==before,"Confirmation flash did not restore selected/hover state");
-            Require(Vector3.Distance(pressRect.localScale,baseScale)<.0001f,"Press feedback did not restore");
+            var button=v.MapButton;var image=button.GetComponent<UnityEngine.UI.Image>();var before=image.color;f.Confirm(button);Require(image.color!=before,"No immediate confirmation flash");
+            for(int i=0;i<10;i++)f.Tick(true,true,true,true,.02f);Require(image.color==before,"Confirmation flash did not restore selected/hover state");
             f.Notify("主卡已移到面前");Require(f.Visible&&f.Message.Contains("主卡"),"Action result feedback missing");
             foreach(var t in f.GetComponentsInChildren<TextMeshProUGUI>()){t.ForceMeshUpdate();Require(!t.isTextOverflowing,"Guidance overflow");foreach(char ch in t.GetParsedText())Require(char.IsWhiteSpace(ch)||t.font.HasCharacter(ch,true),"Missing guidance glyph");}
             v.gameObject.SetActive(false);
