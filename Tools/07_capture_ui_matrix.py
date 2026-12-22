@@ -257,8 +257,8 @@ def main():
     finally:
         try:
             if prefs_snapshot is not None:
-                ev(restore_prefs_code(prefs_snapshot))
                 ev(f'AeroLoc.SetLanguage(AeroLanguage.{"Chinese" if original_lang == "zh" else "English"}); "langrestore"')
+                ev(restore_prefs_code(prefs_snapshot))
         except Exception as e:
             restore_error = e
         try:
