@@ -167,6 +167,7 @@ public static class AeroLoc
             {"玻璃", "Glass"},
             {"透明度", "Transparency"},
             {"快捷窗口置顶", "Keep shortcuts on top"},
+            {"优先显示并操作最近打开的快捷窗口", "Recent shortcuts stay visible and take input first"},
             {"提示音", "Sound feedback"},
             {"关闭多路标演示", "Turn off multi-sign demo"},
             {"开启多路标演示", "Turn on multi-sign demo"},

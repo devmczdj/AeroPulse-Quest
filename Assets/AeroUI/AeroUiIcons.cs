@@ -180,6 +180,7 @@ public sealed class IconButtonLayout : MonoBehaviour
     public string IconName = "";
     public float IconSize = 24f;
     public float FontSize = 22f;
+    public float LabelYOffset;
     public bool LeftAligned;
     public bool Chevron;
 
@@ -259,7 +260,7 @@ public sealed class IconButtonLayout : MonoBehaviour
             if (Summary != null) Summary.enabled = false;
         }
         if (hasIcon) iconTransform.anchoredPosition = new Vector2(iconX, 0f);
-        Label.rectTransform.anchoredPosition = new Vector2(labelX, 0f);
+        Label.rectTransform.anchoredPosition = new Vector2(labelX, LabelYOffset);
         if (Chevron && ChevronImage != null)
         {
             var chevronRect = (RectTransform)ChevronImage.transform;

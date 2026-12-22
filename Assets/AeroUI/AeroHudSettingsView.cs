@@ -112,7 +112,7 @@ public class AeroHudSettingsView : MonoBehaviour
             else view.Refresh();
         };
 
-        view.ShortcutToggle = view.ToggleRow(display, "ShortcutToggle", "快捷窗口置顶", -126, 56);
+        view.ShortcutToggle = view.ToggleRow(display, "ShortcutToggle", "快捷窗口置顶", -126, 56, 496f, 0f, "优先显示并操作最近打开的快捷窗口");
         view.ShortcutToggle.Button.onClick.AddListener(() => {
             bool next = !view.owner.Layout.ShortcutInput;
             view.owner.Layout.SetShortcutPriority(next, next); view.Refresh();
@@ -335,10 +335,17 @@ public class AeroHudSettingsView : MonoBehaviour
         return button;
     }
 
-    AeroToggleSwitch ToggleRow(Transform parent, string name, string label, float y, float height, float width = 496f, float centerX = 0f)
+    AeroToggleSwitch ToggleRow(Transform parent, string name, string label, float y, float height, float width = 496f, float centerX = 0f, string hint = null)
     {
         var button = Button(parent, name, "", new Vector2(centerX, y), new Vector2(width, height), false, 22);
         AeroUiIcons.Row(button, "", label, 22, false);
+        if (!string.IsNullOrEmpty(hint))
+        {
+            var layout = button.GetComponent<IconButtonLayout>();
+            if (layout != null) layout.LabelYOffset = 8f;
+            Text(button.transform, name + "Hint", hint, new Vector2(-230, -14), new Vector2(340, 20), 14,
+                new Color(AeroUiTokens.Secondary.r, AeroUiTokens.Secondary.g, AeroUiTokens.Secondary.b, .82f));
+        }
         var sprite = Resources.Load<Sprite>("JetStyle/RoundedRect");
         var track = AeroHudView.AddPanelImage(button.transform, "SwitchTrack", sprite, Vector2.zero, new Vector2(60f, 32f), new Color(.24f, .30f, .30f, 1f));
         track.type = UnityEngine.UI.Image.Type.Sliced; track.pixelsPerUnitMultiplier = 4f; track.raycastTarget = false;
