@@ -31,6 +31,7 @@
   - **消除语言切换重复布局（2026-12-22，单独提交）**：语言按钮触发 `SetLanguage` 的 `ApplyAll` 后只做轻量 `Refresh(false)`，不再重复调用 `RelayoutAll()`；语言切换保持单次全量文本刷新。
   - **剩余动态文案直接本地化（2026-12-22，单独提交）**：小型读数路线、望远镜实时/定格与锁定/随镜、档案状态与启用标签、交互反馈提示均按当前语言直接生成；档案视图在语言切换时重刷动态标签。
   - **快捷窗口置顶说明（2026-12-22，单独提交）**：快捷窗口置顶行增加副标题「优先显示并操作最近打开的快捷窗口」，`IconButtonLayout` 支持标签纵向偏移以容纳两行说明。
+  - **模拟行进移入调试页（2026-12-22，单独提交）**：运动页只保留运动隐退、触发速度、恢复方式；模拟行进移到系统→调试功能，`AeroSettingsChecks` 更新为检查运动页无残留、调试页可开关。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
 - Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,234,077 字节，SHA-256 `ff13fab97dbd13c3e6c6d8b765fce3558ee389c68a23f27581bdf5b9ce65fbe8`；构建时 Quest 2 未连接，待安装实机验证。

@@ -211,10 +211,6 @@ public class AeroHudSettingsView : MonoBehaviour
         RowCard(motion, "ReturnRow", -42, 56);
         RowLabel(motion, "ReturnTitle", "恢复方式", -42);
         ReturnOptions = Options(motion, "ReturnStyle", new[] { "显示", "追上" }, -42);
-        SimulationToggle = ToggleRow(motion, "SimulationToggle", "模拟行进", -126, 56);
-        SimulationToggle.Button.onClick.AddListener(() => {
-            owner.Layout.SimulateMotion(!owner.Layout.SimulatingMotion); Refresh();
-        });
         for (int i = 0; i < 2; i++)
         {
             bool on = i == 1;
@@ -251,7 +247,11 @@ public class AeroHudSettingsView : MonoBehaviour
         LegacyToggle = ToggleRow(debugPanel, "LegacySigns", "多路标演示", 6, 48, 476f);
         LegacyButton = LegacyToggle.Button;
         LegacyToggle.Button.onClick.AddListener(() => { owner.Sky.Route.ToggleLegacy(); Refresh(); });
-        MonoToggle = ToggleRow(debugPanel, "MonoToggle", "单眼实验", -95, 48, 476f);
+        SimulationToggle = ToggleRow(debugPanel, "SimulationToggle", "模拟行进", -48, 48, 476f);
+        SimulationToggle.Button.onClick.AddListener(() => {
+            owner.Layout.SimulateMotion(!owner.Layout.SimulatingMotion); Refresh();
+        });
+        MonoToggle = ToggleRow(debugPanel, "MonoToggle", "单眼实验", -101, 48, 476f);
         MonoToggle.Button.onClick.AddListener(() => {
             owner.ToolsEntry.Lab.ShowSingleEyeControls(!owner.ToolsEntry.Lab.SingleEyeControls); Refresh();
         });
@@ -527,13 +527,13 @@ public class AeroHudSettingsView : MonoBehaviour
             {
                 var layout = owner.Layout;
                 RetreatToggle.Set(layout.RetreatEnabled);
-                SimulationToggle.Set(layout.SimulatingMotion);
-                SimulationToggle.SetInteractable(layout.RetreatEnabled);
                 Select(ReturnOptions, layout.CatchUp ? 1 : 0);
                 SpeedSlider.SetValueWithoutNotify(layout.RetreatSpeed);
                 SpeedSlider.SetInteractable(layout.RetreatEnabled);
                 foreach (var button in ReturnOptions) button.interactable = layout.RetreatEnabled;
             }
+            SimulationToggle.Set(owner.Layout.SimulatingMotion);
+            SimulationToggle.SetInteractable(owner.Layout.RetreatEnabled);
             Select(ModeOptions, attached ? -1 : (int)owner.Follow.Mode);
             foreach (var mode in ModeOptions) mode.interactable = !attached;
             CurrentModeLabel.text = AeroLoc.L(owner.Layout.MainAnchor == AeroWindowAnchor.Hand ? "随左手 · 用离手调整" :
