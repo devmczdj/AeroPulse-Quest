@@ -11,6 +11,10 @@ public static class AeroSettingsChecks
         var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>();var c=Camera.main;var v=h.Follow.GetComponent<AeroHudView>();var s=v.SettingsView;
         c.transform.SetPositionAndRotation(new Vector3(0,1.6f,0),Quaternion.identity);h.ResetViewOptions();h.OpenDataFromShortcut();h.HandEntry.enabled=false;
         AeroHandRayChecks.Set(MetaAimHand.left,false,false,Vector3.zero,Quaternion.identity);
+        string savedLanguage = PlayerPrefs.GetString(AeroLoc.PrefsKey, "zh");
+        AeroLoc.SetLanguage(AeroLanguage.Chinese);
+        try
+        {
         void Point(Transform target,bool pressed)
         {var p=c.transform.position+new Vector3(.25f,-.3f,.2f);AeroHandRayChecks.Frame(MetaAimHand.right,p,Quaternion.LookRotation(target.position-p),pressed,c.transform.parent);h.ProcessInput();}
         void Click(UnityEngine.UI.Button b){Point(b.transform,false);Point(b.transform,true);}
@@ -187,6 +191,8 @@ public static class AeroSettingsChecks
         Click(s.RecenterButton);Require(l.MainAnchor==AeroWindowAnchor.Follow&&s.ModeOptions[0].IsInteractable()&&s.CurrentModeLabel.text.Contains("远近"),"Recenter did not refresh actual mode");
         l.DeltaForChecks=0;h.ResetViewOptions();h.ShowSkyMap();v.ShowMap(false);h.RestoreMainVisibility(false);h.HandEntry.enabled=true;
         Debug.Log("[AeroPulse Settings016] PASS fixed tabs, actual-ray explicit/idempotent choices, return state, scoped reset/cancel, no hidden inputs, adaptive targets, attached distance guard and recenter status, Chinese glyphs/fit");
+        }
+        finally { AeroLoc.SetLanguage(savedLanguage == "en" ? AeroLanguage.English : AeroLanguage.Chinese); }
     }
     public static void Feedback()
     {
