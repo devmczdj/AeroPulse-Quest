@@ -10,7 +10,6 @@ public sealed class AeroSegmentedControl : MonoBehaviour
     RectTransform thumb;
     float trackWidth;
     float segmentWidth;
-    int selected = -1;
 
     public void Configure(Button[] buttons, RectTransform thumbTransform, float width, float segWidth)
     {
@@ -29,7 +28,6 @@ public sealed class AeroSegmentedControl : MonoBehaviour
 
     public void SetSelected(int index)
     {
-        selected = index;
         if (thumb == null) return;
         if (index < 0 || Buttons == null || index >= Buttons.Length)
         {

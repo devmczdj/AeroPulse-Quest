@@ -485,7 +485,6 @@ public class AeroLocalizationRuntime : MonoBehaviour
         public TMP_Text Text;
         public string Source = string.Empty;
         public string Applied;
-        public bool Captured;
         public bool Styled;
         public bool OrigAutoSize;
         public float OrigFontSize;
@@ -543,7 +542,6 @@ public class AeroLocalizationRuntime : MonoBehaviour
         }
         else
         {
-            Capture(e, text);
             e.Text = text;
             e.Source = source ?? string.Empty;
             e.Applied = null;
@@ -562,32 +560,40 @@ public class AeroLocalizationRuntime : MonoBehaviour
     void LateUpdate()
     {
         if (pending.Count == 0) return;
-        var work = pending.ToArray();
-        pending.Clear();
         reflowing = true;
         try
         {
-            for (int i = 0; i < work.Length; i++) Handle(work[i]);
+            while (pending.Count > 0)
+            {
+                int last = pending.Count - 1;
+                var text = pending[last];
+                pending.RemoveAt(last);
+                Handle(text);
+            }
         }
         finally { reflowing = false; }
     }
 
     static Entry NewEntry(TMP_Text text, string source)
     {
-        var e = new Entry { Text = text, Source = source ?? string.Empty, Captured = true };
+        var e = new Entry { Text = text, Source = source ?? string.Empty };
         e.OrigAutoSize = text.enableAutoSizing;
         e.OrigFontSize = text.fontSize;
         e.OrigWrap = text.textWrappingMode;
         return e;
     }
 
-    static void Capture(Entry e, TMP_Text text)
+    static void PruneDead()
     {
-        if (e.Captured) return;
-        e.Captured = true;
-        e.OrigAutoSize = text.enableAutoSizing;
-        e.OrigFontSize = text.fontSize;
-        e.OrigWrap = text.textWrappingMode;
+        if (entries.Count > 0)
+        {
+            List<TMP_Text> dead = null;
+            foreach (var kv in entries)
+                if (kv.Key == null) (dead ?? (dead = new List<TMP_Text>())).Add(kv.Key);
+            if (dead != null)
+                for (int i = 0; i < dead.Count; i++) entries.Remove(dead[i]);
+        }
+        if (pending.Count > 0) pending.RemoveAll(t => t == null);
     }
 
     static void Handle(TMP_Text t)
@@ -602,7 +608,6 @@ public class AeroLocalizationRuntime : MonoBehaviour
         }
         else
         {
-            Capture(e, t);
             e.Text = t;
         }
         if (cur.Length == 0) { e.Source = string.Empty; e.Applied = null; return; }
@@ -643,7 +648,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
         if (pref.x <= width + 1f) return;
         bool canWrap = t.rectTransform.rect.height >= t.fontSize * 1.9f && t.text.IndexOf(' ') >= 0;
         if (canWrap) t.textWrappingMode = TextWrappingModes.Normal;
-        float baseSize = e.Captured ? e.OrigFontSize : t.fontSize;
+        float baseSize = e.OrigFontSize;
         t.enableAutoSizing = true;
         t.fontSizeMin = Mathf.Max(8f, baseSize * 0.55f);
         t.fontSizeMax = baseSize;
@@ -664,6 +669,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
         reflowing = true;
         try
         {
+            PruneDead();
             var texts = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include);
             for (int i = 0; i < texts.Length; i++)
             {
@@ -678,8 +684,7 @@ public class AeroLocalizationRuntime : MonoBehaviour
                     e = NewEntry(t, cur);
                     entries[t] = e;
                 }
-                else Capture(e, t);
-                e.Text = t;
+                else e.Text = t;
                 bool english = AeroLoc.IsEnglish;
                 if (english)
                 {
