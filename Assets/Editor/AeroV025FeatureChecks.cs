@@ -432,6 +432,7 @@ public static class AeroV025PlayModeRun
         var hud = UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>();
         if (hud == null || hud.Widgets == null) return;
         hud.DirectInputForChecks = true;
+        AeroHudView.InstantPageSlideForChecks = true;
         if (Time.frameCount < readyFrame) return;
         if (index == 0) AeroLoc.SetLanguage(AeroLanguage.Chinese);
         var check = Checks[index++];

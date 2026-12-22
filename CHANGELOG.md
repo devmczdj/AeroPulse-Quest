@@ -1,3 +1,11 @@
+## v0.27.0-rc.8 / versionCode 117 — 2026-12-23
+
+- 组件编辑主窗口右上角关闭键上移贴齐卡片顶边/右边（y 318→330）。
+- 底部白条展开时右侧新增关闭键（`CatalogBarClose`），悬停高亮、收起/弹窗时隐藏；与主卡底部条行为一致。
+- 移除顶部 5 个编辑层按钮后面的嵌套深色底板，保留卡片本身玻璃底；5 个层按钮、标签、分页和「完成编辑」按钮统一加大圆角（`pixelsPerUnitMultiplier=6`）。
+- 同步更新 `AeroCatalog023Checks`；Play Mode 17/17 PASS。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,241,895 字节，SHA-256 `6249fa3ff5e1e182dd8837d57defd575e419dae78bd5e0f44245d63e952c1e48`。
+
 ## v0.27.0-rc.7 / versionCode 116 — 2026-12-22
 
 - 组件编辑主窗口（`WidgetCatalog`）补齐底部白条：默认收起为 76×6 白色圆角条，手/射线悬停 `CatalogMove` 时展开为深色 300×44 条，露出环绕与远近手柄；离开 0.5s 后收起；顶部的 `CatalogMove`/`CatalogDepth` 两个键已移除，位置移到面板底部。

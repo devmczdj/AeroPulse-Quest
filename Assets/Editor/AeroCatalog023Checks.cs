@@ -58,9 +58,8 @@ public static class AeroCatalog023Checks
             Canvas.ForceUpdateCanvases();
             Require(Mathf.Approximately(root.rect.width,540f),"Catalog width is not the compact target");
             var panelFill=root.Find("Backing").GetComponent<Image>().color.a;
-            var sectionFill=header.Find("Backing").GetComponent<Image>().color.a;
             Require(panelFill<0.9f&&panelFill>0.25f,"Catalog panel opacity is outside the supported range");
-            Require(sectionFill<0.9f&&sectionFill>0.20f,"Catalog header opacity is outside the supported range");
+            Require(header.Find("Backing")==null,"Catalog header still has a heavy nested backing");
             Require(move.GetComponent<Collider>()!=null,"Catalog move strip has no hit target");
             Require(depth.GetComponent<Collider>()!=null,"Catalog depth strip has no hit target");
             Require(scale.GetComponent<Collider>()!=null,"Catalog scale handle has no hit target");
@@ -146,9 +145,9 @@ public static class AeroCatalog023Checks
             Require(Close(catalog.CatalogRoot.position, camera.transform.TransformPoint(new Vector3(0, -.05f, .55f))), "Explicit open did not place tools in front");
             Require(!catalog.CatalogDepthHandle.gameObject.activeSelf, "Catalog chrome should start collapsed");
             catalog.UpdateChrome(catalog.CatalogMoveHandle, null, null, null, .02f);
-            Require(catalog.CatalogDepthHandle.gameObject.activeSelf, "Catalog chrome did not expand on hover");
+            Require(catalog.CatalogDepthHandle.gameObject.activeSelf && catalog.CatalogBarClose.gameObject.activeSelf, "Catalog chrome did not expand on hover");
             for (int i = 0; i < 4; i++) catalog.UpdateChrome(null, null, null, null, .25f);
-            Require(!catalog.CatalogDepthHandle.gameObject.activeSelf, "Catalog chrome did not collapse");
+            Require(!catalog.CatalogDepthHandle.gameObject.activeSelf && !catalog.CatalogBarClose.gameObject.activeSelf, "Catalog chrome did not collapse");
             var initialPosition = catalog.CatalogRoot.position; var initialRotation = catalog.CatalogRoot.rotation;
             camera.transform.SetPositionAndRotation(new Vector3(2, 1.7f, .2f), Quaternion.Euler(0, 65, 0));
             catalog.SetOpen(true, false);

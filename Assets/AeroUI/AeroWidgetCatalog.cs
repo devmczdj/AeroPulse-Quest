@@ -38,6 +38,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     public bool PlacementFixed { get; private set; }
     public Transform LayerControls { get; private set; }
     public UnityEngine.UI.Button CloseButton { get; private set; }
+    public UnityEngine.UI.Button CatalogBarClose { get; private set; }
     public AeroDragHandle CatalogMoveHandle { get; private set; }
     public AeroDragHandle CatalogDepthHandle { get; private set; }
     public AeroDragHandle CatalogScaleHandle { get; private set; }
@@ -140,9 +141,10 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         catalogCanvas=CatalogRoot.GetComponent<Canvas>();catalogCanvas.sortingOrder=100;
         CatalogRoot.gameObject.AddComponent<BoxCollider>().size=new Vector3(PanelWidth,PanelHeight,3);
         Backing(CatalogRoot, new Vector2(PanelWidth, PanelHeight),true);
-        CloseButton = AeroHudView.ActionButton(CatalogRoot, "CatalogClose", "关闭", new Vector2(250, 318),
+        CloseButton = AeroHudView.ActionButton(CatalogRoot, "CatalogClose", "关闭", new Vector2(250, 330),
             new Vector2(40, 40), new Vector3(48, 48, 8));
         AeroUiIcons.Apply(CloseButton, "close", 28);
+        RoundButton(CloseButton, 6f);
         CloseButton.onClick.AddListener(() => { if (!modal) Hidden?.Invoke(); });
         CreateLayerControls();
         var chrome = AeroHudView.AddPanelImage(CatalogRoot, "CatalogChromeBar", Resources.Load<Sprite>("JetStyle/RoundedRect"),
@@ -152,6 +154,12 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         CatalogMoveHandle = ToolHandle("CatalogMove", new Vector2(0f, CatalogBarY), new Vector2(110f, 38f), "grip-vertical", "环绕", false, false);
         CatalogDepthHandle = ToolHandle("CatalogDepth", new Vector2(-CatalogBarWidth * .5f + 26f, CatalogBarY), new Vector2(40f, 36f), "crosshair", "远近", true, false);
         ToolHandle("CatalogScale", new Vector2(296, -384), new Vector2(52, 52), "move-diagonal", "缩放", false, true);
+        CatalogBarClose = AeroHudView.ActionButton(CatalogRoot, "CatalogBarClose", "关闭",
+            new Vector2(CatalogBarWidth * .5f - 26f, CatalogBarY), new Vector2(40f, 36f), new Vector3(46f, 56f, 8f));
+        AeroUiIcons.Apply(CatalogBarClose, "close", 20);
+        CatalogBarClose.GetComponent<UnityEngine.UI.Image>().color = Color.clear;
+        CatalogBarClose.onClick.AddListener(() => { if (!modal) Hidden?.Invoke(); });
+        CatalogBarClose.gameObject.SetActive(false);
         ApplyCatalogChrome(false);
         ComponentsTab = Tab("ComponentsTab", "组件", -117, false);
         ProfilesTab = Tab("ProfilesTab", "档案", 117, true);
@@ -198,7 +206,6 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     void CreateLayerControls()
     {
         LayerControls = AeroHudView.NewRect("EditorToolsHeader", CatalogRoot, new Vector2(0, 252), new Vector2(460, 112));
-        Backing(LayerControls, new Vector2(460, 112),true);
         LayerControls.gameObject.AddComponent<BoxCollider>().size=new Vector3(460,112,3);
         LayerButtons = new UnityEngine.UI.Button[3];
         string[] names = { "环境", "手部", "面前" }, icons = { "cube", "hand-open", "vr-headset" };
@@ -217,11 +224,18 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         AeroUiIcons.Label(KeepOpenButton, "pushpin-off", "保持打开", 22);
     }
 
+    static void RoundButton(UnityEngine.UI.Button button, float ppu)
+    {
+        var image = button != null ? button.GetComponent<UnityEngine.UI.Image>() : null;
+        if (image != null) image.pixelsPerUnitMultiplier = ppu;
+    }
+
     UnityEngine.UI.Button ToolButton(string name, string title, Vector2 position, Vector2 size, Action action)
     {
         var button = AeroHudView.ActionButton(LayerControls, name, title, position, size, new Vector3(size.x, size.y + 4, 8));
         var text = button.GetComponentInChildren<TextMeshProUGUI>(true);
         text.font = AeroUiFonts.Interface; text.characterSpacing = 0; text.fontSize = 22;
+        RoundButton(button, 6f);
         button.onClick.AddListener(() => action());
         return button;
     }
@@ -230,6 +244,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     {
         var button = AeroHudView.ActionButton(CatalogRoot, name, label, position, size, new Vector3(size.x, size.y + 6, 8));
         AeroUiIcons.Label(button, icon, label, 22);
+        RoundButton(button, 6f);
         button.onClick.AddListener(() => action());
         return button;
     }
@@ -257,7 +272,8 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         var nearL = catalogOwner != null && catalogOwner.Near != null ? catalogOwner.Near.HoverLeft : null;
         var nearR = catalogOwner != null && catalogOwner.Near != null ? catalogOwner.Near.HoverRight : null;
         bool hovered = rayL == CatalogMoveHandle || rayR == CatalogMoveHandle || nearL == CatalogMoveHandle || nearR == CatalogMoveHandle ||
-            (catalogChromeExpanded && (rayL == CatalogDepthHandle || rayR == CatalogDepthHandle || nearL == CatalogDepthHandle || nearR == CatalogDepthHandle));
+            (catalogChromeExpanded && (rayL == CatalogDepthHandle || rayR == CatalogDepthHandle || nearL == CatalogDepthHandle || nearR == CatalogDepthHandle ||
+                btnL == CatalogBarClose || btnR == CatalogBarClose));
         bool prev = catalogChromeExpanded;
         float clampedDt = Mathf.Clamp(dt, 0f, .25f);
         if (hovered) { catalogChromeExpanded = true; catalogChromeTimer = .5f; }
@@ -272,6 +288,12 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         {
             catalogChromeBlend = Mathf.MoveTowards(catalogChromeBlend, target, Mathf.Clamp01(dt * 10f));
             LerpCatalogChrome(catalogChromeBlend);
+        }
+        if (CatalogBarClose != null && CatalogBarClose.gameObject.activeInHierarchy)
+        {
+            bool closeHover = btnL == CatalogBarClose || btnR == CatalogBarClose;
+            CatalogBarClose.GetComponent<UnityEngine.UI.Image>().color = closeHover ? AeroUiTokens.ButtonHover : Color.clear;
+            AeroUiIcons.Tint(CatalogBarClose, closeHover ? AeroUiTokens.Mint : AeroUiTokens.Ink);
         }
     }
 
@@ -293,6 +315,11 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
             CatalogDepthHandle.gameObject.SetActive(expanded);
             var img = CatalogDepthHandle.GetComponent<UnityEngine.UI.Image>();
             if (img != null) img.color = Color.clear;
+        }
+        if (CatalogBarClose != null)
+        {
+            CatalogBarClose.gameObject.SetActive(expanded);
+            CatalogBarClose.interactable = expanded;
         }
         LerpCatalogChrome(catalogChromeBlend);
     }
@@ -327,6 +354,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         var button = AeroHudView.ActionButton(CatalogRoot, name, title, new Vector2(x, 168), new Vector2(226, 44), new Vector3(226, 48, 8));
         var text = button.GetComponentInChildren<TextMeshProUGUI>(true);
         text.font = AeroUiFonts.Interface; text.characterSpacing = 0;
+        RoundButton(button, 6f);
         button.onClick.AddListener(() => SetPage(profiles));
         return button;
     }
@@ -346,6 +374,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
     {
         var button = AeroDemoCards.Action(ComponentsPage, name, title, new Vector2(x, -180), new Vector2(226, 38),
             () => SetDemoPage(demos));
+        RoundButton(button, 6f);
         return button;
     }
 
@@ -368,6 +397,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         DoneButton.gameObject.SetActive(!value);
         LayerControls.gameObject.SetActive(!value);
         if (catalogChromeBar != null) catalogChromeBar.gameObject.SetActive(!value);
+        if (CatalogBarClose != null) CatalogBarClose.gameObject.SetActive(!value && catalogChromeExpanded);
         foreach (var button in LayerButtons) button.interactable = !value;
         RecallButton.interactable = KeepOpenButton.interactable = !value;
         RefreshTabs(null, null);
