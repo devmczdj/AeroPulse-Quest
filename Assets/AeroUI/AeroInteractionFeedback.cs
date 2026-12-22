@@ -34,6 +34,15 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
     }
 
     readonly List<Flash> flashes = new List<Flash>(4);
+    sealed class Press
+    {
+        public RectTransform Rect;
+        public Vector3 BaseScale;
+        public BoxCollider[] Colliders;
+        public Vector3[] BaseSizes;
+        public float Elapsed;
+    }
+    readonly List<Press> presses = new List<Press>(4);
     Camera eyeCamera;
     Canvas feedbackCanvas, tooltipCanvas;
     RectTransform tooltipRoot;
@@ -184,6 +193,8 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
                 image.color = PressColor;
             }
         }
+        if (!Application.isBatchMode && button != null && button.gameObject.activeInHierarchy &&
+            !button.name.StartsWith("CloseWidget_") && button.GetComponentInParent<AeroValueSlider>() == null) StartPress(button);
         Cue(button ? button.transform.position : transform.position);
         if (!string.IsNullOrWhiteSpace(message)) Notify(message);
     }
@@ -221,6 +232,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
             ClearTooltip();
             if (feedbackCanvas != null) feedbackCanvas.enabled = false;
             RestoreFlashes();
+            RestorePresses();
             if (source != null && source.isPlaying) source.Stop();
             unavailableTime = availableTime = 0f;
             lossAnnounced = lossNoticeShown = false;
@@ -233,6 +245,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         if (transform.localPosition != panelPosition) transform.localPosition = panelPosition;
         clock += elapsed;
         TickFlashes(elapsed);
+        TickPresses(elapsed);
 
         if (hudOpen) { introDismissed = true; introRemaining = 0f; }
         if (!contextKnown || previousHudOpen != hudOpen || previousHandEntry != HandEntryEnabled)
@@ -319,6 +332,55 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
                 flashes[i] = flash;
             }
         }
+    }
+
+    void StartPress(UnityEngine.UI.Button button)
+    {
+        var rect = (RectTransform)button.transform;
+        Press press = null;
+        for (int i = 0; i < presses.Count; i++) if (presses[i].Rect == rect) { press = presses[i]; break; }
+        if (press == null)
+        {
+            press = new Press { Rect = rect, BaseScale = rect.localScale, Colliders = button.GetComponents<BoxCollider>() };
+            press.BaseSizes = new Vector3[press.Colliders.Length];
+            for (int i = 0; i < press.Colliders.Length; i++) press.BaseSizes[i] = press.Colliders[i].size;
+            presses.Add(press);
+        }
+        press.Elapsed = 0f;
+        ApplyPress(press, .975f);
+    }
+
+    void ApplyPress(Press press, float factor)
+    {
+        if (press.Rect == null) return;
+        press.Rect.localScale = press.BaseScale * factor;
+        float inverse = press.BaseScale.x / Mathf.Max(.001f, factor);
+        for (int i = 0; i < press.Colliders.Length; i++)
+            if (press.Colliders[i] != null) press.Colliders[i].size = press.BaseSizes[i] * inverse;
+    }
+
+    void TickPresses(float dt)
+    {
+        for (int i = presses.Count - 1; i >= 0; i--)
+        {
+            var press = presses[i];
+            if (press.Rect == null) { presses.RemoveAt(i); continue; }
+            press.Elapsed += dt;
+            float t = Mathf.Clamp01(press.Elapsed / .12f);
+            if (t >= 1f)
+            {
+                ApplyPress(press, 1f);
+                presses.RemoveAt(i);
+                continue;
+            }
+            ApplyPress(press, Mathf.Lerp(.975f, 1f, 1f - (1f - t) * (1f - t)));
+        }
+    }
+
+    void RestorePresses()
+    {
+        foreach (var press in presses) ApplyPress(press, 1f);
+        presses.Clear();
     }
 
     void RestoreFlashes()
