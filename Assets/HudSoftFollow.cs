@@ -55,7 +55,17 @@ public class HudSoftFollow : MonoBehaviour
         moving = false;
         ApplyOffset();
     }
-    public void ApplyOffset(){transform.SetPositionAndRotation(view.position+referenceRotation*Offset.position,view.rotation);SyncView();}
+    public static Quaternion ComputeFacing(Vector3 panelPos, Vector3 eyePos, Quaternion fallback)
+    {
+        Vector3 d = panelPos - eyePos;
+        float horizontal = Mathf.Sqrt(d.x * d.x + d.z * d.z);
+        if (d.sqrMagnitude < .0025f || horizontal < .01f) return fallback;
+        float yaw = Mathf.Atan2(d.x, d.z);
+        float pitch = Mathf.Clamp(Mathf.Atan2(d.y, horizontal) * Mathf.Rad2Deg * .75f, -25f, 25f) * Mathf.Deg2Rad;
+        Vector3 forward = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));
+        return Quaternion.LookRotation(forward, Vector3.up);
+    }
+    public void ApplyOffset(){var pos=view.position+referenceRotation*Offset.position;transform.SetPositionAndRotation(pos,ComputeFacing(pos,view.position,view.rotation));SyncView();}
     // Keep the held panel stationary while the user leans, without losing its delayed heading.
     public void SuspendMotion()
     {
@@ -65,8 +75,10 @@ public class HudSoftFollow : MonoBehaviour
     {
         if(view==null)return;
         float elapsed=Mathf.Clamp(delta,0,.25f);delta=Mathf.Clamp(delta,0,.05f);
-        var translation=view.position-previousViewPosition;SyncView();transform.rotation=view.rotation;if(Mode==FollowMode.Fixed)return;
+        var translation=view.position-previousViewPosition;SyncView();
+        if(Mode==FollowMode.Fixed)return;
         transform.position+=translation;
+        transform.rotation=ComputeFacing(transform.position,view.position,referenceRotation);
         // Hidden following panels still travel with the viewer. Reopening must not
         // discard movement accumulated while their Canvas was inactive.
         if(!gameObject.activeInHierarchy)return;
@@ -81,6 +93,7 @@ public class HudSoftFollow : MonoBehaviour
         referenceRotation=Quaternion.RotateTowards(referenceRotation,desired,(Mode==FollowMode.Quick?90:55)*delta);
         // Rotate the entire offset at the same angular rate regardless of depth.
         transform.position=view.position+referenceRotation*Offset.position;
+        transform.rotation=ComputeFacing(transform.position,view.position,referenceRotation);
         if(Quaternion.Angle(referenceRotation,desired)<1)
         {moving=false;outsideTime=0;}
     }

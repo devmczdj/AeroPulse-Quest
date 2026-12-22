@@ -75,7 +75,8 @@ public static class AeroNear021Checks
             Hold(point + Vector3.right * .12f);
             Require(!Close(start, hud.Follow.transform.position), "Near orbit did not move");
             Require(Mathf.Abs(Vector3.Distance(hud.Follow.transform.position, eye.transform.position) - radius) < .001f, "Near orbit changed radius");
-            Require(Quaternion.Angle(hud.Follow.transform.rotation, eye.transform.rotation) < .05f, "Near orbit tilted text");
+            Require(Quaternion.Angle(hud.Follow.transform.rotation, HudSoftFollow.ComputeFacing(hud.Follow.transform.position, eye.transform.position, eye.transform.rotation)) < .05f &&
+                    Mathf.Abs(hud.Follow.transform.right.y) < .01f, "Near orbit tilted text");
             var preview = hud.Follow.transform.position;
             Finger(point + Vector3.right * .12f, .055f);
             Require(!layout.Dragging && !near.Captured && near.ConsumedThisSample && Close(preview, hud.Follow.transform.position), "Near release failed to commit exactly once");

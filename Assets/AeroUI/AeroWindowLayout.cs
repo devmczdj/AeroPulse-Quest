@@ -433,7 +433,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
 
     void PlaceWidget(Panel panel,Vector3 position)
     {
-        panel.Root.SetPositionAndRotation(position,Facing(panel));
+        panel.Root.SetPositionAndRotation(position,FacingAt(panel,position));
         Remember(panel);
         panel.Placed=true;
     }
@@ -856,11 +856,16 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             b.GetComponent<Image>().color=!b.interactable?new Color(.08f,.11f,.12f,.5f):b==hoverLeft||b==hoverRight?AeroUiTokens.ButtonHover:active?new Color(.2f,.31f,.28f,1):AeroUiTokens.ButtonFill;
         }
     }
-    Quaternion Facing(Panel p)
+    Quaternion Facing(Panel p)=>FacingAt(p,p.Root.position);
+    Quaternion FacingAt(Panel p,Vector3 position)
     {
-        if(p.Anchor!=AeroWindowAnchor.Hand)return eye.transform.rotation;
-        var n=Dragging&&p==selected?handNormal:owner.HandEntry.ContactSurface.rotation*Vector3.forward;
-        return HandFacing(n);
+        if(p.Anchor==AeroWindowAnchor.Hand)
+        {
+            var n=Dragging&&p==selected?handNormal:owner.HandEntry.ContactSurface.rotation*Vector3.forward;
+            return HandFacing(n);
+        }
+        if(p.Anchor==AeroWindowAnchor.View)return eye.transform.rotation;
+        return HudSoftFollow.ComputeFacing(position,eye.transform.position,eye.transform.rotation);
     }
     Quaternion HandFacing(Vector3 normal)
     {
@@ -868,7 +873,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         if(up.sqrMagnitude<.0001f)up=Vector3.ProjectOnPlane(owner.HandEntry.ContactSurface.rotation*Vector3.up,normal);
         return Quaternion.LookRotation(normal,up.normalized);
     }
-    void Face(Panel p){p.Root.rotation=Facing(p);}
+    void Face(Panel p){if(p.Anchor==AeroWindowAnchor.World)return;p.Root.rotation=Facing(p);}
     Pose Reference(Panel p)=>p.Anchor==AeroWindowAnchor.Hand?owner.HandEntry.ContactSurface:new Pose(eye.transform.position,eye.transform.rotation);
     static Pose ToLocal(Pose basis,Transform t)=>new Pose(Quaternion.Inverse(basis.rotation)*(t.position-basis.position),Quaternion.Inverse(basis.rotation)*t.rotation);
     void ApplyAttached(Panel p){var basis=Reference(p);p.Root.SetPositionAndRotation(basis.position+basis.rotation*p.Local.position,Facing(p));}
@@ -1053,9 +1058,14 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(handPlane)
             {
                 float height=Mathf.Clamp(handHeight+Vector3.Dot(ray.origin-startOrigin,-handNormal),Mathf.Min(.03f,handHeight),Mathf.Max(.35f,handHeight));
-                selected.Root.SetPositionAndRotation(before.World.position-handNormal*(height-handHeight),Facing(selected));radius=height;
+                var targetPos=before.World.position-handNormal*(height-handHeight);
+                selected.Root.SetPositionAndRotation(targetPos,FacingAt(selected,targetPos));radius=height;
             }
-            else selected.Root.SetPositionAndRotation(orbitCenter+radial*radius,Facing(selected));
+            else
+            {
+                var targetPos=orbitCenter+radial*radius;
+                selected.Root.SetPositionAndRotation(targetPos,FacingAt(selected,targetPos));
+            }
             if (!handPlane) radius = Vector3.Distance(eye.transform.position, selected.Root.position);
             selected.BarTag.color = AeroUiTokens.Ink;
             selected.BarTag.text=radius.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" m";
@@ -1065,8 +1075,16 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             if(!orbitPlane.Raycast(ray,out float distance)||distance<=0||distance>5)return;
             var candidate=before.World.position+ray.GetPoint(distance)-orbitHit;var direction=(candidate-orbitCenter).normalized;
             if(direction.sqrMagnitude<.5f)return;
-            if(handPlane)selected.Root.SetPositionAndRotation(before.World.position+Vector3.ProjectOnPlane(ray.GetPoint(distance)-orbitHit,handNormal),Facing(selected));
-            else selected.Root.SetPositionAndRotation(orbitCenter+direction*startRadius,Facing(selected));
+            if(handPlane)
+            {
+                var targetPos=before.World.position+Vector3.ProjectOnPlane(ray.GetPoint(distance)-orbitHit,handNormal);
+                selected.Root.SetPositionAndRotation(targetPos,FacingAt(selected,targetPos));
+            }
+            else
+            {
+                var targetPos=orbitCenter+direction*startRadius;
+                selected.Root.SetPositionAndRotation(targetPos,FacingAt(selected,targetPos));
+            }
         }
         ShowGuides();
         Physics.SyncTransforms();
@@ -1425,7 +1443,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             target = Vector3.Lerp(p.ReturnOrigin, restTarget, Mathf.SmoothStep(0, 1, seg));
         }
         else target = edgeTarget;
-        p.Root.SetPositionAndRotation(target, eye.transform.rotation);
+        p.Root.SetPositionAndRotation(target, HudSoftFollow.ComputeFacing(target, eye.transform.position, eye.transform.rotation));
         p.MetricOpacity.alpha = 1 - t;
         return true;
     }

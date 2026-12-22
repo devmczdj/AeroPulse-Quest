@@ -27,14 +27,21 @@ public static class AeroWidgets020Checks
     static Ray Aim(Transform target) => new Ray(target.position - target.forward * .15f, target.forward);
     static TextMeshProUGUI Value(Transform root) => root.Find("Value").GetComponent<TextMeshProUGUI>();
 
-    static void Horizontal(Camera eye, Transform root, string context)
+    static void Horizontal(Camera eye, Transform root, string context, AeroWindowAnchor anchor)
     {
-        var a = eye.WorldToScreenPoint(root.position - root.right * .05f);
-        var b = eye.WorldToScreenPoint(root.position + root.right * .05f);
-        Require(a.z > .01f && b.z > .01f, context + ": projection is behind the eye");
-        Require(Mathf.Abs(a.y - b.y) < .1f, context + ": projected text baseline is tilted");
-        Require(Quaternion.Angle(root.rotation, eye.transform.rotation) < .05f,
-            context + ": visual orientation does not match the eye");
+        if (anchor == AeroWindowAnchor.View)
+        {
+            var a = eye.WorldToScreenPoint(root.position - root.right * .05f);
+            var b = eye.WorldToScreenPoint(root.position + root.right * .05f);
+            Require(a.z > .01f && b.z > .01f, context + ": projection is behind the eye");
+            Require(Mathf.Abs(a.y - b.y) < .1f, context + ": projected text baseline is tilted");
+            Require(Quaternion.Angle(root.rotation, eye.transform.rotation) < .05f,
+                context + ": visual orientation does not match the eye");
+            return;
+        }
+        Require(Mathf.Abs(root.right.y) < .01f, context + ": world roll not removed");
+        var facing = HudSoftFollow.ComputeFacing(root.position, eye.transform.position, eye.transform.rotation);
+        Require(Quaternion.Angle(root.rotation, facing) < .5f, context + ": card does not face the eye");
     }
 
     static void CheckMotion(Fixture f)
@@ -439,25 +446,30 @@ public static class AeroWidgets020Checks
                 f.Hold(diagonal);
                 Require(!Near(origin, root.position) && Mathf.Abs(Vector3.Distance(root.position, eye.transform.position) - radius) < .0001f,
                     "Orbit did not preserve its radius: " + key + "/" + anchor);
-                Horizontal(eye, root, "diagonal orbit " + key + "/" + anchor);
+                Horizontal(eye, root, "diagonal orbit " + key + "/" + anchor, anchor);
                 l.StepDrag(true, false, diagonal, null, .02f);
                 var committed = root.position;
                 l.PrepareFrame();
                 Require(Near(committed, root.position), "Orbit release jumped");
-                Horizontal(eye, root, "released " + key + "/" + anchor);
+                Horizontal(eye, root, "released " + key + "/" + anchor, anchor);
                 eye.transform.rotation = Quaternion.Euler(-12, 18, 31);
                 l.PrepareFrame(); l.Tick(.02f, false);
-                Horizontal(eye, root, "head roll while editing " + key + "/" + anchor);
+                Horizontal(eye, root, "head roll while editing " + key + "/" + anchor, anchor);
                 if (anchor == AeroWindowAnchor.World) Require(Near(committed, root.position), "Fixed position followed the head");
                 l.EndEdit();
                 eye.transform.rotation = Quaternion.Euler(-15, 52, -27);
                 for (int i = 0; i < 180; i++)
                 {
                     l.PrepareFrame(); l.Tick(.02f, false);
-                    Horizontal(eye, root, "follow stage " + key + "/" + anchor);
+                    Horizontal(eye, root, "follow stage " + key + "/" + anchor, anchor);
                 }
                 if (anchor == AeroWindowAnchor.World) Require(Near(committed, root.position), "Fixed position drifted after Done");
             }
+
+            var clamped = HudSoftFollow.ComputeFacing(new Vector3(0f, 5f, 1f), Vector3.zero, Quaternion.identity);
+            float clampPitch = Mathf.Asin(Mathf.Clamp((clamped * Vector3.forward).y, -1f, 1f)) * Mathf.Rad2Deg;
+            Require(Mathf.Abs(clampPitch - 25f) < .5f && Mathf.Abs((clamped * Vector3.right).y) < .001f,
+                "Facing pitch clamp or roll constraint failed");
 
             foreach (var key in new[] { "main", "heart" })
             {

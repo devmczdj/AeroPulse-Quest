@@ -39,7 +39,8 @@ public static class AeroGlassChecks
                     "Panel did not recover after translation");
             eye.transform.rotation = Quaternion.Euler(0, 70, 40);
             follow.SnapToView();
-            Require(Quaternion.Angle(panel.transform.rotation, eye.transform.rotation)<0.1f, "Panel inherited head roll");
+            Require(Quaternion.Angle(panel.transform.rotation, HudSoftFollow.ComputeFacing(panel.transform.position, eye.transform.position, eye.transform.rotation))<0.1f &&
+                    Mathf.Abs(panel.transform.right.y)<0.01f, "Panel did not face eye roll-free");
             var material = Resources.Load<Material>("AeroGlassBackground");
             Require(material != null && material.shader.isSupported && material.GetTexture("_Background") != null,
                     "Glass material/cubemap unavailable");

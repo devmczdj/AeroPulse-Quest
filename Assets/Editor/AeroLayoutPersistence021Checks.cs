@@ -176,11 +176,13 @@ public static class AeroLayoutPersistence021Checks
 
             // Fixed world remains fixed while view-anchored panels keep their eye-local offsets.
             var pinned = roots["main"].position;
+            var pinnedRotation = roots["main"].rotation;
             eye.transform.SetPositionAndRotation(eye.transform.position + new Vector3(.15f, .04f, .02f), Quaternion.Euler(-12, 89, 24));
             layout.PrepareFrame();
             Require(Close(roots["main"].position, pinned), "World restore secretly follows head movement");
             Require(Close(roots["pace"].position, eye.transform.TransformPoint(Panel(saved, "pace").position)), "View restore lost local offset after head motion");
-            Require(Quaternion.Angle(roots["main"].rotation, eye.transform.rotation) < .05f, "Restored world text tilts relative to eye");
+            Require(Mathf.Abs(roots["main"].right.y) < .01f && Quaternion.Angle(roots["main"].rotation, pinnedRotation) < .01f,
+                "Restored world text followed head rotation");
             Require(Mathf.Abs(roots["heart"].GetComponent<HudSoftFollow>().UserScale - Panel(saved, "heart").userScale) < .0001f,
                 "Follow size changed while turning");
 
