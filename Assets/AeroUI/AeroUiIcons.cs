@@ -42,7 +42,7 @@ public static class AeroUiIcons
         icon.preserveAspect = true;
         icon.raycastTarget = false;
         var existing = button.GetComponent<IconButtonLayout>();
-        if (existing != null) { existing.IconName = name; existing.IconSize = size; }
+        if (existing != null) { existing.IconName = name; existing.IconSize = size; existing.IconImage = icon; }
     }
 
     public static void Label(Button button, string name, string text, float size = 28, float fontSize = 22f)
@@ -92,6 +92,7 @@ public static class AeroUiIcons
         }
         layout.Button = button;
         layout.Label = label;
+        layout.IconImage = button.transform.Find("ActionIcon")?.GetComponent<Image>();
         layout.IconName = name;
         layout.IconSize = size;
         layout.FontSize = fontSize;
@@ -152,20 +153,20 @@ public static class AeroUiIcons
     public static void Tint(Button button, Color color)
     {
         if (button == null) return;
-        var t = button.transform.Find("ActionIcon");
-        if (t != null) t.GetComponent<Image>().color = color;
         var layout = button.GetComponent<IconButtonLayout>();
+        var icon = layout != null && layout.IconImage != null ? layout.IconImage : button.transform.Find("ActionIcon")?.GetComponent<Image>();
+        if (icon != null) { if (layout != null) layout.IconImage = icon; icon.color = color; }
         if (layout != null && layout.ChevronImage != null && layout.ChevronImage.enabled)
             layout.ChevronImage.color = new Color(color.r, color.g, color.b, Mathf.Min(color.a, .75f));
     }
 
     public static void Set(Button button, string name)
     {
-        var t = button.transform.Find("ActionIcon");
-        if (t == null) Apply(button, name);
-        else t.GetComponent<Image>().sprite = Get(name);
         var layout = button.GetComponent<IconButtonLayout>();
-        if (layout != null) { layout.IconName = name; layout.Apply(); }
+        var icon = layout != null && layout.IconImage != null ? layout.IconImage : button.transform.Find("ActionIcon")?.GetComponent<Image>();
+        if (icon == null) Apply(button, name);
+        else { icon.sprite = Get(name); if (layout != null) layout.IconName = name; }
+        if (layout != null) layout.Apply();
     }
 }
 
@@ -177,6 +178,7 @@ public sealed class IconButtonLayout : MonoBehaviour
     public TextMeshProUGUI Label;
     public TextMeshProUGUI Summary;
     public Image ChevronImage;
+    public Image IconImage;
     public string IconName = "";
     public float IconSize = 24f;
     public float FontSize = 22f;
@@ -189,7 +191,7 @@ public sealed class IconButtonLayout : MonoBehaviour
         if (Button == null || Label == null) return;
         var buttonRect = (RectTransform)Button.transform;
         if (buttonRect.rect.width < 1f) return;
-        var iconTransform = Button.transform.Find("ActionIcon") as RectTransform;
+        var iconTransform = IconImage != null ? (RectTransform)IconImage.transform : Button.transform.Find("ActionIcon") as RectTransform;
         bool hasIcon = iconTransform != null && iconTransform.gameObject.activeSelf;
         float width = buttonRect.rect.width;
         float height = buttonRect.rect.height;

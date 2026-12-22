@@ -62,6 +62,8 @@ public class AeroHudView : MonoBehaviour
     Button lastLeft, lastRight;
     bool hoverInitialized;
     TextMeshProUGUI settingsLabel, wordmark, timerLabel, heartLabel, distanceLabel;
+    TextMeshProUGUI pauseLabel, lapLabel, markLabel, stopLabel, manageLabel;
+    readonly TextMeshProUGUI[] presetLabels = new TextMeshProUGUI[3];
     RectTransform dataBody;
     TextMeshProUGUI sourceLabel;
     Image closeFill;
@@ -401,7 +403,7 @@ public class AeroHudView : MonoBehaviour
             Color edge = active ? AeroUiTokens.Mint : hover ? new Color(.48f, .91f, .77f, .6f) : AeroUiTokens.Hairline;
             for (int e = 0; e < 4; e++)
                 if (presetBorders[i, e] != null) presetBorders[i, e].color = edge;
-            var label = card.transform.Find("PresetCaption")?.GetComponent<TextMeshProUGUI>();
+            var label = presetLabels[i] ?? (presetLabels[i] = card.transform.Find("PresetCaption")?.GetComponent<TextMeshProUGUI>());
             if (label != null)
             {
                 if (i == 2)
@@ -416,7 +418,7 @@ public class AeroHudView : MonoBehaviour
             PauseButton.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover
                 : SessionPaused ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
             Color tint = hover ? AeroUiTokens.Mint : SessionPaused ? AeroUiTokens.Amber : AeroUiTokens.Ink;
-            PauseButton.GetComponentInChildren<TextMeshProUGUI>(true).color = tint;
+            if (pauseLabel != null) pauseLabel.color = tint;
             AeroUiIcons.Tint(PauseButton, tint);
         }
         foreach (var sBtn in new[] { LapButton, MarkButton })
@@ -425,14 +427,14 @@ public class AeroHudView : MonoBehaviour
             bool hover = sBtn == left || sBtn == right;
             sBtn.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : AeroUiTokens.ButtonFill;
             Color tint = hover ? AeroUiTokens.Mint : AeroUiTokens.Ink;
-            sBtn.GetComponentInChildren<TextMeshProUGUI>(true).color = tint;
+            if (sBtn == LapButton && lapLabel != null) lapLabel.color = tint; else if (sBtn == MarkButton && markLabel != null) markLabel.color = tint;
             AeroUiIcons.Tint(sBtn, tint);
         }
         if (StopButton != null)
         {
             bool hover = StopButton == left || StopButton == right;
             StopButton.GetComponent<Image>().color = hover ? new Color(.34f, .24f, .10f, 1f) : AeroUiTokens.ButtonFill;
-            StopButton.GetComponentInChildren<TextMeshProUGUI>(true).color = hover ? AeroUiTokens.Amber : AeroUiTokens.Secondary;
+            if (stopLabel != null) stopLabel.color = hover ? AeroUiTokens.Amber : AeroUiTokens.Secondary;
         }
         if (PalmDockButton != null)
         {
@@ -447,7 +449,7 @@ public class AeroHudView : MonoBehaviour
         {
             bool hover = ManageWidgetsButton == left || ManageWidgetsButton == right;
             ManageWidgetsButton.GetComponent<Image>().color = hover ? AeroUiTokens.ButtonHover : new Color(0f, 0f, 0f, 0f);
-            ManageWidgetsButton.GetComponentInChildren<TextMeshProUGUI>(true).color = hover ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
+            if (manageLabel != null) manageLabel.color = hover ? AeroUiTokens.Mint : AeroUiTokens.Secondary;
         }
     }
 
@@ -570,17 +572,21 @@ public class AeroHudView : MonoBehaviour
         PauseButton = HubButton(dataBody, "SessionPause", "暂停", new Vector2(-254f, -8f),
             new Vector2(118f, 40f), 18f, ToggleSessionPause);
         AeroUiIcons.Label(PauseButton, "pause", "暂停", 18, 18);
-        PauseButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        pauseLabel = PauseButton.GetComponentInChildren<TextMeshProUGUI>(true);
+        pauseLabel.font = AeroUiFonts.Interface;
         LapButton = HubButton(dataBody, "SessionLap", "计段", new Vector2(-126f, -8f),
             new Vector2(110f, 40f), 18f, RecordSessionLap);
         AeroUiIcons.Label(LapButton, "steps", "计段", 18, 18);
-        LapButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        lapLabel = LapButton.GetComponentInChildren<TextMeshProUGUI>(true);
+        lapLabel.font = AeroUiFonts.Interface;
         MarkButton = HubButton(dataBody, "SessionMark", "标点", new Vector2(-4f, -8f),
             new Vector2(110f, 40f), 18f, RecordSessionMark);
         AeroUiIcons.Label(MarkButton, "pushpin", "标点", 18, 18);
-        MarkButton.GetComponentInChildren<TextMeshProUGUI>(true).font = AeroUiFonts.Interface;
+        markLabel = MarkButton.GetComponentInChildren<TextMeshProUGUI>(true);
+        markLabel.font = AeroUiFonts.Interface;
         StopButton = HubButton(dataBody, "SessionStop", "停止", new Vector2(118f, -8f),
             new Vector2(104f, 40f), 18f, StopSession);
+        stopLabel = StopButton.GetComponentInChildren<TextMeshProUGUI>(true);
         StopButton.gameObject.SetActive(false);
 
         string[] presetNames = { "轻巡模式", "全显模式", "清空视野" };
@@ -599,6 +605,7 @@ public class AeroHudView : MonoBehaviour
             TextAlignmentOptions.Left, 0f, 0f);
         ManageWidgetsButton = HubButton(dataBody, "ManageWidgets", "管理组件 →", new Vector2(240f, -162f),
             new Vector2(150f, 44f), 17f, () => { if (boundHud != null) boundHud.OpenLayoutTools(false); });
+        manageLabel = ManageWidgetsButton.GetComponentInChildren<TextMeshProUGUI>(true);
         ManageWidgetsButton.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
 
         Route = new AeroRouteDemo();
