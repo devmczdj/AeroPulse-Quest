@@ -11,7 +11,7 @@ public class AeroHudSettingsView : MonoBehaviour
     public SettingsTab CurrentTab { get; private set; }
     public bool LayoutPage => CurrentTab == SettingsTab.Layout;
     public bool ResetConfirmationOpen { get; private set; }
-    public UnityEngine.UI.Button[] TabButtons, CompactOptions, EntryOptions,
+    public UnityEngine.UI.Button[] TabButtons, EntryOptions,
         HeightOptions, ModeOptions, GlassModeOptions, RightShortcutButtons;
     TextMeshProUGUI rightShortcutCount;
     public AeroValueSlider HeightSlider { get; private set; }
@@ -36,7 +36,7 @@ public class AeroHudSettingsView : MonoBehaviour
     public UnityEngine.UI.Button WidgetLibraryButton, HelpButton, ConfirmResetButton, CancelResetButton;
     public TextMeshProUGUI CurrentModeLabel { get; private set; }
     public TextMeshProUGUI GlassHint { get; private set; }
-    public UnityEngine.UI.Button LegacyButton, CompactButton, EntryButton, EditCardButton, EditSkyButton,
+    public UnityEngine.UI.Button LegacyButton, EntryButton, EditCardButton, EditSkyButton,
         ModeButton, HeightButton, RecenterButton, ResetButton;
 
     PinchHudExperiment owner;
@@ -85,13 +85,6 @@ public class AeroHudSettingsView : MonoBehaviour
         var display = view.pages[0];
         view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56, 376f, -60f);
         view.SkyToggle.Button.onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(!view.owner.Sky.Visible); });
-        view.CompactOptions = view.Options(display, "CompactPlacement", new[] { "隐藏", "左侧", "右侧" }, 65);
-        for (int i = 0; i < 3; i++)
-        {
-            int index = i;
-            view.CompactOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetCompactPlacement((AeroCompactHud.Placement)index); });
-        }
-        view.CompactOptions[0].transform.parent.gameObject.SetActive(false);
         view.EditSkyButton = view.Button(display, "RecallSky", "召回", new Vector2(184, 126), new Vector2(96, 44));
         AeroUiIcons.Label(view.EditSkyButton, "rotate-ccw", "召回", 22, 18);
         view.EditSkyButton.onClick.AddListener(() => { if (view.owner != null) view.owner.RecenterSky(); });
@@ -183,7 +176,7 @@ public class AeroHudSettingsView : MonoBehaviour
         view.BuildSystem(root);
         view.BuildBindings(root);
 
-        view.CompactButton = view.CompactOptions[0]; view.EntryButton = view.EntryOptions[0];
+        view.EntryButton = view.EntryOptions[0];
         view.ModeButton = view.ModeOptions[0]; view.HeightButton = view.HeightSlider.Button;
         view.HeightOptions = new[] { view.HeightButton };
         AeroUiIcons.Label(view.RecenterButton, "crosshair", "移到面前", 24, 22);
@@ -503,7 +496,6 @@ public class AeroHudSettingsView : MonoBehaviour
             SoundToggle.Set(owner.FeedbackSoundEnabled);
             if (owner.ToolsEntry?.Lab != null) MonoToggle.Set(owner.ToolsEntry.Lab.SingleEyeControls);
             if (LegacyToggle != null) LegacyToggle.Set(owner.Sky.Route.LegacySigns);
-            Select(CompactOptions, (int)owner.Compact.Side);
             Select(EntryOptions, owner.HandEntry.EnabledForEntry ? 0 : 1);
             if (detail == bindings)
                 for (int i = 0; i < bindingLabels.Length; i++) bindingLabels[i].text = AeroTempleBindings.Name(owner.Temple[i]);

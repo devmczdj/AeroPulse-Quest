@@ -64,7 +64,8 @@ public static class AeroSettingsChecks
         if(!h.Sky.Visible)Click(s.SkyToggle.Button);
         Require(h.Sky.Visible&&s.EditSkyButton.gameObject.activeInHierarchy&&s.EditSkyButton.IsInteractable(),"Sky toggle on failed");
         Require(s.WidgetLibraryButton==null&&s.SkyToggle.Button.transform.parent.Find("WidgetLibrary")==null&&
-            s.SkyToggle.Button.transform.parent.Find("CompactHeading")==null,
+            s.SkyToggle.Button.transform.parent.Find("CompactHeading")==null&&
+            s.SkyToggle.Button.transform.parent.Find("CompactPlacement")==null,
             "Display page still duplicates the layout shortcut");
         void InsideCard(Transform target,string label)
         {
