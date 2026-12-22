@@ -189,6 +189,7 @@ public class AeroWindowLayout : MonoBehaviour
         public Pose[] Saved=new Pose[4];public bool[] HasSaved=new bool[4];
         public Canvas Canvas;public Collider[] Colliders;public AeroDragHandle Move,Resize,Depth;
         public RectTransform ChromeBar;public Image ChromeBarImage;public TextMeshProUGUI BarTag;
+        public Button BarClose;
         public CanvasGroup MetricOpacity;
         public float Retreat, ReturnDelay, MotionStartRetreat;
         public Vector3 Departure, ReturnOrigin;
@@ -256,6 +257,13 @@ public class AeroWindowLayout : MonoBehaviour
         foreach(var panel in panels){panel.Move.PanelId=panel.Depth.PanelId=panel.Resize.PanelId=panel.Key;if(panel.BarTag!=null)panel.BarTag.text=panel.Title;}
         main.Close=main.Root.GetComponent<AeroHudView>().CloseButton;
         var mainClose=(RectTransform)main.Close.transform;mainClose.anchoredPosition=new Vector2(330,172);mainClose.sizeDelta=new Vector2(44,44);main.Close.GetComponent<BoxCollider>().size=new Vector3(52,52,8);AeroUiIcons.Apply(main.Close,"close",24);
+        float mainBarY=-((RectTransform)main.Root).rect.height*.5f-36f;
+        var mainBarClose=AeroHudView.ActionButton(main.Root,"MainBarClose","关闭",new Vector2(BarWidth(main)*.5f-26f,mainBarY),new Vector2(40f,36f),new Vector3(46f,56f,8f));
+        AeroUiIcons.Apply(mainBarClose,"close",20);
+        mainBarClose.GetComponent<Image>().color=Color.clear;
+        mainBarClose.onClick.AddListener(()=>main.Close.onClick.Invoke());
+        mainBarClose.gameObject.SetActive(false);
+        main.BarClose=mainBarClose;main.Colliders=null;
         owner.Widgets.Requested=AddWidget;owner.Widgets.Finished=EndEdit;
         owner.Widgets.Hidden=HideTools;
         owner.Widgets.WidgetCloseRequested=CloseWidget;
@@ -714,6 +722,11 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             p.Close.interactable=expanded;
             p.Close.gameObject.SetActive(expanded);
         }
+        if(p==main&&p.BarClose!=null)
+        {
+            p.BarClose.interactable=expanded;
+            p.BarClose.gameObject.SetActive(expanded);
+        }
     }
     bool IsBarTarget(Panel p,AeroDragHandle h)=>h!=null&&(h==p.Move||h==p.Depth);
     public void UpdateTransientChrome(AeroDragHandle rayL,AeroDragHandle rayR,Button btnL,Button btnR,float dt)
@@ -728,7 +741,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         ref var state = ref p.Chrome;
         var nearL=owner.Near!=null?owner.Near.HoverLeft:null;
         var nearR=owner.Near!=null?owner.Near.HoverRight:null;
-        bool barHovered=(Dragging&&selected==p&&!resizing)||IsBarTarget(p,nearL)||IsBarTarget(p,nearR)||IsBarTarget(p,rayL)||IsBarTarget(p,rayR)||p!=main&&(btnL==p.Close||btnR==p.Close);
+        bool barHovered=(Dragging&&selected==p&&!resizing)||IsBarTarget(p,nearL)||IsBarTarget(p,nearR)||IsBarTarget(p,rayL)||IsBarTarget(p,rayR)||p!=main&&(btnL==p.Close||btnR==p.Close)||p==main&&p.BarClose!=null&&(btnL==p.BarClose||btnR==p.BarClose);
         bool cornerHovered=(Dragging&&selected==p&&resizing)||nearL==p.Resize||nearR==p.Resize||rayL==p.Resize||rayR==p.Resize;
         bool prevExpanded=state.Expanded;
         bool prevResize=state.ShowResize;
@@ -764,6 +777,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             state.Blend=Mathf.MoveTowards(state.Blend,target,step);
             LerpChromeVisual(p,state.Blend);
         }
+        if(p==main&&p.BarClose!=null&&p.BarClose.gameObject.activeInHierarchy)
+        {
+            bool barCloseHover=btnL==p.BarClose||btnR==p.BarClose;
+            p.BarClose.GetComponent<Image>().color=barCloseHover?AeroUiTokens.ButtonHover:Color.clear;
+            AeroUiIcons.Tint(p.BarClose,barCloseHover?AeroUiTokens.Mint:AeroUiTokens.Ink);
+        }
     }
     void SetEditUI(bool visible)
     {
@@ -785,6 +804,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             else
             {
                 p.Move.gameObject.SetActive(false);p.Depth.gameObject.SetActive(false);p.Resize.gameObject.SetActive(false);
+                if(p.BarClose!=null)p.BarClose.gameObject.SetActive(false);
                 if(p.BarTag!=null)p.BarTag.enabled=false;
             }
             var depthCaption=p.Depth.GetComponentInChildren<TextMeshProUGUI>(true);

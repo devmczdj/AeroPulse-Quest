@@ -597,8 +597,8 @@ public class AeroHudView : MonoBehaviour
         Text(dataBody, "HardwareSummary", "双动脉PPG 优 · ANT+ 2 · 11h", new Vector2(-314f, -162f),
             new Vector2(360f, 28f), 16f, AeroUiFonts.Interface, AeroUiTokens.Secondary,
             TextAlignmentOptions.Left, 0f, 0f);
-        ManageWidgetsButton = HubButton(dataBody, "ManageWidgets", "管理组件 →", new Vector2(246f, -162f),
-            new Vector2(136f, 34f), 16f, () => { if (boundHud != null) boundHud.OpenLayoutTools(false); });
+        ManageWidgetsButton = HubButton(dataBody, "ManageWidgets", "管理组件 →", new Vector2(240f, -162f),
+            new Vector2(150f, 44f), 17f, () => { if (boundHud != null) boundHud.OpenLayoutTools(false); });
         ManageWidgetsButton.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
 
         Route = new AeroRouteDemo();
