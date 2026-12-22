@@ -116,6 +116,14 @@ public static class AeroSettingsChecks
         h.SetGlassTransparency(.34f);Require(Mathf.Approximately(h.GlassOpacity.EffectiveTransparency,.34f),"Manual glass slider value not applied");
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");
         Require(s.GlassHint.text.Contains("随背景亮度自动调整"),"Auto transparency hint missing");
+        Require(s.GlassTransparencySlider.BeginInteraction("check"),"Cannot start transparency drag");
+        s.GlassTransparencySlider.SetFromWorldPoint(s.GlassTransparencySlider.Button.transform.TransformPoint(Vector3.right*40));
+        s.GlassTransparencySlider.EndInteraction("check");
+        Click(s.GlassModeOptions[0]);
+        Require(s.GlassHint.text.Contains("随背景亮度自动调整"),"Auto hint stuck after drag commit");
+        h.GlassOpacity.SetReadabilityPreset(0);s.Refresh();
+        Require(s.GlassHint.text.Contains("快捷预设")&&s.GlassHint.text.Contains("林荫"),"Preset transparency hint missing");
+        Click(s.GlassModeOptions[0]);Require(h.GlassHint.text.Contains("随背景亮度自动调整"),"Auto hint missing after preset");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
         Require(s.Fading&&s.FadeAlpha<1f,"Tab fade did not start");
         s.FinishMotionForChecks();

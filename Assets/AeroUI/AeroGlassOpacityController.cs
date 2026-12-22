@@ -29,6 +29,7 @@ public sealed class AeroGlassOpacityController : MonoBehaviour
     static readonly float[] PresetTransparency = { .45f, .15f, 0f };
     public int ReadabilityPreset { get; private set; } = 1;
     public bool ReadabilityPresetActive { get; private set; }
+    public string PresetName => PresetNames[ReadabilityPreset];
     public AeroGlassOpacityMode Mode { get; private set; }
     public float ManualTransparency { get; private set; }
     float? preview;

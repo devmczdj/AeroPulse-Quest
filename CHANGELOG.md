@@ -38,6 +38,7 @@
   - **全套测试语言隔离（2026-12-22，单独提交）**：`AeroV025PlayModeRun` 开始保存用户语言并固定为中文，结束恢复原语言；中文文案断言不再受设备英文偏好影响，`AeroLocalizationChecks` 仍独立覆盖中英文。
   - **设置切页淡入（2026-12-22，单独提交）**：设置页与二级页激活时使用 CanvasGroup 150ms 淡入（0.82→1），`FinishMotionForChecks` 供测试落位；`AeroSettingsChecks` 增加启动与完成断言。
   - **UI 截图矩阵自动化（2026-12-22，单独提交）**：新增 `Tools/07_capture_ui_matrix.py`，驱动真实 Play Mode 界面抓取中英文 38 张静态图 + 开关/分段/切页 6 张动态早晚帧，输出 `Logs/Matrix/manifest.json` 并在结束时恢复语言与关键开关；实跑通过 44 张。至此 Orca Review 25 项全部有对应修复或自动化验证。
+  - **定稿 Step 1 设置修正（2026-12-22，单独提交）**：透明度拖动改用 `AeroValueSlider.Interacting` 不再残留标志；快捷亮度预设显示「快捷预设：林荫/标准/雪线」；天空行与召回右缘对齐到 +248；透明度/快捷置顶说明提升到 16pt；`AeroSettingsChecks` 增加拖动提交与预设提示断言。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
 - Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,239,553 字节，SHA-256 `ff653be13ddb28ccd12dafa9c06ef42dd8f20d06c41a2176b20e4e5b29a6e9e0`；构建时 Quest 2 未连接，待安装实机验证。

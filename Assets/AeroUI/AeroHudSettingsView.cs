@@ -87,9 +87,9 @@ public class AeroHudSettingsView : MonoBehaviour
         foreach (var page in view.pages) page.anchoredPosition = new Vector2(98, -20);
 
         var display = view.pages[0];
-        view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56, 376f, -60f);
+        view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56, 388f, -54f);
         view.SkyToggle.Button.onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(!view.owner.Sky.Visible); });
-        view.EditSkyButton = view.Button(display, "RecallSky", "召回", new Vector2(184, 126), new Vector2(96, 44));
+        view.EditSkyButton = view.Button(display, "RecallSky", "召回", new Vector2(200, 126), new Vector2(96, 44));
         AeroUiIcons.Label(view.EditSkyButton, "rotate-ccw", "召回", 22, 18);
         view.EditSkyButton.onClick.AddListener(() => { if (view.owner != null) view.owner.RecenterSky(); });
         view.RowCard(display, "GlassGroup", 3, 130);
@@ -102,12 +102,11 @@ public class AeroHudSettingsView : MonoBehaviour
         view.GlassTransparencySlider = AeroValueSlider.Build(display, "GlassTransparencySlider", new Vector2(96, -14),
             new Vector2(272, 44), .05f, .60f, .22f, .01f, value => Mathf.RoundToInt(value * 100) + "%",
             value => { if (view.owner != null) view.owner.SetGlassTransparency(value); });
-        view.GlassHint = view.Text(display, "GlassModeHint", "", new Vector2(-40, -46), new Vector2(272, 18), 14,
+        view.GlassHint = view.Text(display, "GlassModeHint", "", new Vector2(-40, -46), new Vector2(272, 18), 16,
             new Color(AeroUiTokens.Secondary.r, AeroUiTokens.Secondary.g, AeroUiTokens.Secondary.b, .82f));
 
         view.GlassTransparencySlider.Preview = value => {
             if (view.owner == null || view.owner.GlassOpacity == null) return;
-            view.glassDragging = value.HasValue;
             view.owner.GlassOpacity.PreviewTransparency(value);
             if (value.HasValue) { view.Select(view.GlassModeOptions, 1); view.GlassHint.text = AeroLoc.L("已切换为手动"); view.Paint(); }
             else view.Refresh();
@@ -344,7 +343,7 @@ public class AeroHudSettingsView : MonoBehaviour
         {
             var layout = button.GetComponent<IconButtonLayout>();
             if (layout != null) layout.LabelYOffset = 8f;
-            Text(button.transform, name + "Hint", hint, new Vector2(-230, -14), new Vector2(340, 20), 14,
+            Text(button.transform, name + "Hint", hint, new Vector2(-230, -14), new Vector2(340, 20), 16,
                 new Color(AeroUiTokens.Secondary.r, AeroUiTokens.Secondary.g, AeroUiTokens.Secondary.b, .82f));
         }
         var sprite = Resources.Load<Sprite>("JetStyle/RoundedRect");
@@ -577,13 +576,13 @@ public class AeroHudSettingsView : MonoBehaviour
         RefreshGlassTransparency();
     }
 
-    bool glassDragging;
     void RefreshGlassTransparency()
     {
         var glass = owner.GlassOpacity;
         GlassTransparencySlider.SetValueWithoutNotify(glass.EffectiveTransparency, glass.ReadabilityPresetActive || glass.Mode == AeroGlassOpacityMode.Auto);
-        if (GlassHint != null && !glassDragging)
-            GlassHint.text = AeroLoc.L(glass.Mode == AeroGlassOpacityMode.Auto ? "随背景亮度自动调整" : "已切换为手动");
+        if (GlassHint == null || GlassTransparencySlider.Interacting) return;
+        GlassHint.text = glass.ReadabilityPresetActive ? AeroLoc.L("快捷预设：") + AeroLoc.L(glass.PresetName)
+            : AeroLoc.L(glass.Mode == AeroGlassOpacityMode.Auto ? "随背景亮度自动调整" : "已切换为手动");
     }
     public void SetHover(UnityEngine.UI.Button left, UnityEngine.UI.Button right)
     {
