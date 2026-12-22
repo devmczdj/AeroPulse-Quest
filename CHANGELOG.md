@@ -11,9 +11,10 @@
   - 新增 `AeroSegmentedControl.cs`：两/三段分段滑块（选中块平移；原 `Button[]` 引用、碰撞盒与射线命中不变），用于提示音、语言、玻璃模式、快捷优先、打开方式、跟随方式、运动隐退、恢复方式、模拟行进、单眼实验；`AeroValueSlider` 改为 280px 同排布局（轨道左 188px + 右读数 84px）。
   - `AeroUiIcons.cs` 新增 `IconButtonLayout` / `RelayoutAll()` 动态重排图文按钮（居中、整行左对齐、摘要、箭头），按当前语言实测宽度重算，必要时缩字；`AeroLocalizationRuntime.ApplyAll()` 与 `AeroHudSettingsView.Refresh()` 自动重排。
   - `AeroLocalization.cs` 修复 11 处英文 `\n` 字面转义并补充条目；`AeroLocalizationChecks` 增加英文四页溢出 / 字面 `\n` / System 全部按钮卡内断言；`AeroV0251Checks` 缩放滑条测试点适配新滑条几何。
+  - **Quest 实机反馈修正（2026-12-22）**：① 四行页行心改为 `y=128/43/-43/-128`，System 六行改为 `y=129/77/26/-26/-77/-129`，右侧内容与左侧导航容器竖向等高并留出头部安全区，不再贴近/顶到右上角关闭键；② 整行动作按钮移除前置图标，标题起点回到左标签列 `x=-238`（摘要与箭头仍右对齐），不再像上一项的次级选项；③ Display 页把「透明度」改为「玻璃」的子行：标签缩进至 `x=-218`、滑条宽 256 且右缘保持对齐、增加细连接线；英文译名 `透明度→Opacity`、`亮度→Brightness`。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
-- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,225,649 字节，SHA-256 `b444256ed84d0f6410820cbca3badd2fec8e462afaf3dda05682c328124bb912`；构建时 Quest 2 未连接，待安装实机验证。
+- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,227,057 字节，SHA-256 `d48fe2b8f141c9009ddc25b3ba001ead5aec891ec29a5ecbd39e6dd2b270e4d9`；构建时 Quest 2 未连接，待安装实机验证。
 
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 

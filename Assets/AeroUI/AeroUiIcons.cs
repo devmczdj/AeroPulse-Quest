@@ -59,7 +59,18 @@ public static class AeroUiIcons
         if (layout != null && layout.Label != null) label = layout.Label;
         else label = button.GetComponentInChildren<TextMeshProUGUI>(true);
 
-        Apply(button, name, size);
+        if (string.IsNullOrEmpty(name))
+        {
+            foreach (var caption in button.GetComponentsInChildren<TextMeshProUGUI>(true)) caption.enabled = false;
+            var previousIcon = button.transform.Find("ActionIcon");
+            if (previousIcon != null) previousIcon.gameObject.SetActive(false);
+        }
+        else
+        {
+            Apply(button, name, size);
+            var restoredIcon = button.transform.Find("ActionIcon");
+            if (restoredIcon != null) restoredIcon.gameObject.SetActive(true);
+        }
         if (label != null)
         {
             label.enabled = true;
@@ -178,13 +189,15 @@ public sealed class IconButtonLayout : MonoBehaviour
         var buttonRect = (RectTransform)Button.transform;
         if (buttonRect.rect.width < 1f) return;
         var iconTransform = Button.transform.Find("ActionIcon") as RectTransform;
-        if (iconTransform == null) return;
-        var icon = iconTransform.GetComponent<Image>();
+        bool hasIcon = iconTransform != null && iconTransform.gameObject.activeSelf;
         float width = buttonRect.rect.width;
         float height = buttonRect.rect.height;
-        float iconW = IconSize;
-        iconTransform.sizeDelta = new Vector2(iconW, iconW);
-        iconTransform.pivot = new Vector2(.5f, .5f);
+        float iconW = hasIcon ? IconSize : 0f;
+        if (hasIcon)
+        {
+            iconTransform.sizeDelta = new Vector2(iconW, iconW);
+            iconTransform.pivot = new Vector2(.5f, .5f);
+        }
 
         Label.font = AeroUiFonts.Interface;
         Label.enableAutoSizing = false;
@@ -198,15 +211,16 @@ public sealed class IconButtonLayout : MonoBehaviour
         Label.fontSize = baseFont;
         float natural = Label.GetPreferredValues(Label.text ?? string.Empty, 0f, 0f).x;
 
-        float padLeft = LeftAligned ? 16f : 0f;
+        float padLeft = LeftAligned ? (hasIcon ? 16f : 0f) : 0f;
         float padRight = LeftAligned ? 14f : 0f;
         float chevronSize = Chevron ? 20f : 0f;
         float chevronGap = Chevron ? 8f : 0f;
         float summaryWidth = (Summary != null && Summary.enabled && !string.IsNullOrEmpty(Summary.text))
             ? Summary.GetPreferredValues(Summary.text, 0f, 0f).x + 10f : 0f;
         float rightReserve = padRight + (Chevron ? chevronSize + chevronGap : 0f) + summaryWidth;
+        float iconGap = hasIcon ? (LeftAligned ? 10f : 8f) : 0f;
         float maxTextWidth = LeftAligned
-            ? Mathf.Max(40f, width - padLeft - iconW - 10f - rightReserve)
+            ? Mathf.Max(40f, width - padLeft - iconW - iconGap - rightReserve)
             : Mathf.Max(32f, width - iconW - 24f);
 
         float textWidth = Mathf.Clamp(natural, 24f, maxTextWidth);
@@ -223,7 +237,7 @@ public sealed class IconButtonLayout : MonoBehaviour
         {
             float left = -width * .5f;
             iconX = left + padLeft + iconW * .5f;
-            labelX = left + padLeft + iconW + 10f;
+            labelX = left + padLeft + iconW + iconGap;
             if (Summary != null)
             {
                 float summaryRight = width * .5f - padRight - (Chevron ? chevronSize + chevronGap : 0f);
@@ -238,14 +252,13 @@ public sealed class IconButtonLayout : MonoBehaviour
         }
         else
         {
-            float gap = 8f;
-            float groupWidth = iconW + gap + textWidth;
+            float groupWidth = iconW + iconGap + textWidth;
             float start = -groupWidth * .5f;
             iconX = start + iconW * .5f;
-            labelX = start + iconW + gap;
+            labelX = start + iconW + iconGap;
             if (Summary != null) Summary.enabled = false;
         }
-        iconTransform.anchoredPosition = new Vector2(iconX, 0f);
+        if (hasIcon) iconTransform.anchoredPosition = new Vector2(iconX, 0f);
         Label.rectTransform.anchoredPosition = new Vector2(labelX, 0f);
         if (Chevron && ChevronImage != null)
         {
