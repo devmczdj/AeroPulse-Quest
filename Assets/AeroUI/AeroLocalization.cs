@@ -450,7 +450,7 @@ public static class AeroLoc
         new Rule(@"^玻璃透明度已设为(\d+)%$", m => "Glass transparency set to " + m.Groups[1].Value + "%"),
         new Rule(@"^恢复(.+)？$", m => "Restore " + Tr(m, 1) + "?"),
         new Rule(@"^(.+) · 选择功能$", m => Tr(m, 1) + " · Choose action"),
-        new Rule(@"^已保存并启用 (.+)$", m => "Saved and enabled " + Translate(m.Groups[1].Value)),
+        new Rule(@"^已保存并启用 (.+)$", m => "Saved and enabled " + m.Groups[1].Value),
         new Rule(@"^已启用 (.+)$", m => "Enabled " + m.Groups[1].Value),
         new Rule(@"^当前：(.+)$", m => "Current: " + Translate(m.Groups[1].Value)),
         new Rule(@"^切换到：(.+)$", m => "Switching to: " + Translate(m.Groups[1].Value)),

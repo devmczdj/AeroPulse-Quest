@@ -34,7 +34,7 @@ public static class AeroLocalizationChecks
             using (hud.Profiles.UseStoreForChecks(tempProfile))
             {
             hud.Layout.BeginEdit(false);
-            Require(hud.Profiles.SaveAs("我的路线"), "Cannot create temporary profile");
+            Require(hud.Profiles.SaveAs("配速"), "Cannot create temporary profile");
             hud.Layout.EndEdit();
             AeroLoc.SetLanguage(AeroLanguage.Chinese);
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "显示", "Chinese tab label");
@@ -45,7 +45,9 @@ public static class AeroLocalizationChecks
             Canvas.ForceUpdateCanvases();
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "Display", "English tab label");
             Require(settings.TabButtons[3].GetComponentInChildren<TextMeshProUGUI>().text == "System", "English system tab label");
-            Require(hud.Profiles.Store.Data.profiles.Length > 0 && hud.Profiles.Store.Data.profiles[0].name == "我的路线", "Profile name translated");
+            Require(hud.Profiles.Store.Data.profiles.Length > 0 && hud.Profiles.Store.Data.profiles[0].name == "配速", "Profile name translated");
+            hud.Profiles.Refresh();
+            Require(hud.Profiles.StatusText == "Saved and enabled 配速", "Saved profile name translated in status: " + hud.Profiles.StatusText);
             Require(settings.CurrentModeLabel.text.Length > 0 && !AeroLoc.ContainsCjk(settings.CurrentModeLabel.text), "Dock state not localized in English");
             Require(settings.GlassHint.text.Length > 0 && !AeroLoc.ContainsCjk(settings.GlassHint.text), "Glass hint not localized in English");
             var systemPanel = settings.transform.Find("SystemSettings") as RectTransform;

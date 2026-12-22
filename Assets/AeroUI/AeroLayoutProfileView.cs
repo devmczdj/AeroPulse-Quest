@@ -16,6 +16,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     public bool KeyboardEscapeMode => KeyboardInputActive || KeyboardOpening;
     public AeroLayoutProfileStore Store { get; private set; }
     public Transform ActiveModalRoot => naming ? namePanel : confirming ? confirmPanel : Picking ? listPanel : null;
+    public string StatusText => stateLabel != null ? stateLabel.text : string.Empty;
 
     PinchHudExperiment owner;
     AeroWidgetCatalog catalog;
