@@ -164,6 +164,7 @@ public class AeroHudSettingsView : MonoBehaviour
             view.ModeOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetFollowMode((HudSoftFollow.FollowMode)index); });
         }
         view.CurrentModeLabel = view.Text(layout, "CurrentDockState", "", new Vector2(-230, 43), new Vector2(496, 36), 22, AeroUiTokens.Secondary);
+        AeroLocalizationRuntime.Exclude(view.CurrentModeLabel);
         view.RecenterButton = view.Button(layout, "RecenterHud", "移到面前", new Vector2(-122, -43), new Vector2(232, 48));
         view.RecenterButton.onClick.AddListener(() => { if (view.owner != null) view.owner.Recenter(); });
         view.EditCardButton = view.Button(layout, "EditCard", "编辑位置", new Vector2(122, -43), new Vector2(232, 48));
@@ -529,8 +530,8 @@ public class AeroHudSettingsView : MonoBehaviour
             }
             Select(ModeOptions, attached ? -1 : (int)owner.Follow.Mode);
             foreach (var mode in ModeOptions) mode.interactable = !attached;
-            CurrentModeLabel.text = owner.Layout.MainAnchor == AeroWindowAnchor.Hand ? "随左手 · 用离手调整" :
-                owner.Layout.MainAnchor == AeroWindowAnchor.View ? "随视野 · 调整远近" : "编辑布局中拖动「远近」调整距离";
+            CurrentModeLabel.text = AeroLoc.T(owner.Layout.MainAnchor == AeroWindowAnchor.Hand ? "随左手 · 用离手调整" :
+                owner.Layout.MainAnchor == AeroWindowAnchor.View ? "随视野 · 调整远近" : "编辑布局中拖动「远近」调整距离");
         }
         Paint();
         AeroUiIcons.RelayoutAll();

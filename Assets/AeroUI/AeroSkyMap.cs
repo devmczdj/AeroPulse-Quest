@@ -17,6 +17,7 @@ public class AeroSkyMap : MonoBehaviour
     public TextMeshProUGUI HeadingLabel { get; private set; }
     static readonly string[] Directions = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
     int shownDegrees = -1, shownStop = -1;
+    bool shownEnglish;
     public AeroSkyGeometry Geometry { get; private set; }
     public float Heading => heading;
     public bool Paused => paused;
@@ -155,13 +156,16 @@ public class AeroSkyMap : MonoBehaviour
     void RefreshHeading(float degrees)
     {
         int rounded = Mathf.RoundToInt(Mathf.Repeat(degrees, 360f)) % 360;
-        if (rounded == shownDegrees && Route.CurrentIndex == shownStop) return;
+        bool english = AeroLoc.IsEnglish;
+        if (rounded == shownDegrees && Route.CurrentIndex == shownStop && english == shownEnglish) return;
         shownDegrees = rounded;
         shownStop = Route.CurrentIndex;
+        shownEnglish = english;
         string leg = Route.NextIndex >= 0
-            ? string.Format(CultureInfo.InvariantCulture, "距 CP{0} {1:0.0} km", Route.NextIndex + 1, Route.Current.NextLegKm)
-            : "已到终点";
-        HeadingLabel.text = $"航向 {rounded:000}° {Directions[((rounded + 22) / 45) % 8]} · {leg}";
+            ? string.Format(CultureInfo.InvariantCulture, english ? "To CP{0} {1:0.0} km" : "距 CP{0} {1:0.0} km", Route.NextIndex + 1, Route.Current.NextLegKm)
+            : (english ? "Destination reached" : "已到终点");
+        string direction = Directions[((rounded + 22) / 45) % 8];
+        HeadingLabel.text = english ? $"Heading {rounded:000}° {direction} · {leg}" : $"航向 {rounded:000}° {direction} · {leg}";
     }
 
     // There is deliberately no hover UI on an environmental sky layer.
