@@ -242,8 +242,8 @@ public class AeroHudSettingsView : MonoBehaviour
         RowCard(system, "LanguageRow", -135, 48);
         RowLabel(system, "LanguageHeading", "语言", -135);
         LanguageOptions = Segmented(system, "Language", new[] { "中文", "English" }, -135, 96, 272);
-        LanguageOptions[0].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.Chinese); Refresh(); });
-        LanguageOptions[1].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.English); Refresh(); });
+        LanguageOptions[0].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.Chinese); Refresh(false); });
+        LanguageOptions[1].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.English); Refresh(false); });
 
         debugPanel = Panel(root, "DebugPanel");
         Text(debugPanel, "DebugTitle", "调试功能", new Vector2(-238, 130), new Vector2(476, 42), 26, AeroUiTokens.Ink);
@@ -478,7 +478,7 @@ public class AeroHudSettingsView : MonoBehaviour
                 }
         if (strip != null) strip.SetSelected(index);
     }
-    public void Refresh()
+    public void Refresh(bool relayout = true)
     {
         if (TabButtons == null) return;
         Select(TabButtons, (int)CurrentTab);
@@ -533,7 +533,7 @@ public class AeroHudSettingsView : MonoBehaviour
                 owner.Layout.MainAnchor == AeroWindowAnchor.View ? "随视野 · 调整远近" : "编辑布局中拖动「远近」调整距离");
         }
         Paint();
-        AeroUiIcons.RelayoutAll();
+        if (relayout) AeroUiIcons.RelayoutAll();
     }
 
     void Update()
