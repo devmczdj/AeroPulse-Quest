@@ -17,9 +17,10 @@
   - **Phase 1 设置行卡片化（2026-12-22，单独提交可回退）**：四页/运动隐退/Debug 设置行统一为 476px 圆角行卡（子行透明度 456px 缩进 20px）；`IconButtonLayout` 左内边距 18/右 16，动作行标题回到 `x=-220`；行控件改为右侧 252px（Sky 行 168px 分段 + 96px 召回不重叠）；Display 改为 Sky +126 / Glass +40 / Opacity -18 / Priority -126 的父子紧凑间距；System 六行统一为 y=+130/+78/+26/-26/-78/-130，碰撞盒改为 `(宽, 高+2)`（System 行高 44 → 碰撞 46，步距 52 零重叠）；修复隐藏的 `CompactPlacementTrack` 幽灵绿条残留；Layout 状态字对齐 `x=-220`；滑块读数宽 76。
   - **设置行细化（2026-12-22，单独提交）**：Glass + 透明度改为同一张 476×92 圆角组卡，中间 1px 分隔线、零间隙；分段控件宽度 252→272（Sky 行 168→180，滑条同步 272），圆角倍率 12→4 改为胶囊圆润样式；滑块读数宽 76。
   - **设置行卡细化 2（2026-12-22，单独提交）**：行卡与整行动作条宽度 476→496（内容页/运动页锚点 106→98，右缘仍留 2px 卡片安全边），行卡圆角倍率 12→5 更圆润；左侧标题/控件左列随之内移到 `x=-230`，分段/滑条右缘统一到 `+232`，Glass 组卡分隔线同步 462px。
+  - **Phase 2 整行布尔开关（2026-12-22，单独提交）**：新增 `AeroToggleSwitch`（60×32 胶囊轨道 + 24px 圆钮，0.12s 缓动）；7 处布尔改为整行可点开关：天空地图、快捷优先、提示音、运动隐退、模拟行进、多路标演示、单眼实验；Sky 开启时行宽 496→376 并留 8px 接 96px 召回按钮；行高加大：Display/Input/Layout/Motion 行卡与动作条 48→56，System 6 行 44→48、y=135/81/27/-27/-81/-135（步距 54），碰撞盒统一 高+2；按钮圆角统一 ppu 5；`AeroSettingsChecks` 7 处布尔断言同步改为整行开关。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
-- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,228,553 字节，SHA-256 `a3cbc90a063684b673741b03168d08e05c928a834eb6c859bb01bc25f6172316`；构建时 Quest 2 未连接，待安装实机验证。
+- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,229,917 字节，SHA-256 `daf66d8f08e0a01f32ed2a926078c4ade875daccafef8e54299d2fe2f917952f`；构建时 Quest 2 未连接，待安装实机验证。
 
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 

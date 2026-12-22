@@ -53,10 +53,14 @@ public static class AeroSettingsChecks
             Preview(s.CurrentTab.ToString());
         }
         Click(v.SettingsButton);Require(v.IsMapOpen&&v.Route.CurrentIndex==route&&title.localPosition==initialTitle,"Return lost route or title position");Click(v.SettingsButton);
-        Click(s.TabButtons[0]);Click(s.SkyOptions[0]);Click(s.SkyOptions[0]);Require(!h.Sky.Visible&&!s.EditSkyButton.gameObject.activeSelf&&h.IsCardOpen,"Explicit sky off cycled");
-        Click(s.SkyOptions[1]);Click(s.SkyOptions[1]);Require(h.Sky.Visible,"Explicit sky on cycled");
-        Require(s.WidgetLibraryButton==null&&s.SkyOptions[0].transform.parent.Find("WidgetLibrary")==null&&
-            s.SkyOptions[0].transform.parent.Find("CompactHeading")==null,
+        Click(s.TabButtons[0]);
+        bool sky0=h.Sky.Visible;
+        Click(s.SkyToggle.Button);Require(h.Sky.Visible!=sky0&&s.EditSkyButton.gameObject.activeSelf==h.Sky.Visible&&h.IsCardOpen,"Sky toggle did not switch");
+        Click(s.SkyToggle.Button);Require(h.Sky.Visible==sky0,"Sky toggle did not restore");
+        if(!h.Sky.Visible)Click(s.SkyToggle.Button);
+        Require(h.Sky.Visible&&s.EditSkyButton.gameObject.activeSelf,"Sky toggle on failed");
+        Require(s.WidgetLibraryButton==null&&s.SkyToggle.Button.transform.parent.Find("WidgetLibrary")==null&&
+            s.SkyToggle.Button.transform.parent.Find("CompactHeading")==null,
             "Display page still duplicates the layout shortcut");
         void InsideCard(Transform target,string label)
         {
@@ -71,40 +75,39 @@ public static class AeroSettingsChecks
         }
         Canvas.ForceUpdateCanvases();
         foreach(var tab in s.TabButtons)InsideCard(tab.transform,"navigation tab");
-        foreach(var option in s.SkyOptions)InsideCard(option.transform,"sky option");
+        InsideCard(s.SkyToggle.Button.transform,"sky toggle");
         InsideCard(s.EditSkyButton.transform,"recall sky");
         foreach(var option in s.GlassModeOptions)InsideCard(option.transform,"glass mode");
         InsideCard(s.GlassTransparencySlider.transform,"glass slider");
         Require(!s.LegacyButton.gameObject.activeInHierarchy,"Demo signs leaked into display settings");
-        foreach(var option in s.ShortcutOptions)InsideCard(option.transform,"shortcut priority");
+        InsideCard(s.ShortcutToggle.Button.transform,"shortcut priority");
         Require(h.Layout.ShortcutInput,"Reset did not enable shortcut priority");
-        Click(s.ShortcutOptions[0]);
+        Click(s.ShortcutToggle.Button);
         Require(!h.Layout.ShortcutFront&&!h.Layout.ShortcutInput,"Shortcut priority stayed on");
-        Click(s.ShortcutOptions[1]);
+        Click(s.ShortcutToggle.Button);
         Require(h.Layout.ShortcutInput,"Input not restored");
 
         v.GetComponent<CanvasGroup>().alpha=1f;
         AeroJourneyCapture.Save("Logs/Preview/0.26-display.png");
         Click(s.TabButtons[3]);Click(s.DebugButton);Fit(s.transform);Preview("Debug");
         Require(!h.ToolsEntry.Lab.SingleEyeControls,"Single eye controls visible by default");
-        Click(s.MonoOptions[1]);Require(h.ToolsEntry.Lab.SingleEyeControls,"No single eye controls");
-        Click(s.MonoOptions[0]);Require(!h.ToolsEntry.Lab.SingleEyeControls,"Single eye controls stayed visible");
+        InsideCard(s.MonoToggle.Button.transform,"mono toggle");
+        Click(s.MonoToggle.Button);Require(h.ToolsEntry.Lab.SingleEyeControls,"No single eye controls");
+        Click(s.MonoToggle.Button);Require(!h.ToolsEntry.Lab.SingleEyeControls,"Single eye controls stayed visible");
         InsideCard(s.LegacyButton.transform,"legacy");
-        Click(s.LegacyButton);Require(v.Route.LegacySigns,"Legacy signs not shown");
-        var toggle=s.LegacyButton.GetComponentInChildren<TextMeshProUGUI>();
-        Require(toggle.text=="关闭多路标演示","Debug toggle missed activation");
+        Click(s.LegacyButton);Require(v.Route.LegacySigns&&s.LegacyToggle.IsOn,"Legacy signs not shown");
         v.Route.SetDestination(Vector2.one);
-        Require(!v.Route.LegacySigns && toggle.text=="开启多路标演示","Palm selection left stale debug action");
+        Require(!v.Route.LegacySigns&&!s.LegacyToggle.IsOn,"Palm selection left stale debug action");
         Preview("DebugSync");
-        Click(s.LegacyButton);Require(v.Route.LegacySigns && !v.Route.Destination.HasValue,"Re-enable demo failed");
-        Click(s.LegacyButton);Require(!v.Route.LegacySigns,"Legacy signs not hidden");
+        Click(s.LegacyButton);Require(v.Route.LegacySigns && !v.Route.Destination.HasValue && s.LegacyToggle.IsOn,"Re-enable demo failed");
+        Click(s.LegacyButton);Require(!v.Route.LegacySigns && !s.LegacyToggle.IsOn,"Legacy signs not hidden");
         Click(s.TabButtons[0]);
         Click(s.GlassModeOptions[1]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Manual,"Manual glass mode did not respond");
         h.SetGlassTransparency(.34f);Require(Mathf.Approximately(h.GlassOpacity.EffectiveTransparency,.34f),"Manual glass slider value not applied");
         Click(s.GlassModeOptions[0]);Require(h.GlassOpacity.Mode==AeroGlassOpacityMode.Auto,"Automatic glass mode did not respond");
         Click(s.TabButtons[2]);Require(s.LayoutPage&&!h.Layout.Editing,"Layout tab did not open layout settings");
         Click(s.MotionButton);
-        Require(s.RetreatOptions[0].gameObject.activeInHierarchy && h.Layout.RetreatEnabled && h.Layout.CatchUp,
+        Require(s.RetreatToggle.Button.gameObject.activeInHierarchy && h.Layout.RetreatEnabled && h.Layout.CatchUp && s.RetreatToggle.IsOn,
             "Motion defaults missing");
         Fit(s.transform); Preview("Motion");
         Require(s.SpeedSlider.BeginInteraction("test"), "Cannot adjust retreat speed");
@@ -112,13 +115,13 @@ public static class AeroSettingsChecks
         s.SpeedSlider.EndInteraction("test");
         Require(Mathf.Approximately(h.Layout.RetreatSpeed,2.5f),"Speed slider did not commit");
         h.Layout.ConfigureMotion(true,1.2f,true);
-        Click(s.RetreatOptions[0]);
-        Require(!h.Layout.RetreatEnabled && !s.SpeedSlider.Button.IsInteractable(), "Disable motion failed");
-        Click(s.RetreatOptions[1]); Click(s.ReturnOptions[0]);
-        Require(!h.Layout.CatchUp, "Fade selection failed");
-        Click(s.ReturnOptions[1]); Click(s.SimulationOptions[1]);
-        Require(h.Layout.SimulatingMotion, "Missing simulated motion");
-        Click(s.SimulationOptions[0]); Click(v.SettingsButton);
+        Click(s.RetreatToggle.Button);
+        Require(!h.Layout.RetreatEnabled && !s.SpeedSlider.Button.IsInteractable() && !s.RetreatToggle.IsOn, "Disable motion failed");
+        Click(s.RetreatToggle.Button); Click(s.ReturnOptions[0]);
+        Require(!h.Layout.CatchUp && s.RetreatToggle.IsOn, "Fade selection failed");
+        Click(s.ReturnOptions[1]); Click(s.SimulationToggle.Button);
+        Require(h.Layout.SimulatingMotion && s.SimulationToggle.IsOn, "Missing simulated motion");
+        Click(s.SimulationToggle.Button); Click(v.SettingsButton);
         Require(!h.Layout.SimulatingMotion && s.ProfilesButton.gameObject.activeInHierarchy,"Motion back failed");
         Click(s.ProfilesButton);
         Require(h.Layout.Editing&&h.Widgets.IsOpen&&h.Widgets.ShowingProfiles,"Layouts shortcut did not open profile selection");
@@ -148,7 +151,7 @@ public static class AeroSettingsChecks
         Click(s.EntryOptions[1]);Click(s.EntryOptions[1]);Require(!h.HandEntry.EnabledForEntry&&!h.Feedback.HandEntryEnabled,"Front entry state/help diverged");
         h.SetHandHeight(.045f);h.SetHandHeight(.045f);Require(Mathf.Approximately(h.HandEntry.HeightOffset,.045f),"Height selection cycled");
         Click(s.TabButtons[3]);Click(s.AboutButton);Fit(s.transform);Preview("About");Click(v.SettingsButton);
-        Click(s.SoundOptions[1]);Require(h.Feedback.SoundEnabled,"Sound selection not bound");Click(s.HelpButton);Require(h.Feedback.Visible&&h.Feedback.Message.Contains("前方"),"Front help teaches hidden hand entry");
+        bool sound0=h.Feedback.SoundEnabled;Click(s.SoundToggle.Button);Require(h.Feedback.SoundEnabled!=sound0,"Sound toggle not bound");Click(s.SoundToggle.Button);Require(h.Feedback.SoundEnabled==sound0,"Sound toggle did not restore");Click(s.HelpButton);Require(h.Feedback.Visible&&h.Feedback.Message.Contains("前方"),"Front help teaches hidden hand entry");
         Click(s.TabButtons[2]);Click(s.ModeOptions[2]);var fixedPosition=v.transform.position;c.transform.position+=new Vector3(.2f,0,0);
         h.SetPanelDistance(h.Follow.Distance);Require(Vector3.Distance(fixedPosition,v.transform.position)<.001f&&h.Layout.MainAnchor==AeroWindowAnchor.World,"Same distance silently recalled fixed window");
         Click(s.ModeOptions[1]);h.SetPanelDistance(2.2f);Require(h.Follow.Mode==HudSoftFollow.FollowMode.Quick&&Mathf.Approximately(h.Follow.Distance,2.2f),"Explicit follow/distance not applied");

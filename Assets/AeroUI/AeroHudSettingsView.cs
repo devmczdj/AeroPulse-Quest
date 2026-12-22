@@ -11,14 +11,15 @@ public class AeroHudSettingsView : MonoBehaviour
     public SettingsTab CurrentTab { get; private set; }
     public bool LayoutPage => CurrentTab == SettingsTab.Layout;
     public bool ResetConfirmationOpen { get; private set; }
-    public UnityEngine.UI.Button[] TabButtons, SkyOptions, CompactOptions, EntryOptions,
-        HeightOptions, ModeOptions, SoundOptions, GlassModeOptions, RightShortcutButtons;
+    public UnityEngine.UI.Button[] TabButtons, CompactOptions, EntryOptions,
+        HeightOptions, ModeOptions, GlassModeOptions, RightShortcutButtons;
     TextMeshProUGUI rightShortcutCount;
     public AeroValueSlider HeightSlider { get; private set; }
     public UnityEngine.UI.Button EditShortcutsButton, DoneShortcutsButton;
     RectTransform shortcutEditor;
     public UnityEngine.UI.Button MotionButton;
-    public UnityEngine.UI.Button[] RetreatOptions, ReturnOptions, SimulationOptions;
+    public UnityEngine.UI.Button[] ReturnOptions;
+    public AeroToggleSwitch SkyToggle, ShortcutToggle, SoundToggle, RetreatToggle, SimulationToggle, MonoToggle, LegacyToggle;
     public AeroValueSlider SpeedSlider;
     RectTransform motion;
     RectTransform detail, systemReset, about, debugPanel, bindings, choices;
@@ -30,9 +31,7 @@ public class AeroHudSettingsView : MonoBehaviour
     int editingGesture;
     static readonly string[] resetNames = { "显示设置", "交互设置", "当前布局", "全部设置", "镜腿键位" };
     static readonly string[] scopes = { "恢复自动透明度和快捷应用优先级。", "恢复手背入口、高度、右手快捷栏和镜腿键位。", "恢复组件显示、位置、大小与跟随方式。", "恢复显示、交互、当前布局及提示音。", "只恢复单击、双击、滑动与长按的默认键位。" };
-    public UnityEngine.UI.Button[] MonoOptions;
     public UnityEngine.UI.Button[] LanguageOptions { get; private set; }
-    public UnityEngine.UI.Button[] ShortcutOptions { get; private set; }
     public AeroValueSlider GlassTransparencySlider { get; private set; }
     public UnityEngine.UI.Button WidgetLibraryButton, HelpButton, ConfirmResetButton, CancelResetButton;
     public TextMeshProUGUI CurrentModeLabel { get; private set; }
@@ -83,11 +82,8 @@ public class AeroHudSettingsView : MonoBehaviour
         foreach (var page in view.pages) page.anchoredPosition = new Vector2(98, -20);
 
         var display = view.pages[0];
-        view.RowCard(display, "SkyRow", 126, 48);
-        view.RowLabel(display, "SkyHeading", "天空地图", 126);
-        view.SkyOptions = view.Segmented(display, "SkyVisible", new[] { "关闭", "开启" }, 126, 38, 180);
-        view.SkyOptions[0].onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(false); view.Refresh(); });
-        view.SkyOptions[1].onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(true); view.Refresh(); });
+        view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56);
+        view.SkyToggle.Button.onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(!view.owner.Sky.Visible); view.Refresh(); });
         view.CompactOptions = view.Options(display, "CompactPlacement", new[] { "隐藏", "左侧", "右侧" }, 65);
         for (int i = 0; i < 3; i++)
         {
@@ -98,14 +94,14 @@ public class AeroHudSettingsView : MonoBehaviour
         view.EditSkyButton = view.Button(display, "RecallSky", "召回", new Vector2(184, 126), new Vector2(96, 44));
         AeroUiIcons.Label(view.EditSkyButton, "rotate-ccw", "召回", 22, 18);
         view.EditSkyButton.onClick.AddListener(() => { if (view.owner != null) view.owner.RecenterSky(); });
-        view.RowCard(display, "GlassGroup", 18, 92);
-        AeroHudView.AddPanelImage(display, "GlassGroupDivider", AeroUiSprites.Pill, new Vector2(1, 16), new Vector2(462, 2), new Color(1f, 1f, 1f, .12f));
+        view.RowCard(display, "GlassGroup", 12, 112);
+        AeroHudView.AddPanelImage(display, "GlassGroupDivider", AeroUiSprites.Pill, new Vector2(1, 12), new Vector2(462, 2), new Color(1f, 1f, 1f, .12f));
         view.RowLabel(display, "GlassModeHeading", "玻璃", 40);
         view.GlassModeOptions = view.Options(display, "GlassMode", new[] { "自动", "手动" }, 40);
         view.GlassModeOptions[0].onClick.AddListener(() => { if (view.owner != null) view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto); view.Refresh(); });
         view.GlassModeOptions[1].onClick.AddListener(() => { if (view.owner != null) view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Manual); view.Refresh(); });
-        view.Text(display, "GlassTransparencyHeading", "透明度", new Vector2(-212, -6), new Vector2(150, 32), 22, AeroUiTokens.Secondary);
-        view.GlassTransparencySlider = AeroValueSlider.Build(display, "GlassTransparencySlider", new Vector2(96, -6),
+        view.Text(display, "GlassTransparencyHeading", "透明度", new Vector2(-212, -16), new Vector2(150, 32), 22, AeroUiTokens.Secondary);
+        view.GlassTransparencySlider = AeroValueSlider.Build(display, "GlassTransparencySlider", new Vector2(96, -16),
             new Vector2(272, 44), .05f, .60f, .22f, .01f, value => Mathf.RoundToInt(value * 100) + "%",
             value => { if (view.owner != null) view.owner.SetGlassTransparency(value); view.Refresh(); });
 
@@ -116,14 +112,14 @@ public class AeroHudSettingsView : MonoBehaviour
             else view.Refresh();
         };
 
-        view.RowCard(display, "ShortcutRow", -126, 48);
-        view.RowLabel(display, "ShortcutHeading", "快捷优先", -126);
-        view.ShortcutOptions = view.Options(display, "ShortcutPriority", new[] { "关闭", "开启" }, -126);
-        view.ShortcutOptions[0].onClick.AddListener(() => { view.owner.Layout.SetShortcutPriority(false, false); view.Refresh(); });
-        view.ShortcutOptions[1].onClick.AddListener(() => { view.owner.Layout.SetShortcutPriority(true, true); view.Refresh(); });
+        view.ShortcutToggle = view.ToggleRow(display, "ShortcutToggle", "快捷优先", -126, 56);
+        view.ShortcutToggle.Button.onClick.AddListener(() => {
+            bool next = !view.owner.Layout.ShortcutInput;
+            view.owner.Layout.SetShortcutPriority(next, next); view.Refresh();
+        });
 
         var input = view.pages[1];
-        view.RowCard(input, "EntryRow", 126, 48);
+        view.RowCard(input, "EntryRow", 126, 56);
         view.RowLabel(input, "EntryHeading", "打开方式", 126);
         view.EntryOptions = view.Options(input, "HandEntryMode", new[] { "手背", "前方" }, 126);
         for (int i = 0; i < view.EntryOptions.Length; i++)
@@ -131,7 +127,7 @@ public class AeroHudSettingsView : MonoBehaviour
             int index = i;
             view.EntryOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetHandEntryMode(index == 0 ? 0 : 2); view.Refresh(); });
         }
-        view.EditShortcutsButton = view.ActionRow(input, "EditRightShortcuts", "", "右手快捷栏", 42, true, 48f);
+        view.EditShortcutsButton = view.ActionRow(input, "EditRightShortcuts", "", "右手快捷栏", 42, true, 56f);
         view.EditShortcutsButton.onClick.AddListener(() => view.ShowDetail(view.shortcutEditor));
         var editor = view.shortcutEditor = AeroHudView.NewRect("ShortcutEditor", root, new Vector2(106, -20), new Vector2(476, 308));
         view.Text(editor, "EditorTitle", "右手快捷栏", new Vector2(-238, 128), new Vector2(200, 36), 24, AeroUiTokens.Ink);
@@ -150,16 +146,16 @@ public class AeroHudSettingsView : MonoBehaviour
             btn.onClick.AddListener(() => view.owner.ToggleRightShortcut(id));
             view.RightShortcutButtons[i] = btn;
         }
-        view.TempleButton = view.ActionRow(input, "EditTemple", "", "镜腿手势", -42, true, 48f);
+        view.TempleButton = view.ActionRow(input, "EditTemple", "", "镜腿手势", -42, true, 56f);
         view.TempleButton.onClick.AddListener(() => view.ShowDetail(view.bindings));
-        view.RowCard(input, "HeightRow", -126, 48);
+        view.RowCard(input, "HeightRow", -126, 56);
         view.RowLabel(input, "HeightHeading", "手背高度", -126);
         view.HeightSlider = AeroValueSlider.Build(input, "HandHeightSlider", new Vector2(96, -126), new Vector2(272, 44),
             .025f, .045f, .035f, .001f, value => Mathf.RoundToInt(value * 1000) + " mm",
             value => { if (view.owner != null) view.owner.SetHandHeight(value); view.Refresh(); });
 
         var layout = view.pages[2];
-        view.RowCard(layout, "FollowRow", 126, 48);
+        view.RowCard(layout, "FollowRow", 126, 56);
         view.RowLabel(layout, "FollowHeading", "跟随方式", 126);
         view.ModeOptions = view.Options(layout, "FollowMode", new[] { "柔和", "快速", "固定" }, 126);
         for (int i = 0; i < 3; i++)
@@ -203,67 +199,62 @@ public class AeroHudSettingsView : MonoBehaviour
     void BuildMotion(Transform root)
     {
         motion = AeroHudView.NewRect("MotionSettings", root, new Vector2(98, -20), new Vector2(496, 430));
-        RowCard(motion, "RetreatRow", 126, 48);
-        RowLabel(motion, "RetreatTitle", "运动隐退", 126);
-        RetreatOptions = Options(motion, "Retreat", new[] { "关闭", "开启" }, 126);
-        RowCard(motion, "SpeedRow", 42, 48);
+        RetreatToggle = ToggleRow(motion, "RetreatToggle", "运动隐退", 126, 56);
+        RetreatToggle.Button.onClick.AddListener(() => {
+            owner.Layout.ConfigureMotion(!owner.Layout.RetreatEnabled, owner.Layout.RetreatSpeed, owner.Layout.CatchUp); Refresh();
+        });
+        RowCard(motion, "SpeedRow", 42, 56);
         RowLabel(motion, "SpeedTitle", "触发速度", 42);
         SpeedSlider = AeroValueSlider.Build(motion, "RetreatSpeed", new Vector2(96, 42), new Vector2(272, 44),
             .6f, 2.5f, 1.2f, .1f, value => value.ToString("F1") + " m/s",
             value => { owner.Layout.ConfigureMotion(true, value, owner.Layout.CatchUp); Refresh(); });
-        RowCard(motion, "ReturnRow", -42, 48);
+        RowCard(motion, "ReturnRow", -42, 56);
         RowLabel(motion, "ReturnTitle", "恢复方式", -42);
         ReturnOptions = Options(motion, "ReturnStyle", new[] { "显示", "追上" }, -42);
-        RowCard(motion, "SimulationRow", -126, 48);
-        RowLabel(motion, "SimulationTitle", "模拟行进", -126);
-        SimulationOptions = Options(motion, "MotionSimulation", new[] { "关闭", "开启" }, -126);
+        SimulationToggle = ToggleRow(motion, "SimulationToggle", "模拟行进", -126, 56);
+        SimulationToggle.Button.onClick.AddListener(() => {
+            owner.Layout.SimulateMotion(!owner.Layout.SimulatingMotion); Refresh();
+        });
         for (int i = 0; i < 2; i++)
         {
             bool on = i == 1;
-            RetreatOptions[i].onClick.AddListener(() => {
-                owner.Layout.ConfigureMotion(on, owner.Layout.RetreatSpeed, owner.Layout.CatchUp); Refresh();
-            });
             ReturnOptions[i].onClick.AddListener(() => {
                 owner.Layout.ConfigureMotion(true, owner.Layout.RetreatSpeed, on); Refresh();
             });
-            SimulationOptions[i].onClick.AddListener(() => { owner.Layout.SimulateMotion(on); Refresh(); });
         }
     }
 
     void BuildSystem(Transform root)
     {
         var system = pages[3];
-        RowCard(system, "SoundRow", 130, 44);
-        RowLabel(system, "SoundHeading", "提示音", 130);
-        SoundOptions = Options(system, "FeedbackSound", new[] { "关闭", "开启" }, 130);
-        SoundOptions[0].onClick.AddListener(() => owner.SetFeedbackSound(false));
-        SoundOptions[1].onClick.AddListener(() => owner.SetFeedbackSound(true));
+        SoundToggle = ToggleRow(system, "FeedbackSoundToggle", "提示音", 135, 48);
+        SoundToggle.Button.onClick.AddListener(() => { owner.SetFeedbackSound(!owner.FeedbackSoundEnabled); Refresh(); });
 
-        HelpButton = ActionRow(system, "InteractionHelp", "", "操作帮助", 78, false);
+        HelpButton = ActionRow(system, "InteractionHelp", "", "操作帮助", 81, false, 48f);
         HelpButton.onClick.AddListener(() => owner.ShowHelp());
-        AboutButton = ActionRow(system, "About", "", "关于 AeroPulse", 26, true);
+        AboutButton = ActionRow(system, "About", "", "关于 AeroPulse", 27, true, 48f);
         AboutButton.onClick.AddListener(() => ShowDetail(about));
-        DebugButton = ActionRow(system, "Debug", "", "调试工具", -26, true);
+        DebugButton = ActionRow(system, "Debug", "", "调试工具", -27, true, 48f);
         DebugButton.onClick.AddListener(() => ShowDetail(debugPanel));
-        ResetButton = ActionRow(system, "ResetHudDefaults", "", "恢复默认设置", -78, true);
+        ResetButton = ActionRow(system, "ResetHudDefaults", "", "恢复默认设置", -81, true, 48f);
         ResetButton.onClick.AddListener(() => ShowDetail(systemReset));
 
-        RowCard(system, "LanguageRow", -130, 44);
-        RowLabel(system, "LanguageHeading", "语言", -130);
-        LanguageOptions = Segmented(system, "Language", new[] { "中文", "English" }, -130, 96, 272);
+        RowCard(system, "LanguageRow", -135, 48);
+        RowLabel(system, "LanguageHeading", "语言", -135);
+        LanguageOptions = Segmented(system, "Language", new[] { "中文", "English" }, -135, 96, 272);
         LanguageOptions[0].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.Chinese); Refresh(); });
         LanguageOptions[1].onClick.AddListener(() => { AeroLoc.SetLanguage(AeroLanguage.English); Refresh(); });
 
         debugPanel = Panel(root, "DebugPanel");
         Text(debugPanel, "DebugTitle", "调试功能", new Vector2(-238, 130), new Vector2(476, 42), 26, AeroUiTokens.Ink);
         Text(debugPanel, "DebugInfo", "显示三个模拟路标并清除标定。\n在掌心地图选点退出演示。", new Vector2(-238, 76), new Vector2(476, 64), 20, AeroUiTokens.Secondary);
-        LegacyButton = Button(debugPanel, "LegacySigns", "多路标演示", new Vector2(0, 6), new Vector2(476, 44));
-        LegacyButton.onClick.AddListener(() => owner.Sky.Route.ToggleLegacy());
-        RowCard(debugPanel, "MonoRow", -95, 44, 476f);
-        RowLabel(debugPanel, "MonoHeading", "单眼实验", -95, -220f);
-        MonoOptions = Segmented(debugPanel, "MonoExperiment", new[] { "关闭", "开启" }, -95, 86, 272);
-        MonoOptions[0].onClick.AddListener(() => { owner.ToolsEntry.Lab.ShowSingleEyeControls(false); Refresh(); });
-        MonoOptions[1].onClick.AddListener(() => { owner.ToolsEntry.Lab.ShowSingleEyeControls(true); Refresh(); });
+        LegacyToggle = ToggleRow(debugPanel, "LegacySigns", "多路标演示", 6, 48, 476f);
+        LegacyButton = LegacyToggle.Button;
+        LegacyToggle.Button.onClick.AddListener(() => { owner.Sky.Route.ToggleLegacy(); Refresh(); });
+        MonoToggle = ToggleRow(debugPanel, "MonoToggle", "单眼实验", -95, 48, 476f);
+        MonoToggle.Button.onClick.AddListener(() => {
+            owner.ToolsEntry.Lab.ShowSingleEyeControls(!owner.ToolsEntry.Lab.SingleEyeControls); Refresh();
+        });
 
         about = Panel(root, "AboutPanel");
         Text(about, "Product", "AeroPulse", new Vector2(-238, 105), new Vector2(476, 42), 30, AeroUiTokens.Ink);
@@ -344,6 +335,20 @@ public class AeroHudSettingsView : MonoBehaviour
         return button;
     }
 
+    AeroToggleSwitch ToggleRow(Transform parent, string name, string label, float y, float height, float width = 496f, float centerX = 0f)
+    {
+        var button = Button(parent, name, "", new Vector2(centerX, y), new Vector2(width, height), false, 22);
+        AeroUiIcons.Row(button, "", label, 22, false);
+        var sprite = Resources.Load<Sprite>("JetStyle/RoundedRect");
+        var track = AeroHudView.AddPanelImage(button.transform, "SwitchTrack", sprite, Vector2.zero, new Vector2(60f, 32f), new Color(.24f, .30f, .30f, 1f));
+        track.type = UnityEngine.UI.Image.Type.Sliced; track.pixelsPerUnitMultiplier = 4f; track.raycastTarget = false;
+        var knob = AeroHudView.AddPanelImage(track.transform, "SwitchKnob", AeroUiSprites.Dot, Vector2.zero, new Vector2(24f, 24f), AeroUiTokens.Ink);
+        knob.raycastTarget = false;
+        var toggle = button.gameObject.AddComponent<AeroToggleSwitch>();
+        toggle.Configure(button, track, knob, width * .5f - 46f);
+        return toggle;
+    }
+
     RectTransform RowCard(Transform parent, string name, float y, float height, float width = 496f, float centerX = 0f)
     {
         var card = AeroHudView.NewRect(name + "Card", parent, new Vector2(centerX, y), new Vector2(width, height));
@@ -363,6 +368,7 @@ public class AeroHudSettingsView : MonoBehaviour
         var fill = button.GetComponent<UnityEngine.UI.Image>();
         var caption = button.GetComponentInChildren<TextMeshProUGUI>();
         caption.font = AeroUiFonts.Interface; caption.fontSize = fontSize; caption.characterSpacing = 0;
+        if (!navigation) fill.pixelsPerUnitMultiplier = 5f;
         if (clearFill) { fill.sprite = null; fill.color = Color.clear; }
         controls.Add(new Control { Button = button, Fill = fill, Label = caption, Navigation = navigation, Strip = strip });
         return button;
@@ -478,16 +484,19 @@ public class AeroHudSettingsView : MonoBehaviour
         Select(TabButtons, (int)CurrentTab);
         if (owner != null)
         {
-            foreach (var control in controls)
-                if (control.Button == LegacyButton)
-                {
-                    control.Selected = owner.Sky.Route.LegacySigns;
-                    control.Label.text = control.Selected ? "关闭多路标演示" : "开启多路标演示";
-                }
-            Select(ShortcutOptions, owner.Layout.ShortcutInput ? 1 : 0);
-            EditSkyButton.gameObject.SetActive(owner.Sky.Visible);
-            if (owner.ToolsEntry?.Lab != null) Select(MonoOptions, owner.ToolsEntry.Lab.SingleEyeControls ? 1 : 0);
-            Select(SkyOptions, owner.Sky.Visible ? 1 : 0);
+            bool skyVisible = owner.Sky.Visible;
+            EditSkyButton.gameObject.SetActive(skyVisible);
+            var skyRect = (RectTransform)SkyToggle.Button.transform;
+            float skyWidth = skyVisible ? 376f : 496f;
+            skyRect.sizeDelta = new Vector2(skyWidth, 56f);
+            skyRect.anchoredPosition = new Vector2(skyVisible ? -60f : 0f, 126f);
+            SkyToggle.Button.GetComponent<BoxCollider>().size = new Vector3(skyWidth, 58f, 8f);
+            SkyToggle.SetTrackX(skyWidth * .5f - 46f);
+            SkyToggle.Set(skyVisible);
+            ShortcutToggle.Set(owner.Layout.ShortcutInput);
+            SoundToggle.Set(owner.FeedbackSoundEnabled);
+            if (owner.ToolsEntry?.Lab != null) MonoToggle.Set(owner.ToolsEntry.Lab.SingleEyeControls);
+            if (LegacyToggle != null) LegacyToggle.Set(owner.Sky.Route.LegacySigns);
             Select(CompactOptions, (int)owner.Compact.Side);
             Select(EntryOptions, owner.HandEntry.EnabledForEntry ? 0 : 1);
             if (detail == bindings)
@@ -505,7 +514,6 @@ public class AeroHudSettingsView : MonoBehaviour
                 if (EditShortcutsButton != null) AeroUiIcons.SetSummary(EditShortcutsButton, $"{owner.ToolsEntry.PinnedShortcuts.Count}/6");
             }
             HeightSlider.SetValueWithoutNotify(owner.HandEntry.HeightOffset);
-            Select(SoundOptions, owner.FeedbackSoundEnabled ? 1 : 0);
             if (LanguageOptions != null) Select(LanguageOptions, AeroLoc.IsEnglish ? 1 : 0);
             if (owner.GlassOpacity != null)
             {
@@ -516,13 +524,13 @@ public class AeroHudSettingsView : MonoBehaviour
             if (detail == motion)
             {
                 var layout = owner.Layout;
-                Select(RetreatOptions, layout.RetreatEnabled ? 1 : 0);
+                RetreatToggle.Set(layout.RetreatEnabled);
+                SimulationToggle.Set(layout.SimulatingMotion);
+                SimulationToggle.SetInteractable(layout.RetreatEnabled);
                 Select(ReturnOptions, layout.CatchUp ? 1 : 0);
-                Select(SimulationOptions, layout.SimulatingMotion ? 1 : 0);
                 SpeedSlider.SetValueWithoutNotify(layout.RetreatSpeed);
                 SpeedSlider.SetInteractable(layout.RetreatEnabled);
                 foreach (var button in ReturnOptions) button.interactable = layout.RetreatEnabled;
-                foreach (var button in SimulationOptions) button.interactable = layout.RetreatEnabled;
             }
             Select(ModeOptions, attached ? -1 : (int)owner.Follow.Mode);
             foreach (var mode in ModeOptions) mode.interactable = !attached;
