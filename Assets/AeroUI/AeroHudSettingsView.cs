@@ -83,12 +83,12 @@ public class AeroHudSettingsView : MonoBehaviour
 
         var display = view.pages[0];
         view.SkyToggle = view.ToggleRow(display, "SkyToggle", "天空地图", 126, 56, 376f, -60f);
-        view.SkyToggle.Button.onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(!view.owner.Sky.Visible); view.Refresh(); });
+        view.SkyToggle.Button.onClick.AddListener(() => { if (view.owner != null) view.owner.SetSkyVisible(!view.owner.Sky.Visible); });
         view.CompactOptions = view.Options(display, "CompactPlacement", new[] { "隐藏", "左侧", "右侧" }, 65);
         for (int i = 0; i < 3; i++)
         {
             int index = i;
-            view.CompactOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetCompactPlacement((AeroCompactHud.Placement)index); view.Refresh(); });
+            view.CompactOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetCompactPlacement((AeroCompactHud.Placement)index); });
         }
         view.CompactOptions[0].transform.parent.gameObject.SetActive(false);
         view.EditSkyButton = view.Button(display, "RecallSky", "召回", new Vector2(184, 126), new Vector2(96, 44));
@@ -98,12 +98,12 @@ public class AeroHudSettingsView : MonoBehaviour
         AeroHudView.AddPanelImage(display, "GlassGroupDivider", AeroUiSprites.Pill, new Vector2(1, 12), new Vector2(462, 2), new Color(1f, 1f, 1f, .12f));
         view.RowLabel(display, "GlassModeHeading", "玻璃", 40);
         view.GlassModeOptions = view.Options(display, "GlassMode", new[] { "自动", "手动" }, 40);
-        view.GlassModeOptions[0].onClick.AddListener(() => { if (view.owner != null) view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto); view.Refresh(); });
-        view.GlassModeOptions[1].onClick.AddListener(() => { if (view.owner != null) view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Manual); view.Refresh(); });
+        view.GlassModeOptions[0].onClick.AddListener(() => { if (view.owner != null) view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Auto); });
+        view.GlassModeOptions[1].onClick.AddListener(() => { if (view.owner != null) view.owner.SetGlassOpacityMode(AeroGlassOpacityMode.Manual); });
         view.Text(display, "GlassTransparencyHeading", "透明度", new Vector2(-212, -16), new Vector2(150, 32), 22, AeroUiTokens.Secondary);
         view.GlassTransparencySlider = AeroValueSlider.Build(display, "GlassTransparencySlider", new Vector2(96, -16),
             new Vector2(272, 44), .05f, .60f, .22f, .01f, value => Mathf.RoundToInt(value * 100) + "%",
-            value => { if (view.owner != null) view.owner.SetGlassTransparency(value); view.Refresh(); });
+            value => { if (view.owner != null) view.owner.SetGlassTransparency(value); });
 
         view.GlassTransparencySlider.Preview = value => {
             if (view.owner == null || view.owner.GlassOpacity == null) return;
@@ -125,7 +125,7 @@ public class AeroHudSettingsView : MonoBehaviour
         for (int i = 0; i < view.EntryOptions.Length; i++)
         {
             int index = i;
-            view.EntryOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetHandEntryMode(index == 0 ? 0 : 2); view.Refresh(); });
+            view.EntryOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetHandEntryMode(index == 0 ? 0 : 2); });
         }
         view.EditShortcutsButton = view.ActionRow(input, "EditRightShortcuts", "", "右手快捷栏", 42, true, 56f);
         view.EditShortcutsButton.onClick.AddListener(() => view.ShowDetail(view.shortcutEditor));
@@ -152,7 +152,7 @@ public class AeroHudSettingsView : MonoBehaviour
         view.RowLabel(input, "HeightHeading", "手背高度", -126);
         view.HeightSlider = AeroValueSlider.Build(input, "HandHeightSlider", new Vector2(96, -126), new Vector2(272, 44),
             .025f, .045f, .035f, .001f, value => Mathf.RoundToInt(value * 1000) + " mm",
-            value => { if (view.owner != null) view.owner.SetHandHeight(value); view.Refresh(); });
+            value => { if (view.owner != null) view.owner.SetHandHeight(value); });
 
         var layout = view.pages[2];
         view.RowCard(layout, "FollowRow", 126, 56);
@@ -161,11 +161,11 @@ public class AeroHudSettingsView : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             int index = i;
-            view.ModeOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetFollowMode((HudSoftFollow.FollowMode)index); view.Refresh(); });
+            view.ModeOptions[i].onClick.AddListener(() => { if (view.owner != null) view.owner.SetFollowMode((HudSoftFollow.FollowMode)index); });
         }
         view.CurrentModeLabel = view.Text(layout, "CurrentDockState", "", new Vector2(-230, 43), new Vector2(496, 36), 22, AeroUiTokens.Secondary);
         view.RecenterButton = view.Button(layout, "RecenterHud", "移到面前", new Vector2(-122, -43), new Vector2(232, 48));
-        view.RecenterButton.onClick.AddListener(() => { if (view.owner != null) view.owner.Recenter(); view.Refresh(); });
+        view.RecenterButton.onClick.AddListener(() => { if (view.owner != null) view.owner.Recenter(); });
         view.EditCardButton = view.Button(layout, "EditCard", "编辑位置", new Vector2(122, -43), new Vector2(232, 48));
         view.EditCardButton.onClick.AddListener(() => { if (view.owner != null) view.owner.Layout.BeginEdit(false); });
 
@@ -228,7 +228,7 @@ public class AeroHudSettingsView : MonoBehaviour
     {
         var system = pages[3];
         SoundToggle = ToggleRow(system, "FeedbackSoundToggle", "提示音", 135, 48);
-        SoundToggle.Button.onClick.AddListener(() => { owner.SetFeedbackSound(!owner.FeedbackSoundEnabled); Refresh(); });
+        SoundToggle.Button.onClick.AddListener(() => { owner.SetFeedbackSound(!owner.FeedbackSoundEnabled); });
 
         HelpButton = ActionRow(system, "InteractionHelp", "", "操作帮助", 81, false, 48f);
         HelpButton.onClick.AddListener(() => owner.ShowHelp());
