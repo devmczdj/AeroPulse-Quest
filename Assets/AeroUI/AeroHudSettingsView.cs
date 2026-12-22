@@ -112,7 +112,7 @@ public class AeroHudSettingsView : MonoBehaviour
             else view.Refresh();
         };
 
-        view.ShortcutToggle = view.ToggleRow(display, "ShortcutToggle", "快捷优先", -126, 56);
+        view.ShortcutToggle = view.ToggleRow(display, "ShortcutToggle", "快捷窗口置顶", -126, 56);
         view.ShortcutToggle.Button.onClick.AddListener(() => {
             bool next = !view.owner.Layout.ShortcutInput;
             view.owner.Layout.SetShortcutPriority(next, next); view.Refresh();
