@@ -5,10 +5,10 @@ Run from the project root:
     python3 Tools/07_capture_ui_matrix.py
 
 Outputs PNGs and manifest.json under Logs/Matrix. Snapshots and restores the
-Editor's PlayerPrefs and layout-profile file in a try/finally, drives the real
-runtime UI through public buttons/methods, and steps animations deterministically.
+Editor's PlayerPrefs in a try/finally, uses a disposable profile store for
+profile captures (never deletes the real layout-profiles-v1.json), and captures
+animation early/late frames inside one Unity call.
 """
-import glob
 import json
 import os
 import plistlib
@@ -17,7 +17,9 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Logs", "Matrix")
+TMP_PROFILES = os.path.join(OUT, "_tmp-profiles.json")
 UNITY = "unity"
+PLIST = os.path.expanduser("~/Library/Preferences/unity.three.AeroPulse Glass Lab.plist")
 
 
 def run(args, timeout=90):
@@ -54,19 +56,12 @@ def wait_ready():
     raise RuntimeError("Play Mode HUD not ready")
 
 
-def prefs_plist():
-    matches = glob.glob(os.path.expanduser("~/Library/Preferences/unity.*AeroPulse*Glass*.plist"))
-    if not matches:
-        raise RuntimeError("AeroPulse Editor PlayerPrefs plist not found")
-    return matches[0]
-
-
 def escape(s):
     return str(s).replace("\\", "\\\\").replace('"', '\\"')
 
 
 def restore_prefs_code(data):
-    parts = []
+    parts = ['PlayerPrefs.DeleteAll();']
     for k, v in data.items():
         key = escape(k)
         if isinstance(v, bool):
@@ -83,22 +78,18 @@ def restore_prefs_code(data):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    plist_path = prefs_plist()
-    with open(plist_path, "rb") as f:
+    if not os.path.isfile(PLIST):
+        raise RuntimeError("Editor PlayerPrefs plist not found: " + PLIST)
+    with open(PLIST, "rb") as f:
         prefs_snapshot = plistlib.load(f)
     original_lang = "en" if prefs_snapshot.get("AeroPulse.Language") == "en" else "zh"
     manifest = {"languages": {}, "dynamic": []}
     started = False
-    profile_path = ""
-    profile_backup = None
+    restore_error = None
     try:
         run([UNITY, "command", "editor.playmode", "start", "--project-path", ROOT, "--timeout", "30"])
         started = True
         wait_ready()
-        profile_path = ev('Application.persistentDataPath + "/layout-profiles-v1.json"')
-        if os.path.exists(profile_path):
-            with open(profile_path, "rb") as f:
-                profile_backup = f.read()
         ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
            'var c=Camera.main; var v=h.Follow.GetComponent<AeroHudView>(); '
            'c.transform.SetPositionAndRotation(new Vector3(0,1.6f,0),Quaternion.identity); '
@@ -148,20 +139,20 @@ def main():
                'var s=v.SettingsView; h.OpenLayoutProfiles(); s.FinishMotionForChecks(); "profiles"')
             files.append(save(lang, "10-profiles"))
             ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var v=h.Follow.GetComponent<AeroHudView>(); '
-               'h.Layout.EndEdit(); if(!v.IsSettingsOpen) v.ToggleSettings(); "closeProfiles"')
-            ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
-               f'if(System.IO.File.Exists("{escape(profile_path)}")) System.IO.File.Delete("{escape(profile_path)}"); '
-               'h.Profiles.ReloadStoreForChecks(); h.Layout.BeginEdit(false); '
-               'h.Profiles.SaveAs("这是一个很长的布局档案名称用于测试溢出"); h.Layout.EndEdit(); '
-               'h.OpenLayoutProfiles(); "profileLong"')
+               'h.Layout.EndEdit(); if(!v.IsSettingsOpen) v.ToggleSettings(); '
+               f'AeroMatrixProfileStore.Begin("{escape(TMP_PROFILES)}"); '
+               'var h2=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
+               'h2.Profiles.ReloadStoreForChecks(); h2.Layout.BeginEdit(false); '
+               'h2.Profiles.SaveAs("这是一个很长的布局档案名称用于测试溢出"); h2.Layout.EndEdit(); '
+               'h2.OpenLayoutProfiles(); "profileLong"')
             files.append(save(lang, "10b-profiles-long"))
             ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var v=h.Follow.GetComponent<AeroHudView>(); '
                'h.Layout.EndEdit(); if(!v.IsSettingsOpen) v.ToggleSettings(); '
-               f'if(System.IO.File.Exists("{escape(profile_path)}")) System.IO.File.Delete("{escape(profile_path)}"); '
+               f'if(System.IO.File.Exists("{escape(TMP_PROFILES)}")) System.IO.File.Delete("{escape(TMP_PROFILES)}"); '
                'h.Profiles.ReloadStoreForChecks(); h.OpenLayoutProfiles(); "profileEmpty"')
             files.append(save(lang, "10c-profiles-empty"))
             ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var v=h.Follow.GetComponent<AeroHudView>(); '
-               'h.Layout.EndEdit(); if(!v.IsSettingsOpen) v.ToggleSettings(); var s=v.SettingsView; '
+               'h.Layout.EndEdit(); AeroMatrixProfileStore.End(); if(!v.IsSettingsOpen) v.ToggleSettings(); var s=v.SettingsView; '
                's.SelectTab((AeroHudSettingsView.SettingsTab)2); s.FinishMotionForChecks(); s.MotionButton.onClick.Invoke(); s.FinishMotionForChecks(); "motion"')
             files.append(save(lang, "11-motion-on"))
             ev('var v=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>().Follow.GetComponent<AeroHudView>(); '
@@ -192,34 +183,41 @@ def main():
             ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
                'var b=h.Layout.WidgetRoot("zoom").transform.Find("ZoomFreeze")?.GetComponent<UnityEngine.UI.Button>(); '
                'if(b!=null&&b.interactable) b.onClick.Invoke(); if(h.Layout.WidgetRoot("zoom").gameObject.activeSelf) h.ToggleDailyWidget("zoom"); "teleclose"')
-            ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); h.ToolsEntry.Lab.Toggle(); "eye"')
-            files.append(save(lang, "17-eyeview"))
-            ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
-               'h.ToolsEntry.Lab.Field.SetValueWithoutNotify(180f); "eyewide"')
-            files.append(save(lang, "17b-eyeview-wide"))
+            ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var lab=h.ToolsEntry.Lab; '
+               'lab.Toggle(); lab.Choose(2); "eye"')
+            for deg, name in ((45, "17-eyeview-45"), (90, "17b-eyeview-90"), (135, "17c-eyeview-135"), (180, "17d-eyeview-180")):
+                ev(f'var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); '
+                   f'h.ToolsEntry.Lab.Field.SetValueWithoutNotify({deg}f); "eyefov"')
+                files.append(save(lang, name))
             ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); h.ToolsEntry.Lab.Hide(); "eyeclose"')
             manifest["languages"][lang] = files
 
-        # Deterministic dynamic frames: step the real components instead of sleeping across RPCs.
+        # Deterministic dynamic frames: trigger, step, and capture inside ONE Unity call.
         ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var v=h.Follow.GetComponent<AeroHudView>(); '
            'AeroLoc.SetLanguage(AeroLanguage.Chinese); if(!v.IsSettingsOpen) v.ToggleSettings(); var s=v.SettingsView; '
            'h.SetSkyVisible(true); h.SetGlassOpacityMode(AeroGlassOpacityMode.Auto); '
            's.SelectTab((AeroHudSettingsView.SettingsTab)0); s.FinishMotionForChecks(); "dynsetup"')
-        for early, late, setup, late_setup in (
+        for early, late, trigger, step, finish in (
             ("20-dynamic-toggle-early", "21-dynamic-toggle-late",
-             'var s=v.SettingsView; s.SkyToggle.Button.onClick.Invoke(); s.SkyToggle.StepForChecks(.06f);',
-             's.SkyToggle.StepForChecks(.2f);'),
+             's.SkyToggle.Button.onClick.Invoke();', 's.SkyToggle.StepForChecks(.06f);', 's.SkyToggle.StepForChecks(.2f);'),
             ("22-dynamic-segment-early", "23-dynamic-segment-late",
-             'var s=v.SettingsView; s.GlassModeOptions[1].onClick.Invoke(); s.GlassModeOptions[0].GetComponentInParent<AeroSegmentedControl>().StepForChecks(.06f);',
+             's.GlassModeOptions[1].onClick.Invoke();', 's.GlassModeOptions[0].GetComponentInParent<AeroSegmentedControl>().StepForChecks(.06f);',
              's.GlassModeOptions[0].GetComponentInParent<AeroSegmentedControl>().StepForChecks(.2f);'),
             ("24-dynamic-page-early", "25-dynamic-page-late",
-             'var s=v.SettingsView; s.SelectTab((AeroHudSettingsView.SettingsTab)1); s.StepFadeForChecks(.06f);',
-             's.StepFadeForChecks(.2f);'),
+             's.SelectTab((AeroHudSettingsView.SettingsTab)1);', 's.StepFadeForChecks(.06f);', 's.StepFadeForChecks(.2f);'),
         ):
-            ev('var v=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>().Follow.GetComponent<AeroHudView>(); ' + setup)
-            manifest["dynamic"].append(save("zh", early))
-            ev('var v=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>().Follow.GetComponent<AeroHudView>(); var s=v.SettingsView; ' + late_setup)
-            manifest["dynamic"].append(save("zh", late))
+            pe = os.path.join(OUT, "zh", early + ".png").replace(os.sep, "/")
+            pl = os.path.join(OUT, "zh", late + ".png").replace(os.sep, "/")
+            os.makedirs(os.path.dirname(pe), exist_ok=True)
+            ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var v=h.Follow.GetComponent<AeroHudView>(); '
+               'var s=v.SettingsView; ' + trigger + ' ' + step +
+               f' AeroJourneyCapture.Save("{pe}"); ' + finish +
+               f' AeroJourneyCapture.Save("{pl}"); "dynok"')
+            for p in (pe, pl):
+                if not os.path.exists(p):
+                    raise RuntimeError("capture missing: " + p)
+            manifest["dynamic"].append(os.path.relpath(pe, ROOT))
+            manifest["dynamic"].append(os.path.relpath(pl, ROOT))
 
         ev('var h=UnityEngine.Object.FindAnyObjectByType<PinchHudExperiment>(); var v=h.Follow.GetComponent<AeroHudView>(); '
            'if(v.IsSettingsOpen) v.ToggleSettings(); h.HandEntry.enabled=true; h.DirectInputForChecks=false; "runtime"')
@@ -228,22 +226,26 @@ def main():
             ev(restore_prefs_code(prefs_snapshot))
             ev(f'AeroLoc.SetLanguage(AeroLanguage.{"Chinese" if original_lang == "zh" else "English"}); "langrestore"')
         except Exception as e:
-            print("restore warning:", e)
+            restore_error = e
+        try:
+            ev('AeroMatrixProfileStore.End(); "endprofiles"')
+        except Exception as e:
+            if restore_error is None:
+                restore_error = e
         if started:
             try:
                 run([UNITY, "command", "editor.playmode", "stop", "--project-path", ROOT, "--timeout", "20"])
             except Exception as e:
-                print("stop warning:", e)
-        if profile_path:
+                if restore_error is None:
+                    restore_error = e
+        if os.path.exists(TMP_PROFILES):
             try:
-                if profile_backup is not None:
-                    os.makedirs(os.path.dirname(profile_path), exist_ok=True)
-                    with open(profile_path, "wb") as f:
-                        f.write(profile_backup)
-                elif os.path.exists(profile_path):
-                    os.remove(profile_path)
+                os.remove(TMP_PROFILES)
             except Exception as e:
-                print("profile restore warning:", e)
+                if restore_error is None:
+                    restore_error = e
+    if restore_error is not None:
+        raise RuntimeError("matrix restore failed: " + str(restore_error))
     with open(os.path.join(OUT, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     total = sum(len(v) for v in manifest["languages"].values()) + len(manifest["dynamic"])
