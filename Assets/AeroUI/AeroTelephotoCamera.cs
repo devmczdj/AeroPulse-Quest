@@ -285,8 +285,6 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         });
         lockCaption = lockButton.GetComponentInChildren<TextMeshProUGUI>();
         lockCaption.fontSize = 15;
-        AeroLocalizationRuntime.Exclude(caption);
-        AeroLocalizationRuntime.Exclude(lockCaption);
         AeroUiIcons.Apply(lockButton, "crosshair", 22);
         TopCloseButton = AeroDemoCards.Action(transform, "ZoomTopClose", "关闭", new Vector2(182, 116), new Vector2(44, 38), () => {});
         TopCloseButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
@@ -306,6 +304,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
     {
         RenderPipelineManager.endCameraRendering += FrameRendered;
         AeroLoc.Changed += OnLanguageChanged;
+        if (canvas != null) RefreshState();
     }
     void OnLanguageChanged() { if (caption != null) RefreshState(); }
 
