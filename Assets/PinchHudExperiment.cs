@@ -502,8 +502,9 @@ public class PinchHudExperiment : MonoBehaviour
     public void SetGlassTransparency(float value)
     {
         if(GlassOpacity==null)return;
+        bool wasAuto=GlassOpacity.Mode==AeroGlassOpacityMode.Auto;
         GlassOpacity.SetManualTransparency(value);
-        RefreshSettings($"玻璃透明度已设为{Mathf.RoundToInt(GlassOpacity.EffectiveTransparency*100f)}%");
+        RefreshSettings(wasAuto?"玻璃透明度已切换为手动":$"玻璃透明度已设为{Mathf.RoundToInt(GlassOpacity.EffectiveTransparency*100f)}%");
     }
 
     public void OpenDataFromShortcut() { if(!IsCardOpen)OpenFromHand();hudView.ShowMap(false); }

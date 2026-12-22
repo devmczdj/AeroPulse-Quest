@@ -26,6 +26,7 @@
   - **测试语言隔离（2026-12-22，单独提交）**：`AeroSettingsChecks` 开始时保存当前语言并固定为中文，结束在 `finally` 恢复，避免用户英文偏好导致中文文案断言受执行顺序影响。
   - **主卡底栏关闭键测试（2026-12-22，单独提交）**：`AeroV0251Checks` 检查主卡 ChromeBar 展开时 `MainBarClose` 出现且可交互，收起后隐藏。
   - **直接本地化语言修复（2026-12-22，单独提交）**：`AeroLoc.L` 按当前语言返回原文/英文；修正设置页状态文案在中文模式下被误返回英文的问题。
+  - **透明度自动转手动提示（2026-12-22，单独提交）**：在自动模式下拖动透明度滑条时反馈「玻璃透明度已切换为手动」，避免数值变化但模式静默改变。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
 - Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,233,565 字节，SHA-256 `463cd7751bb8826c704c4811843ea5738a5545f1d6863510107e0cd7db15b74d`；构建时 Quest 2 未连接，待安装实机验证。
