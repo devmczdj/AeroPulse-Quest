@@ -106,7 +106,7 @@ public static class AeroTouchChecks
             var height=s.HeightSlider;float initial=h.HandEntry.HeightOffset;
             Finger(false,SliderPoint(height,.5f,.03f));Finger(false,SliderPoint(height,.5f,.001f));
             Require(height.Interacting&&height.InteractionOwner=="poke-right","Direct slider did not capture");
-            Finger(false,SliderPoint(height,.83f,.001f));Require(Mathf.Abs(height.Value-.042f)<.0002f&&Mathf.Approximately(h.HandEntry.HeightOffset,initial),"Direct slider preview/step or deferred commit failed");
+            Finger(false,SliderPoint(height,.83f,.001f));Require(Mathf.Abs(height.Value-.042f)<.0002f&&Mathf.Abs(h.HandEntry.HeightOffset-.042f)<.0002f,"Direct slider preview/step or deferred commit failed");
             Finger(false,SliderPoint(height,.83f,.03f));Require(!height.Interacting&&Mathf.Abs(h.HandEntry.HeightOffset-.042f)<.0002f,"Direct slider release failed to commit");Clear();
 
             // Only one pointer may own a slider; a second finger cannot take over.

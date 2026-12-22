@@ -121,6 +121,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         Field=AeroValueSlider.Build(Panel,"Field",new Vector2(0,-84),new Vector2(480,40),30,180,45,1,
             x=>x<=90.5f?$"{x:0}° · {1f/Mathf.Tan(x*.5f*Mathf.Deg2Rad):0.0}×":$"{x:0}° 广角",
             v=>{if(Selected>=0)remaining=TimeoutSeconds;UpdateCollapsedLabel();Refresh();});
+        Field.Preview=value=>{if(Selected>=0)remaining=TimeoutSeconds;Field.RefreshLabel();UpdateCollapsedLabel();Refresh();};
         CollapsedPill=CanvasAt("LabCollapsed",new Vector2(118,44),.0008f);
         CollapsedPill.localPosition=new Vector3(.26f,-.26f,.85f);
         ExpandButton=AeroDemoCards.Action(CollapsedPill,"ExpandLab","45°",Vector2.zero,new Vector2(118,44),Expand);

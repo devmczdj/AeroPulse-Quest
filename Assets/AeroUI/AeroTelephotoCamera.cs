@@ -293,6 +293,7 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         AeroUiIcons.Apply(TopCloseButton, "close", 22);
         ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(16,-109),new Vector2(204,40),
             1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
+        ZoomSlider.Preview = value => SetMagnification(value ?? ZoomSlider.Value);
         var value = (RectTransform)ZoomSlider.transform.Find("Value");
         value.sizeDelta = new Vector2(64,32);
         value.anchoredPosition = new Vector2(110,-6);

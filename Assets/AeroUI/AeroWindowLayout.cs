@@ -1280,11 +1280,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     readonly float[] headTimes = new float[16];
     int headCount, headWrite;
 
-    public void ConfigureMotion(bool enabled, float threshold, bool chase)
+    public void ConfigureMotion(bool enabled, float threshold, bool chase, bool persist = true)
     {
         RetreatEnabled = enabled;
         RetreatSpeed = Mathf.Clamp(threshold, .6f, 2.5f);
         CatchUp = chase;
+        if (!persist) return;
         PlayerPrefs.SetInt(RetreatKey, enabled ? 1 : 0);
         PlayerPrefs.SetFloat(RetreatKey + ".Speed", RetreatSpeed);
         PlayerPrefs.SetInt(RetreatKey + ".Chase", chase ? 1 : 0);

@@ -49,7 +49,6 @@ public static class AeroLocalizationChecks
             hud.Profiles.Refresh();
             Require(hud.Profiles.StatusText == "Saved and enabled 配速", "Saved profile name translated in status: " + hud.Profiles.StatusText);
             Require(settings.CurrentModeLabel.text.Length > 0 && !AeroLoc.ContainsCjk(settings.CurrentModeLabel.text), "Dock state not localized in English");
-            Require(settings.GlassHint.text.Length > 0 && !AeroLoc.ContainsCjk(settings.GlassHint.text), "Glass hint not localized in English");
             var systemPanel = settings.transform.Find("SystemSettings") as RectTransform;
             Require(systemPanel != null, "Missing SystemSettings page");
             Canvas.ForceUpdateCanvases();
@@ -135,7 +134,6 @@ public static class AeroLocalizationChecks
             Require(!AeroLoc.IsEnglish && PlayerPrefs.GetString(AeroLoc.PrefsKey, "") == "zh", "Chinese preference not saved");
             Require(settings.TabButtons[0].GetComponentInChildren<TextMeshProUGUI>().text == "显示", "Chinese label not restored");
             Require(AeroLoc.ContainsCjk(settings.CurrentModeLabel.text), "Dock state not restored in Chinese");
-            Require(AeroLoc.ContainsCjk(settings.GlassHint.text), "Glass hint not restored in Chinese");
             }
         }
         finally

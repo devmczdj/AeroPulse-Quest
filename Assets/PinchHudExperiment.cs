@@ -643,7 +643,8 @@ public class PinchHudExperiment : MonoBehaviour
         float dotScale = interactive ? (pressed ? 0.009f : 0.014f) : 0.011f;
         pointer.tip.localScale = Vector3.one * dotScale;
         pointer.line.startColor = pointer.line.endColor = Color.white;
-        pointer.tint.SetTexture("_MainTex", RayBeamTexture());
+        pointer.tint.SetFloat("_RayLength", Vector3.Distance(position, end));
+        pointer.tint.SetFloat("_Fade", .24f);
         pointer.tint.SetColor("_Color", beamColor);
         pointer.line.SetPropertyBlock(pointer.tint);
         pointer.tipTint.SetTexture("_MainTex", Texture2D.whiteTexture);
@@ -681,38 +682,14 @@ public class PinchHudExperiment : MonoBehaviour
         if (pointer != null && pointer.target != null) pointer.target.SetGazed(false);
     }
 
-    static Texture2D rayBeamTexture;
-    static Texture2D RayBeamTexture()
-    {
-        if (rayBeamTexture != null) return rayBeamTexture;
-        const int width = 128;
-        var tex = new Texture2D(width, 1, TextureFormat.RGBA32, false)
-        {
-            name = "AeroHandRayBeam",
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear,
-            hideFlags = HideFlags.HideAndDontSave
-        };
-        var pixels = new Color[width];
-        for (int i = 0; i < width; i++)
-        {
-            float u = i / (float)(width - 1);
-            // Fade in cleanly out of the hand, stay solid in the middle, fade out before the cursor dot.
-            float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.24f, u));
-            float fadeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 0.98f, u));
-            pixels[i] = new Color(1f, 1f, 1f, fadeIn * fadeOut);
-        }
-        tex.SetPixels(pixels);
-        tex.Apply(false, false);
-        return rayBeamTexture = tex;
-    }
-
     HandPointer BuildPointer(string name)
     {
         var go = new GameObject(name);
         go.transform.SetParent(transform, false);
         var line = go.AddComponent<LineRenderer>();
-        line.sharedMaterial = Resources.Load<Material>("AeroHandRay");
+        var rayShader = Resources.Load<Shader>("AeroHandRayShader");
+        line.sharedMaterial = rayShader != null ? new Material(rayShader) : Resources.Load<Material>("AeroHandRay");
+        line.sharedMaterial.renderQueue = 3500;
         line.useWorldSpace = true;
         line.textureMode = LineTextureMode.Stretch;
         line.positionCount = 2;

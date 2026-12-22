@@ -492,15 +492,12 @@ public static class AeroV0251Checks
             "Zoom backdrop did not stop hand ray");
         var rayBlock = new MaterialPropertyBlock();
         rightLine.GetPropertyBlock(rayBlock);
-        var beamTex = rayBlock.GetTexture("_MainTex") as Texture2D;
         Require(rightLine.startWidth <= 0.0025f && rightLine.endWidth <= 0.0012f &&
                 rightLine.textureMode == LineTextureMode.Stretch &&
                 rightTip.transform.localScale.x <= 0.016f &&
-                beamTex != null &&
-                beamTex.GetPixel(0, 0).a < 0.05f &&
-                beamTex.GetPixel(beamTex.width / 2, 0).a > 0.95f &&
-                beamTex.GetPixel(beamTex.width - 1, 0).a < 0.05f,
-                "Hand ray should fade at both ends with a compact cursor dot");
+                rayBlock.GetFloat("_RayLength") > .05f &&
+                Mathf.Abs(rayBlock.GetFloat("_Fade") - .24f) < .01f,
+                "Hand ray should fade over fixed distance with a compact cursor dot");
         Aim(eye.position,root.position-eye.position,true);
         Aim(eye.position,root.position-eye.position,false);
         Require(!layout.Editing && !hud.Profiles.IsDirty,
