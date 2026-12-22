@@ -40,7 +40,7 @@
   - **UI 截图矩阵自动化（2026-12-22，单独提交）**：新增 `Tools/07_capture_ui_matrix.py`，驱动真实 Play Mode 界面抓取中英文 38 张静态图 + 开关/分段/切页 6 张动态早晚帧，输出 `Logs/Matrix/manifest.json` 并在结束时恢复语言与关键开关；实跑通过 44 张。至此 Orca Review 25 项全部有对应修复或自动化验证。
   - 验证：全套 Play Mode 仅基线两项失败（`AeroWidgets020Checks` Followers never turned、`AeroV0251Checks` CheckDaily Close leaked controls or dirty state；已用 `git stash` 基线同环境复现）；`AeroSettingsChecks` / `AeroTouchChecks` / `AeroShortcutChecks` / `AeroLocalizationChecks` 等通过；`Tools/05_repo_lint.py` PASS。Quest 2 实机待验。
 - 预览：[设置-英文](Docs/11_Releases/0.26-52-settings-en.png) · [布局-英文](Docs/11_Releases/0.26-52-layout-en.png) · [显示-英文](Docs/11_Releases/0.26-52-display-en.png) · [交互-英文](Docs/11_Releases/0.26-52-input-en.png) · [主卡-英文](Docs/11_Releases/0.26-52-hud-en.png)。Quest 2 实机观感待验。
-- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,234,077 字节，SHA-256 `ff13fab97dbd13c3e6c6d8b765fce3558ee389c68a23f27581bdf5b9ce65fbe8`；构建时 Quest 2 未连接，待安装实机验证。
+- Android 构建 0 错误（Editor CLI `AeroUiBuild.Build()`），APK 51,239,553 字节，SHA-256 `ff653be13ddb28ccd12dafa9c06ef42dd8f20d06c41a2176b20e4e5b29a6e9e0`；构建时 Quest 2 未连接，待安装实机验证。
 
 ## v0.26.51-exp（Android code 108） · 可逆清空视野与档案飞位过渡 — 2026-12-20
 
