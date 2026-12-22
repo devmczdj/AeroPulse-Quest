@@ -62,6 +62,10 @@ public static class AeroSettingsChecks
         v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&!v.IsMapOpen&&GameObject.Find("HeartRate")!=null&&!v.MapView.gameObject.activeSelf,"Data slide did not settle");
         v.ShowMap(true);Require(v.PageSlideActive,"Map slide did not start");
         v.StepPageSlideForChecks(.3f);Require(!v.PageSlideActive&&v.IsMapOpen&&v.MapView.gameObject.activeSelf&&GameObject.Find("HeartRate")==null,"Map slide did not settle");
+        v.ShowMap(false);Require(v.PageSlideActive,"Mid-slide disable setup failed");
+        v.gameObject.SetActive(false);v.gameObject.SetActive(true);
+        Require(!v.PageSlideActive&&!v.IsMapOpen&&GameObject.Find("HeartRate")!=null&&!v.MapView.gameObject.activeSelf,"Disabling card mid-slide did not settle pages");
+        v.ShowMap(true);v.StepPageSlideForChecks(.3f);
         AeroHudView.InstantPageSlideForChecks=slideFlag;
         Click(v.SettingsButton);
         Click(s.TabButtons[0]);

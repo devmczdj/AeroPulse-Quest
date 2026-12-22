@@ -175,14 +175,21 @@ public static class AeroCatalog023Checks
             catalog.SetEditingView(1);Require(catalog.LayerMask == 1, "Layer mask did not change");
             catalog.KeepOpenButton.onClick.Invoke();
             Require(catalog.KeepOpen, "Keep-open control did not enable continuous mode");
+            catalog.UpdateChrome(catalog.CatalogMoveHandle, null, null, null, .02f);
             catalog.SetModal(true);
             Require(!catalog.LayerControls.gameObject.activeInHierarchy && !catalog.ComponentsTab.gameObject.activeInHierarchy &&
-                !catalog.DoneButton.gameObject.activeInHierarchy, "Modal leaves layer/tool controls visible");
+                !catalog.DoneButton.gameObject.activeInHierarchy &&
+                !catalog.CatalogMoveHandle.gameObject.activeInHierarchy && !catalog.CatalogDepthHandle.gameObject.activeInHierarchy &&
+                !catalog.CatalogScaleHandle.gameObject.activeInHierarchy && !catalog.CatalogBarClose.gameObject.activeInHierarchy,
+                "Modal leaves layer/tool or chrome handle controls visible");
             catalog.LayerButtons[0].onClick.Invoke(); catalog.KeepOpenButton.onClick.Invoke();
             Require(requests == 1 && catalog.KeepOpen, "Hidden modal controls still dispatched actions");
             catalog.SetModal(false);
             Require(catalog.LayerControls.gameObject.activeInHierarchy && catalog.ComponentsTab.gameObject.activeInHierarchy &&
-                catalog.DoneButton.gameObject.activeInHierarchy && catalog.KeepOpen, "Modal exit lost controls or keep-open preference");
+                catalog.DoneButton.gameObject.activeInHierarchy && catalog.KeepOpen &&
+                catalog.CatalogMoveHandle.gameObject.activeInHierarchy && catalog.CatalogScaleHandle.gameObject.activeInHierarchy &&
+                !catalog.CatalogDepthHandle.gameObject.activeInHierarchy && !catalog.CatalogBarClose.gameObject.activeInHierarchy,
+                "Modal exit lost controls, keep-open preference, or collapsed handle state");
             catalog.SetKeepOpen(false);
             catalog.SetItemVisible("heart", true);
             catalog.SetOpen(false);
@@ -236,6 +243,13 @@ public static class AeroCatalog023Checks
                 var beforeScale=owner.Widgets.CatalogRoot.localScale;
                 owner.Layout.StartDrag("right",scaleHandle,scaleRay,.15f);
                 Require(owner.Layout.Dragging,"Catalog scale handle did not capture");
+                var dragRot=owner.Widgets.CatalogRoot.rotation;
+                var savedCamPos=Camera.main.transform.position;
+                Camera.main.transform.position+=Vector3.right*.25f;
+                owner.Widgets.SendMessage("Update");
+                Require(Quaternion.Angle(owner.Widgets.CatalogRoot.rotation,dragRot)<.01f,
+                    "Catalog rotated during drag");
+                Camera.main.transform.position=savedCamPos;
                 owner.Layout.StepDrag(true,true,new Ray(scaleRay.origin+scaleHandle.transform.right*.12f,scaleRay.direction),null,.02f);
                 owner.Layout.StepDrag(true,false,scaleRay,null,.02f);
                 Require(Vector3.Distance(owner.Widgets.CatalogRoot.localScale,beforeScale)>.00001f,

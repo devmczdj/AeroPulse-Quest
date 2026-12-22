@@ -703,7 +703,7 @@ public class PinchHudExperiment : MonoBehaviour
         tip.layer = 2; // Ignore Raycast: the cursor must never block its own ray.
         Destroy(tip.GetComponent<Collider>());
         var tipRenderer = tip.GetComponent<Renderer>();
-        tipRenderer.sharedMaterial = line.sharedMaterial;
+        tipRenderer.sharedMaterial = Resources.Load<Material>("AeroHandRay") ?? line.sharedMaterial;
         tipRenderer.sortingOrder = 300;
         tip.transform.SetParent(go.transform, false);
         tip.transform.localScale = Vector3.one * 0.012f;

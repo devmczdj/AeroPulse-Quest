@@ -486,6 +486,20 @@ public class AeroHudView : MonoBehaviour
     void Update() { StepPageSlide(Time.unscaledDeltaTime); }
     public void StepPageSlideForChecks(float dt) { StepPageSlide(dt); }
 
+    void OnDisable()
+    {
+        if (!pageSliding) return;
+        pageSliding = false;
+        pageSlide = mapMode ? 1f : 0f;
+        ApplyPageSlide(pageSlide);
+        if (!IsSettingsOpen)
+        {
+            if (dataBody != null) dataBody.gameObject.SetActive(!mapMode);
+            if (MapView != null) MapView.gameObject.SetActive(mapMode);
+            SetPageInteraction(mapMode);
+        }
+    }
+
     void StepPageSlide(float dt)
     {
         if (!pageSliding) return;

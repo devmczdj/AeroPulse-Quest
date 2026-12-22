@@ -121,8 +121,8 @@ public sealed class AeroWindowGenie : MonoBehaviour
         if (TryGetComponent<HudReveal>(out var reveal)) reveal.Stop();
         EnsureGroup();
         CaptureRest();
-        anchorTransform = anchor;
         anchorWorld = anchor.position;
+        anchorTransform = anchor.IsChildOf(transform) ? null : anchor;
         duration = dur;
         elapsed = 0f;
         mode = Mode.WristEmit;
@@ -151,8 +151,8 @@ public sealed class AeroWindowGenie : MonoBehaviour
     void BeginClose(Transform anchor, Action complete, float dur)
     {
         PrepareClose(complete, dur);
-        anchorTransform = anchor;
         anchorWorld = anchor.position;
+        anchorTransform = anchor.IsChildOf(transform) ? null : anchor;
         mode = Mode.WristSuction;
         ApplyWristClose(0f);
     }

@@ -498,6 +498,9 @@ public static class AeroV0251Checks
                 rayBlock.GetFloat("_RayLength") > .05f &&
                 Mathf.Abs(rayBlock.GetFloat("_Fade") - .24f) < .01f,
                 "Hand ray should fade over fixed distance with a compact cursor dot");
+        Require(rightLine.sharedMaterial.shader.name == "AeroPulse/HandRay" && rightLine.sharedMaterial.shader.isSupported &&
+                rightTip.GetComponent<Renderer>().sharedMaterial != rightLine.sharedMaterial,
+                "Hand ray shader unsupported or cursor dot shares ray-fade material");
         Aim(eye.position,root.position-eye.position,true);
         Aim(eye.position,root.position-eye.position,false);
         Require(!layout.Editing && !hud.Profiles.IsDirty,

@@ -396,8 +396,21 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         ComponentsTab.gameObject.SetActive(!value);ProfilesTab.gameObject.SetActive(!value);
         DoneButton.gameObject.SetActive(!value);
         LayerControls.gameObject.SetActive(!value);
-        if (catalogChromeBar != null) catalogChromeBar.gameObject.SetActive(!value);
-        if (CatalogBarClose != null) CatalogBarClose.gameObject.SetActive(!value && catalogChromeExpanded);
+        if (value)
+        {
+            catalogChromeExpanded = false; catalogChromeTimer = 0f; catalogChromeBlend = 0f;
+            if (catalogChromeBar != null) catalogChromeBar.gameObject.SetActive(false);
+            if (CatalogBarClose != null) { CatalogBarClose.gameObject.SetActive(false); CatalogBarClose.interactable = false; }
+            if (CatalogMoveHandle != null) CatalogMoveHandle.gameObject.SetActive(false);
+            if (CatalogDepthHandle != null) CatalogDepthHandle.gameObject.SetActive(false);
+            if (CatalogScaleHandle != null) CatalogScaleHandle.gameObject.SetActive(false);
+        }
+        else
+        {
+            if (catalogChromeBar != null) catalogChromeBar.gameObject.SetActive(true);
+            if (CatalogScaleHandle != null) CatalogScaleHandle.gameObject.SetActive(true);
+            ApplyCatalogChrome(false);
+        }
         foreach (var button in LayerButtons) button.interactable = !value;
         RecallButton.interactable = KeepOpenButton.interactable = !value;
         RefreshTabs(null, null);
@@ -718,6 +731,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         if (sessionView != null) sessionView.TickSession(Time.unscaledDeltaTime);
         UpdateTimer();
         if (!IsOpen || viewCamera == null || CatalogRoot == null) return;
+        if (catalogOwner != null && catalogOwner.Layout != null && catalogOwner.Layout.Dragging) return;
         CatalogRoot.rotation = HudSoftFollow.ComputeFacing(CatalogRoot.position, viewCamera.transform.position, viewCamera.transform.rotation);
     }
 

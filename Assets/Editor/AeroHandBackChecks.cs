@@ -111,6 +111,25 @@ public static class AeroHandBackChecks
         RightAim(true); hud.ProcessInput();
         if (genie != null) genie.StepForChecks(1f);
         Require(!hud.IsCardOpen,"Fresh pinch cannot click HIDE after hand opening");
+        hud.OpenDataFromShortcut();
+        AeroWindowGenie.Cancel(view.transform);
+        entry.Sample(false, Vector3.zero, Quaternion.identity, false, Vector3.zero, 0.02f);
+        bool oldForce = AeroWindowGenie.ForceAnimateForChecks;
+        AeroWindowGenie.ForceAnimateForChecks = true;
+        try
+        {
+            Vector3 startPos = view.transform.position;
+            Vector3 startCorner = view.CloseButton.transform.position;
+            view.CloseButton.onClick.Invoke();
+            var closeGenie = view.GetComponent<AeroWindowGenie>();
+            Require(closeGenie != null && closeGenie.IsClosing, "Close button did not start genie suction");
+            closeGenie.StepForChecks(AeroWindowGenie.CloseDuration * 0.9f);
+            Require(Vector3.Distance(view.transform.position, Vector3.Lerp(startPos, startCorner, 0.729f)) < 0.002f,
+                "Child-anchor close drifted instead of freezing initial corner");
+            closeGenie.StepForChecks(AeroWindowGenie.CloseDuration);
+            Require(!hud.IsCardOpen && !closeGenie.IsClosing, "Child-anchor close did not finish");
+        }
+        finally { AeroWindowGenie.ForceAnimateForChecks = oldForce; }
         RightAim(false);
         entry.enabled = true;
         Debug.Log("[AeroPulse HandBack] PASS: HUD/map regression, back-only tile, front-side fresh touch, hold/release, lost tracking/recovery, focus and state persistence");

@@ -1,3 +1,12 @@
+## Unreleased（基于 v0.27.0-rc.8）
+
+- 手部射线 `AeroPulse/HandRay` 切换为 URP HLSL 并补齐 Single-Pass Instanced 立体渲染宏；光标圆点改用独立的 `AeroHandRay.mat`，避免复用距离渐隐 shader。
+- `AeroWindowGenie` 在锚点为动画根节点子对象时冻结初始世界坐标，修复左手隐藏时点击右上角关闭导致卡片追逐自身子按钮。
+- `AeroWidgetCatalog.SetModal(true)` 同步隐藏底部移动/远近/缩放把手并重置展开状态，退出模态后按收起态恢复。
+- `AeroHudView.OnDisable()` 收敛进行中的横向切页滑动，避免重开主卡停留在半滑双页状态。
+- `AeroWidgetCatalog.Update()` 在拖动/缩放组件目录期间暂停朝向更新，避免破坏缩放平面基准。
+- 清理 `README.md` 中已移除功能的过时描述；同步补充 4 处 Editor 回归断言（未重打 APK、未提升 `versionCode`）。
+
 ## v0.27.0-rc.8 / versionCode 117 — 2026-12-23
 
 - 组件编辑主窗口右上角关闭键上移贴齐卡片顶边/右边（y 318→330）。
