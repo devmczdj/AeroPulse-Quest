@@ -1012,6 +1012,10 @@ public static class AeroV0251Checks
                     "Pager should sit outside the card");
             hud.Layout.UpdateTransientChrome(bar,null,null,null,.2f);
             Require(screen.Find("DepthHandle").gameObject.activeInHierarchy, "Main depth handle missing");
+            var mainBarClose = screen.Find("MainBarClose");
+            Require(mainBarClose != null && mainBarClose.gameObject.activeInHierarchy &&
+                mainBarClose.GetComponent<UnityEngine.UI.Button>().IsInteractable(),
+                "Main bottom-bar close missing when expanded");
             screen.GetComponent<CanvasGroup>().alpha = 1f;
             hubZoom.SetActive(false);
             AeroJourneyCapture.Save("Logs/Preview/main45.png");
@@ -1026,7 +1030,8 @@ public static class AeroV0251Checks
                 hud.Profiles.IsDirty == dirtyAtDrag, "Main daily drag failed or dirtied layout");
             originalPosition = screen.position;
             for (int i = 0; i < 3; i++) hud.Layout.UpdateTransientChrome(null,null,null,null,.25f);
-            Require(!screen.Find("DepthHandle").gameObject.activeSelf, "Main grip failed to collapse");
+            Require(!screen.Find("DepthHandle").gameObject.activeSelf &&
+                !screen.Find("MainBarClose").gameObject.activeSelf, "Main grip failed to collapse");
             var palmHandPos = eye.position + eye.forward * .45f;
             var palmUp = eye.rotation * Quaternion.Euler(90f, 0f, 0f);
             var palmAway = eye.rotation;
