@@ -1452,6 +1452,12 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         bool held=Dragging||AeroValueSlider.Active!=null||AeroTelephotoCamera.ActivePan!=null;
         foreach(var p in panels)
         {
+            if(p.Anchor==AeroWindowAnchor.World)
+            {
+                if(AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm)||(Dragging&&p==selected)||held)continue;
+                p.Root.rotation=Quaternion.RotateTowards(p.Root.rotation,FacingAt(p,p.Root.position),90f*Mathf.Clamp(dt,0,.05f));
+                continue;
+            }
             if(p.Anchor!=AeroWindowAnchor.Follow||AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm))continue;
             if (!Editing && AnimateMotion(p, dt, IsPanelBusy(p))) continue;
             if(Editing)p.Follow.SyncView();

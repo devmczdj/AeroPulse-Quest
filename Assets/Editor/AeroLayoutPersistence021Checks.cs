@@ -183,6 +183,12 @@ public static class AeroLayoutPersistence021Checks
             Require(Close(roots["pace"].position, eye.transform.TransformPoint(Panel(saved, "pace").position)), "View restore lost local offset after head motion");
             Require(Mathf.Abs(roots["main"].right.y) < .01f && Quaternion.Angle(roots["main"].rotation, pinnedRotation) < .01f,
                 "Restored world text followed head rotation");
+            layout.Tick(.02f, false);
+            var worldTarget = HudSoftFollow.ComputeFacing(roots["main"].position, eye.transform.position, eye.transform.rotation);
+            Require(Quaternion.Angle(roots["main"].rotation, pinnedRotation) > .1f &&
+                    Quaternion.Angle(roots["main"].rotation, worldTarget) > 1f, "World facing did not ease gradually");
+            for (int i = 0; i < 120; i++) { layout.PrepareFrame(); layout.Tick(.02f, false); }
+            Require(Quaternion.Angle(roots["main"].rotation, worldTarget) < .5f, "World facing did not converge to eye");
             Require(Mathf.Abs(roots["heart"].GetComponent<HudSoftFollow>().UserScale - Panel(saved, "heart").userScale) < .0001f,
                 "Follow size changed while turning");
 

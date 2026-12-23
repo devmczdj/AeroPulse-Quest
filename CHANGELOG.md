@@ -1,3 +1,9 @@
+## v0.27.0-rc.11 / versionCode 120 — 2026-12-23
+
+- 固定（World）卡片不再“移动后才朝向眼位”：`AeroWindowLayout.Tick` 对 World 卡片按 90°/s 平滑旋转朝向眼位，位置保持固定；放置/拖动时仍立即对齐，交互拖拽/滑条/望远镜操作期间冻结。
+- `AeroLayoutPersistence021Checks` 新增 World 朝向缓动与收敛断言；Play Mode 17/17 PASS。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,245,615 字节，SHA-256 `f4531601b8808a0b2c7c59224135760475fcaab7a22b4644c1e4e83be34ba4d9`。
+
 ## v0.27.0-rc.10 / versionCode 119 — 2026-12-23
 
 - 统一剩余头锁 UI 朝向眼球中心：移除 `AeroWindowLayout.FacingAt` 的 `View` 层特例（同步修复框选望远镜、召回/面前层小组件及 `CompactViewHUD`），`ApplyAttached` 按更新后的坐标计算朝向，目录拖出首帧改用 `FacingAt`。
