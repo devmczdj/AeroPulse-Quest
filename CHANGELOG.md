@@ -1,3 +1,9 @@
+## v0.27.0-rc.12 / versionCode 121 — 2026-12-23
+
+- 修复组件库/档案窗口移动时朝向不跟随：`AeroWidgetCatalog.Update` 不再在 `Layout.Dragging` 时跳过朝向更新；拖动/缩放/远近期间每帧用 `ComputeFacing` 朝向眼位，松手不再突然转向。
+- `AeroCatalog023Checks` 断言改为拖动中持续朝向眼位；Play Mode 17/17 PASS。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,247,439 字节，SHA-256 `31434947c8e800fc6c34ab0acf058e1ff2546f729080fd0393b379294bb92691`。
+
 ## v0.27.0-rc.11 / versionCode 120 — 2026-12-23
 
 - 固定（World）卡片不再“移动后才朝向眼位”：`AeroWindowLayout.Tick` 对 World 卡片按 90°/s 平滑旋转朝向眼位，位置保持固定；放置/拖动时仍立即对齐，交互拖拽/滑条/望远镜操作期间冻结。

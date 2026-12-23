@@ -247,8 +247,10 @@ public static class AeroCatalog023Checks
                 var savedCamPos=Camera.main.transform.position;
                 Camera.main.transform.position+=Vector3.right*.25f;
                 owner.Widgets.SendMessage("Update");
-                Require(Quaternion.Angle(owner.Widgets.CatalogRoot.rotation,dragRot)<.01f,
-                    "Catalog rotated during drag");
+                var dragFacing=HudSoftFollow.ComputeFacing(owner.Widgets.CatalogRoot.position,
+                    Camera.main.transform.position,Camera.main.transform.rotation);
+                Require(Quaternion.Angle(owner.Widgets.CatalogRoot.rotation,dragFacing)<1f,
+                    "Catalog did not face eye during drag");
                 Camera.main.transform.position=savedCamPos;
                 owner.Layout.StepDrag(true,true,new Ray(scaleRay.origin+scaleHandle.transform.right*.12f,scaleRay.direction),null,.02f);
                 owner.Layout.StepDrag(true,false,scaleRay,null,.02f);

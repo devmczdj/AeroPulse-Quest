@@ -731,7 +731,6 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         if (sessionView != null) sessionView.TickSession(Time.unscaledDeltaTime);
         UpdateTimer();
         if (!IsOpen || viewCamera == null || CatalogRoot == null) return;
-        if (catalogOwner != null && catalogOwner.Layout != null && catalogOwner.Layout.Dragging) return;
         CatalogRoot.rotation = HudSoftFollow.ComputeFacing(CatalogRoot.position, viewCamera.transform.position, viewCamera.transform.rotation);
     }
 
