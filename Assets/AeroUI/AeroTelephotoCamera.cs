@@ -69,11 +69,13 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
                 case "ZoomViewfinder": case "ZoomFrozenFrame": part.sizeDelta += delta * 2; break;
                 case "ZoomTitle": case "ZoomDisclosure": part.anchoredPosition += new Vector2(-delta.x,delta.y); break;
                 case "ZoomFreeze": case "AimLock": case "ZoomTopClose": part.anchoredPosition += delta; break;
+                case "ZoomTwo": case "ZoomFour": part.anchoredPosition -= delta; break;
                 case "ResizeHandle": part.anchoredPosition += new Vector2(delta.x,-delta.y); break;
                 case "ZoomWaiting": break;
                 default: part.anchoredPosition -= Vector2.up * delta.y; break;
             }
         }
+        ZoomSlider.LayoutZoom(size.x - 142f);
         frozenFrame.GetChild(0).GetComponent<RectTransform>().sizeDelta = frozenFrame.sizeDelta;
         if (panCollider != null)
             panCollider.size = new Vector3(viewfinder.rectTransform.sizeDelta.x, viewfinder.rectTransform.sizeDelta.y, 8f);
@@ -254,8 +256,8 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
             new Vector2(0, -76), new Vector2(192, 22), AeroUiTokens.ButtonFill);
         status = AeroDemoCards.Label(transform, "ZoomStatus", "", 0, -76, 238, 24, 18, AeroUiTokens.Amber, true);
 
-        two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-170, -115), new Vector2(44, 38), () => SetMagnification(2));
-        four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-120, -115), new Vector2(44, 38), () => SetMagnification(4));
+        two = AeroDemoCards.Action(transform, "ZoomTwo", "2×", new Vector2(-170, -115), new Vector2(44, 40), () => SetMagnification(2));
+        four = AeroDemoCards.Action(transform, "ZoomFour", "4×", new Vector2(-120, -115), new Vector2(44, 40), () => SetMagnification(4));
         freeze = AeroDemoCards.Action(transform, "ZoomFreeze", "定格", new Vector2(78, 116), new Vector2(44, 38), ToggleFrozen);
         caption = freeze.GetComponentInChildren<TextMeshProUGUI>();
         caption.fontSize = 15;
@@ -291,15 +293,10 @@ public sealed class AeroTelephotoCamera : MonoBehaviour
         TopCloseButton = AeroDemoCards.Action(transform, "ZoomTopClose", "关闭", new Vector2(182, 116), new Vector2(44, 38), () => {});
         TopCloseButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 15;
         AeroUiIcons.Apply(TopCloseButton, "close", 22);
-        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(16,-109),new Vector2(204,40),
+        ZoomSlider = AeroValueSlider.Build(transform,"ZoomSlider",new Vector2(53,-115),new Vector2(FrameSize.x - 142f,44),
             1,6,2,.1f,v=>v.ToString("0.0")+"×",SetMagnification);
         ZoomSlider.Preview = value => SetMagnification(value ?? ZoomSlider.Value);
-        var value = (RectTransform)ZoomSlider.transform.Find("Value");
-        value.sizeDelta = new Vector2(64,32);
-        value.anchoredPosition = new Vector2(110,-6);
-        var valueText = value.GetComponent<TextMeshProUGUI>();
-        valueText.alignment = TextAlignmentOptions.Left;
-        valueText.fontSize = 20;
+        ZoomSlider.LayoutZoom(FrameSize.x - 142f);
         SetMagnification(2);
     }
 

@@ -727,12 +727,44 @@ public static class AeroV0251Checks
         zoom.TickForChecks(.02f);
         Waiting("Cold reopen");
         camera.Render();
+        var slider=zoom.ZoomSlider;
+        var track=(RectTransform)slider.Button.transform;
+        var rail=(RectTransform)track.Find("Rail");
+        var readout=(RectTransform)slider.transform.Find("Value");
+        foreach(var size in new[]{new Vector2(420,290),new Vector2(660,420),new Vector2(900,660),new Vector2(420,290)})
+        {
+            zoom.Resize(size);
+            var center=root.InverseTransformPoint(track.position);
+            float y=30f-size.y*.5f;
+            var hit=track.GetComponent<BoxCollider>().size;
+            Require(Mathf.Abs(rail.rect.width-(size.x-236f))<.01f && hit.x==rail.rect.width+20 && hit.y==44,
+                "Zoom track and hit area did not stretch together");
+            Require(Mathf.Abs(center.y-y)<.01f && Mathf.Abs(root.InverseTransformPoint(readout.position).y-y)<.01f &&
+                Mathf.Abs(two.transform.localPosition.y-y)<.01f && Mathf.Abs(four.transform.localPosition.y-y)<.01f &&
+                center.x-hit.x*.5f>four.transform.localPosition.x+22 && center.x+hit.x*.5f<root.InverseTransformPoint(readout.position).x,
+                "Zoom controls misaligned or overlapping");
+            Require(slider.BeginInteraction("edges"),"Zoom rail not interactive");
+            foreach(float side in new[]{-1f,1f})
+            {
+                slider.SetFromWorldPoint(rail.TransformPoint(Vector3.right*(side*rail.rect.width*.5f)));
+                Require(Mathf.Approximately(zoom.Magnification,side<0?1f:6f),"Zoom endpoint mismatch");
+            }
+            slider.EndInteraction("edges");
+            zoom.SetMagnification(3.2f);
+            var previewRotation=eye.transform.rotation;
+            try
+            {
+                eye.transform.rotation=Quaternion.LookRotation(root.position-eye.transform.position);
+                camera.Render();
+                AeroJourneyCapture.Save($"Logs/Preview/rc14/zoom-{size.x}.png");
+            }
+            finally { eye.transform.rotation=previewRotation; }
+        }
         zoom.Resize(new Vector2(460,340));
         Stale();
         Require(Mathf.Abs(camera.aspect-406f/210)<.001f,"Aspect");
         Require(Mathf.Abs((float)camera.targetTexture.width/camera.targetTexture.height - camera.aspect) < .05f,
             "Dynamic RT aspect mismatch after resize");
-        var slider=zoom.ZoomSlider;
         Require(slider.BeginInteraction("test"),"Slider capture");
         slider.SetFromWorldPoint(slider.Button.transform.position);
         zoom.TickForChecks(.02f);

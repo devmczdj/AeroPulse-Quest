@@ -17,7 +17,7 @@ public sealed class AeroValueSlider : MonoBehaviour
     public Action<float?> Preview { private get; set; }
     float minimum, maximum, step, startValue, width;
     Matrix4x4 capturedInverse; Plane capturedPlane;
-    RectTransform thumb, fill; TextMeshProUGUI valueLabel; Func<float, string> formatter; Action<float> changed;
+    RectTransform thumb, fill, rail; TextMeshProUGUI valueLabel; Func<float, string> formatter; Action<float> changed;
 
     public static AeroValueSlider Build(Transform parent, string name, Vector2 position, Vector2 size, float min, float max, float initial, float increment, Func<float, string> format, Action<float> onChange)
     {
@@ -38,11 +38,30 @@ public sealed class AeroValueSlider : MonoBehaviour
         slider.Button.targetGraphic = track;
         slider.Button.transition = Selectable.Transition.None;
         track.gameObject.AddComponent<BoxCollider>().size = new Vector3(trackWidth, size.y, 8f);
-        AeroHudView.AddPanelImage(track.transform, "Rail", AeroUiSprites.White, Vector2.zero, new Vector2(slider.width, 4f), new Color(.3f, .38f, .38f, 1f));
+        slider.rail = AeroHudView.AddPanelImage(track.transform, "Rail", AeroUiSprites.White, Vector2.zero, new Vector2(slider.width, 4f), new Color(.3f, .38f, .38f, 1f)).rectTransform;
         slider.fill = (RectTransform)AeroHudView.AddPanelImage(track.transform, "Fill", AeroUiSprites.White, Vector2.zero, new Vector2(1f, 4f), AeroUiTokens.Mint).transform;
         slider.thumb = (RectTransform)AeroHudView.AddPanelImage(track.transform, "Thumb", AeroUiSprites.Dot, Vector2.zero, new Vector2(24f, 24f), AeroUiTokens.Ink).transform;
         slider.SetValueWithoutNotify(initial);
         return slider;
+    }
+
+    // The zoom footer stretches with its window. Keep the hit box and pointer mapping in sync.
+    internal void LayoutZoom(float rowWidth)
+    {
+        const float readout = 64f;
+        float trackWidth = rowWidth - readout - 10f;
+        width = trackWidth - 20f;
+        ((RectTransform)transform).sizeDelta = new Vector2(rowWidth, 44f);
+        var track = (RectTransform)Button.transform;
+        track.sizeDelta = new Vector2(trackWidth, 44f);
+        track.anchoredPosition = new Vector2((trackWidth - rowWidth) * .5f, 0);
+        Button.GetComponent<BoxCollider>().size = new Vector3(trackWidth, 44f, 8f);
+        rail.sizeDelta = new Vector2(width, 5f);
+        thumb.sizeDelta = new Vector2(26f, 26f);
+        valueLabel.rectTransform.sizeDelta = new Vector2(readout, 36f);
+        valueLabel.rectTransform.anchoredPosition = new Vector2(rowWidth * .5f - readout, 0);
+        valueLabel.fontSize = 22f;
+        Paint();
     }
 
     public void SetValueWithoutNotify(float value, bool showUnclampedValue = false)
@@ -68,7 +87,7 @@ public sealed class AeroValueSlider : MonoBehaviour
     {
         float t = Mathf.InverseLerp(minimum, maximum, Value);
         thumb.anchoredPosition = new Vector2((t - .5f) * width, 0f);
-        fill.sizeDelta = new Vector2(Mathf.Max(1f, t * width), 4f);
+        fill.sizeDelta = new Vector2(Mathf.Max(1f, t * width), rail.sizeDelta.y);
         fill.anchoredPosition = new Vector2((t - 1f) * width * .5f, 0f);
         valueLabel.text = formatter(Value);
     }
