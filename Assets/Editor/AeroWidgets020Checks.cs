@@ -29,16 +29,6 @@ public static class AeroWidgets020Checks
 
     static void Horizontal(Camera eye, Transform root, string context, AeroWindowAnchor anchor)
     {
-        if (anchor == AeroWindowAnchor.View)
-        {
-            var a = eye.WorldToScreenPoint(root.position - root.right * .05f);
-            var b = eye.WorldToScreenPoint(root.position + root.right * .05f);
-            Require(a.z > .01f && b.z > .01f, context + ": projection is behind the eye");
-            Require(Mathf.Abs(a.y - b.y) < .1f, context + ": projected text baseline is tilted");
-            Require(Quaternion.Angle(root.rotation, eye.transform.rotation) < .05f,
-                context + ": visual orientation does not match the eye");
-            return;
-        }
         Require(Mathf.Abs(root.right.y) < .01f, context + ": world roll not removed");
         var facing = HudSoftFollow.ComputeFacing(root.position, eye.transform.position, eye.transform.rotation);
         Require(Quaternion.Angle(root.rotation, facing) < .5f, context + ": card does not face the eye");

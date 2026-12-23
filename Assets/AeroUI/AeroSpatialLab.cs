@@ -92,6 +92,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         AeroUiIcons.Apply(Tool,"binoculars",24);
         Panel = CanvasAt("LabControls",new Vector2(640,248),.0008f);
         Panel.localPosition=new Vector3(0,-.23f,.85f);
+        Panel.localRotation=HudSoftFollow.ComputeFacing(Panel.localPosition,Vector3.zero,Quaternion.identity);
         Panel.gameObject.AddComponent<BoxCollider>().size=new Vector3(640,248,3);
         var back=AeroHudView.AddPanelImage(Panel,"Glass",Resources.Load<Sprite>("JetStyle/RoundedRect"),
             Vector2.zero,Panel.sizeDelta,AeroUiTokens.ToolPanelFill);
@@ -124,6 +125,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         Field.Preview=value=>{if(Selected>=0)remaining=TimeoutSeconds;Field.RefreshLabel();UpdateCollapsedLabel();Refresh();};
         CollapsedPill=CanvasAt("LabCollapsed",new Vector2(118,44),.0008f);
         CollapsedPill.localPosition=new Vector3(.26f,-.26f,.85f);
+        CollapsedPill.localRotation=HudSoftFollow.ComputeFacing(CollapsedPill.localPosition,Vector3.zero,Quaternion.identity);
         ExpandButton=AeroDemoCards.Action(CollapsedPill,"ExpandLab","45°",Vector2.zero,new Vector2(118,44),Expand);
         AeroUiIcons.Label(ExpandButton,"sliders","45°",20,20);
         CollapsedPill.gameObject.SetActive(false);
@@ -168,6 +170,7 @@ public sealed class AeroSpatialLab : MonoBehaviour
         Transform origin=CollapsedPill.gameObject.activeSelf?CollapsedPill.transform:hud.ToolsEntry?.ShortcutOrigin("fov");
         AeroWindowGenie.Cancel(Panel);
         Panel.localPosition=new Vector3(0,-.23f,.85f);
+        Panel.localRotation=HudSoftFollow.ComputeFacing(Panel.localPosition,Vector3.zero,Quaternion.identity);
         hud.Layout.CloseShortcut(CollapsedPill.GetComponent<Canvas>());
         CollapsedPill.gameObject.SetActive(false);
         Panel.gameObject.SetActive(true);

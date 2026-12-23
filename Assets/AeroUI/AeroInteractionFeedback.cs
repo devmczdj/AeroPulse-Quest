@@ -57,6 +57,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         go.transform.SetParent(camera.transform, false);
         // The closed-state guide stays above the front entry; Tick places open-state notices below the editor strip.
         go.transform.localPosition = new Vector3(0f, -0.28f, 1.2f);
+        go.transform.localRotation = HudSoftFollow.ComputeFacing(go.transform.localPosition, Vector3.zero, Quaternion.identity);
         go.transform.localScale = Vector3.one * 0.001f;
         ((RectTransform)go.transform).sizeDelta = new Vector2(680f, 104f);
         var canvas = go.GetComponent<Canvas>();
@@ -230,7 +231,7 @@ public float AudioVolumeForChecks => source != null ? source.volume : 0f;
         wasFocused = true;
         var panelPosition = !hudOpen || RecoveryControlVisible
             ? new Vector3(0f, -0.28f, 1.2f) : new Vector3(0f, -0.64f, 1.4f);
-        if (transform.localPosition != panelPosition) transform.localPosition = panelPosition;
+        if (transform.localPosition != panelPosition) { transform.localPosition = panelPosition; transform.localRotation = HudSoftFollow.ComputeFacing(panelPosition, Vector3.zero, Quaternion.identity); }
         clock += elapsed;
         TickFlashes(elapsed);
 

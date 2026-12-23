@@ -30,7 +30,7 @@ public class AeroCompactHud : MonoBehaviour
         widget.NextLabel=AeroHudView.Text(go.transform,"CompactNext","",new Vector2(-140,-34),new Vector2(280,34),20,AeroUiFonts.SemiBold,AeroUiTokens.Mint,TextAlignmentOptions.Left,0,0);
         AeroLocalizationRuntime.Exclude(widget.NextLabel);
         widget.fallback=new GameObject("FallbackOpenHUD",typeof(RectTransform),typeof(Canvas),typeof(UnityEngine.UI.GraphicRaycaster));
-        widget.fallback.transform.SetParent(camera.transform,false);widget.fallback.transform.localPosition=new Vector3(0,-0.42f,1.1f);widget.fallback.transform.localScale=Vector3.one*0.001f;
+        widget.fallback.transform.SetParent(camera.transform,false);widget.fallback.transform.localPosition=new Vector3(0,-0.42f,1.1f);widget.fallback.transform.localRotation=HudSoftFollow.ComputeFacing(widget.fallback.transform.localPosition,Vector3.zero,Quaternion.identity);widget.fallback.transform.localScale=Vector3.one*0.001f;
         ((RectTransform)widget.fallback.transform).sizeDelta=new Vector2(220,80);
         var fallbackCanvas=widget.fallback.GetComponent<Canvas>();fallbackCanvas.renderMode=RenderMode.WorldSpace;fallbackCanvas.worldCamera=camera;
         widget.OpenButton=AeroHudView.ActionButton(widget.fallback.transform,"FallbackOpenButton","OPEN HUD",Vector2.zero,new Vector2(220,64),new Vector3(232,80,8));
@@ -51,7 +51,7 @@ public class AeroCompactHud : MonoBehaviour
     public void SetPlacement(Placement side)
     {
         bool changed=Side!=side;Side=side;
-        if(PlacementChanged==null){transform.localPosition=new Vector3(side==Placement.Right?.42f:-.42f,-.14f,1.05f);transform.localRotation=Quaternion.identity;}
+        if(PlacementChanged==null){transform.localPosition=new Vector3(side==Placement.Right?.42f:-.42f,-.14f,1.05f);transform.localRotation=HudSoftFollow.ComputeFacing(transform.localPosition,Vector3.zero,Quaternion.identity);}
         gameObject.SetActive(side!=Placement.Hidden&&!paused);if(changed&&PlacementChanged!=null)PlacementChanged(side);
     }
     public void SetPaused(bool value) { paused=value;SetPlacement(Side);SetFallbackVisible(fallbackRequested,recallRequested,toolsRequested); }

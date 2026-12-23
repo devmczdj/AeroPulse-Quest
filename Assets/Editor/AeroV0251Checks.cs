@@ -170,6 +170,7 @@ public static class AeroV0251Checks
         tools.StepBox(true,false,b);
         zoom.TickForChecks(.02f);
         Require(!tools.Selecting && zoom.Locked && !zoom.Frozen && zoom.Magnification>3,"Selection did not commit");
+        Require(Quaternion.Angle(zoom.transform.rotation, HudSoftFollow.ComputeFacing(zoom.transform.position, eye.position, eye.rotation)) < .5f && Mathf.Abs(zoom.transform.right.y) < .01f, "Box-selected zoom card does not face eye center");
         zoom.ZoomCamera.Render();
         CheckOverlap(hud,zoom,eye);
         CheckDaily(hud,zoom,eye);
@@ -178,6 +179,7 @@ public static class AeroV0251Checks
         if(Visible()==0)route.ToggleLegacy();
         var lab=tools.Lab;
         lab.Toggle();
+        Require(Quaternion.Angle(lab.Panel.localRotation, HudSoftFollow.ComputeFacing(lab.Panel.localPosition, Vector3.zero, Quaternion.identity)) < .5f && Quaternion.Angle(lab.CollapsedPill.localRotation, HudSoftFollow.ComputeFacing(lab.CollapsedPill.localPosition, Vector3.zero, Quaternion.identity)) < .5f, "Spatial lab panels do not face eye center");
         var labRay=GameObject.Find("RightHandRay").GetComponent<LineRenderer>();
         var labHeader=lab.Panel.TransformPoint(new Vector3(-150f,92f,0f));
         Physics.SyncTransforms();

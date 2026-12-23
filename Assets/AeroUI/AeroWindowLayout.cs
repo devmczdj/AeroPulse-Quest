@@ -864,7 +864,6 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
             var n=Dragging&&p==selected?handNormal:owner.HandEntry.ContactSurface.rotation*Vector3.forward;
             return HandFacing(n);
         }
-        if(p.Anchor==AeroWindowAnchor.View)return eye.transform.rotation;
         return HudSoftFollow.ComputeFacing(position,eye.transform.position,eye.transform.rotation);
     }
     Quaternion HandFacing(Vector3 normal)
@@ -876,7 +875,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
     void Face(Panel p){if(p.Anchor==AeroWindowAnchor.World)return;p.Root.rotation=Facing(p);}
     Pose Reference(Panel p)=>p.Anchor==AeroWindowAnchor.Hand?owner.HandEntry.ContactSurface:new Pose(eye.transform.position,eye.transform.rotation);
     static Pose ToLocal(Pose basis,Transform t)=>new Pose(Quaternion.Inverse(basis.rotation)*(t.position-basis.position),Quaternion.Inverse(basis.rotation)*t.rotation);
-    void ApplyAttached(Panel p){var basis=Reference(p);p.Root.SetPositionAndRotation(basis.position+basis.rotation*p.Local.position,Facing(p));}
+    void ApplyAttached(Panel p){var basis=Reference(p);var pos=basis.position+basis.rotation*p.Local.position;p.Root.SetPositionAndRotation(pos,FacingAt(p,pos));}
     void Remember(Panel p,Quaternion? heading=null){p.Follow.CaptureOffset(heading??p.Follow.ViewRotation());if(p.Anchor==AeroWindowAnchor.Hand||p.Anchor==AeroWindowAnchor.View)p.Local=ToLocal(Reference(p),p.Root);p.Saved[(int)p.Anchor]=p.Anchor==AeroWindowAnchor.World?new Pose(p.Root.position,p.Root.rotation):p.Anchor==AeroWindowAnchor.Follow?p.Follow.Offset:p.Local;p.HasSaved[(int)p.Anchor]=true;}
     Snapshot Capture(Panel p)=>new Snapshot{Frame=p.Telephoto?p.Telephoto.FrameSize:default,World=new Pose(p.Root.position,p.Root.rotation),Local=p.Local,Offset=p.Follow.Offset,Scale=p.Root.localScale,Anchor=p.Anchor,Distance=p.Follow.Distance,Size=p.Follow.UserScale,Mode=p.Follow.Mode,Speed=p.Speed,Pinned=p.Pinned,Placed=p.Placed,Saved=(Pose[])p.Saved.Clone(),HasSaved=(bool[])p.HasSaved.Clone()};
     void Restore(Panel p,Snapshot s){if(p.Telephoto)p.Telephoto.Resize(s.Frame);p.Anchor=s.Anchor;p.Local=s.Local;p.Pinned=s.Pinned;p.Placed=s.Placed;p.Speed=s.Speed;p.Saved=(Pose[])s.Saved.Clone();p.HasSaved=(bool[])s.HasSaved.Clone();p.Follow.RestoreOptions(s.Distance,s.Size,s.Offset,s.Mode,s.Scale.x);p.Root.SetPositionAndRotation(s.World.position,s.World.rotation);p.Root.localScale=s.Scale;p.Follow.SyncView();SetRendering(p,p.Anchor!=AeroWindowAnchor.Hand||owner.HandEntry.AnchorTracked);Face(p);}
@@ -958,7 +957,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             var target=FindPanel(handle.CatalogId);if(target==null)return;
             catalogBefore=Capture(target);wasVisible=target.Root.gameObject.activeSelf;creatingPanel=target;
-            suppressChanges=true;bool added;try{added=AddWidget(handle.CatalogId,true);}finally{suppressChanges=false;}if(!added)return;catalogSpawn=new Pose(selected.Root.position,selected.Root.rotation);if(!catalogBefore.Placed&&selected.Anchor!=AeroWindowAnchor.Hand)selected.Root.SetPositionAndRotation(ray.GetPoint(distance),eye.transform.rotation);
+            suppressChanges=true;bool added;try{added=AddWidget(handle.CatalogId,true);}finally{suppressChanges=false;}if(!added)return;catalogSpawn=new Pose(selected.Root.position,selected.Root.rotation);if(!catalogBefore.Placed&&selected.Anchor!=AeroWindowAnchor.Hand){var drop=ray.GetPoint(distance);selected.Root.SetPositionAndRotation(drop,FacingAt(selected,drop));}
             owner.Widgets.SetOpen(false);creating=true;handle=selected.Move;
         }
         else if(handle.PanelId!=selected.Key)

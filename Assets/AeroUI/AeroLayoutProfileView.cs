@@ -76,6 +76,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
         canvas.sortingOrder=120;
         quickRoot.SetParent(canvas.worldCamera.transform,false);
         quickRoot.localPosition=new Vector3(0,-.04f,.55f);
+        quickRoot.localRotation=HudSoftFollow.ComputeFacing(quickRoot.localPosition,Vector3.zero,Quaternion.identity);
         quickRoot.gameObject.SetActive(false);
         listPanel = AeroHudView.NewRect("ProfileList", catalog.ProfilesPage, Vector2.zero, new Vector2(460, 320));
         var pickerGlass=AeroHudView.AddPanelImage(quickRoot,"PickerGlass",AeroUiSprites.SolidPanel,
@@ -234,6 +235,7 @@ public sealed class AeroLayoutProfileView : MonoBehaviour
     {
         AeroWindowGenie.Cancel(quickRoot);
         quickRoot.localPosition=new Vector3(0,-.04f,.55f);
+        quickRoot.localRotation=HudSoftFollow.ComputeFacing(quickRoot.localPosition,Vector3.zero,Quaternion.identity);
         quickRoot.gameObject.SetActive(true);
         catalog.ProfilesPage.SetParent(quickRoot,false);
         catalog.ProfilesPage.anchoredPosition=Vector2.zero;
