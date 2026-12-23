@@ -214,6 +214,7 @@ public class AeroWindowLayout : MonoBehaviour
     Collider[] toolbarColliders;
     readonly List<Button> buttons=new List<Button>();
     string dragOwner;float holdTime,startProjection,startRadius,minRadius,maxRadius;
+    public bool ResizingCatalog => catalogMoving && resizing;
     bool resizing,depthMoving,handPlane,creating,wasVisible,paused,catalogMoving;Pose catalogMoveBefore;Vector3 catalogMoveHit;Vector3 catalogMoveScale;Plane catalogMovePlane;Vector3 catalogMoveCenter;float catalogMoveRadius;Vector3 catalogMoveStartOrigin;Snapshot catalogBefore;Pose catalogSpawn;Panel creatingPanel;float handHeight;Vector3 handNormal;Vector3 pivot,diagonal,orbitCenter,radial,startOrigin,orbitHit;Plane resizePlane,orbitPlane;Snapshot before;
     readonly RaycastHit[] hits=new RaycastHit[64];
     Button hoverLeft,hoverRight;
@@ -992,7 +993,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
                     if(resizePlane.Raycast(ray,out float d)&&d>0)
                     {
                         float ratio=Mathf.Clamp(Vector3.Dot(ray.GetPoint(d)-pivot,diagonal)/startProjection,.8f,1.5f);
-                        owner.Widgets.CatalogRoot.localScale=catalogMoveScale*ratio;
+                        owner.Widgets.SetCatalogScale(catalogMoveScale.x * ratio);
                     }
                 }
                 else if(depthMoving)
@@ -1454,7 +1455,7 @@ owner.Compact.PlacementChanged=CompactPreset;selected=main;CardHandle=main.Move;
         {
             if(p.Anchor==AeroWindowAnchor.World)
             {
-                if(AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm)||(Dragging&&p==selected)||held)continue;
+                if(AeroWindowGenie.IsPlayingOf(p.Root)||(p==main&&MainInPalm)||held||IsPanelBusy(p))continue;
                 p.Root.rotation=Quaternion.RotateTowards(p.Root.rotation,FacingAt(p,p.Root.position),90f*Mathf.Clamp(dt,0,.05f));
                 continue;
             }

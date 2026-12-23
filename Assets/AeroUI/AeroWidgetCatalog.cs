@@ -725,13 +725,30 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         Physics.SyncTransforms();
     }
 
+    bool settlingScale;
+    public void SetCatalogScale(float scale)
+    {
+        CatalogRoot.localScale = Vector3.one * Mathf.Clamp(scale, PanelScale * .7f, PanelScale * 1.6f);
+    }
+
     void Update()
     {
         // The session continues when the main HUD is closed.
         if (sessionView != null) sessionView.TickSession(Time.unscaledDeltaTime);
         UpdateTimer();
         if (!IsOpen || viewCamera == null || CatalogRoot == null) return;
-        CatalogRoot.rotation = HudSoftFollow.ComputeFacing(CatalogRoot.position, viewCamera.transform.position, viewCamera.transform.rotation);
+        // Keep the projection plane fixed during a corner resize.
+        if (catalogOwner != null && catalogOwner.Layout != null && catalogOwner.Layout.ResizingCatalog)
+        {
+            settlingScale = true;
+            return;
+        }
+        var facing = HudSoftFollow.ComputeFacing(CatalogRoot.position, viewCamera.transform.position, viewCamera.transform.rotation);
+        if (catalogOwner != null && catalogOwner.Layout != null && catalogOwner.Layout.Dragging) settlingScale = false;
+        CatalogRoot.rotation = settlingScale
+            ? Quaternion.RotateTowards(CatalogRoot.rotation, facing, 90f * Mathf.Min(Time.unscaledDeltaTime, .05f))
+            : facing;
+        if (settlingScale && Quaternion.Angle(CatalogRoot.rotation, facing) < .1f) settlingScale = false;
     }
 
     internal void RefreshReadouts()
@@ -759,7 +776,7 @@ public sealed class AeroWidgetCatalog : MonoBehaviour
         }
     }
 
-    public void RecallPlacement(){PlacementFixed=false;PlaceCatalog();}
+    public void RecallPlacement(){PlacementFixed=false;settlingScale=false;SetCatalogScale(PanelScale);PlaceCatalog();}
     public void FixPlacement(){PlacementFixed=true;}
     void PlaceCatalog()
     {

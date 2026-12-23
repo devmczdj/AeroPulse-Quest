@@ -785,7 +785,10 @@ public class PinchHudExperiment : MonoBehaviour
 
     void FinishCloseCard()
     {
-        card.SetActive(false);if(Layout!=null)Layout.MainHidden();
+        // Scene teardown can finish the close animation after sibling canvases are gone.
+        if (Layout == null || !Layout.SurfacesAvailable) return;
+        card.SetActive(false);
+        Layout.MainHidden();
         var forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
         entry.transform.position = view.transform.position + forward * 3f - Vector3.up * 0.2f;

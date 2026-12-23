@@ -183,6 +183,12 @@ public static class AeroLayoutPersistence021Checks
             Require(Close(roots["pace"].position, eye.transform.TransformPoint(Panel(saved, "pace").position)), "View restore lost local offset after head motion");
             Require(Mathf.Abs(roots["main"].right.y) < .01f && Quaternion.Angle(roots["main"].rotation, pinnedRotation) < .01f,
                 "Restored world text followed head rotation");
+            var nearButton = roots["main"].GetComponent<AeroHudView>().SettingsButton.transform;
+            hud.DirectTouch.Sample(false,default,true,nearButton.position-nearButton.forward*.025f,.02f);
+            Require(hud.IsPanelInteracting(roots["main"]), "Near hover did not reach pinned card");
+            layout.Tick(.02f, false);
+            Require(Quaternion.Angle(roots["main"].rotation,pinnedRotation)<.01f,"Pinned card turned under fingertip");
+            hud.DirectTouch.Sample(false,default,false,default,.02f);
             layout.Tick(.02f, false);
             var worldTarget = HudSoftFollow.ComputeFacing(roots["main"].position, eye.transform.position, eye.transform.rotation);
             Require(Quaternion.Angle(roots["main"].rotation, pinnedRotation) > .1f &&

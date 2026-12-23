@@ -247,15 +247,30 @@ public static class AeroCatalog023Checks
                 var savedCamPos=Camera.main.transform.position;
                 Camera.main.transform.position+=Vector3.right*.25f;
                 owner.Widgets.SendMessage("Update");
-                var dragFacing=HudSoftFollow.ComputeFacing(owner.Widgets.CatalogRoot.position,
-                    Camera.main.transform.position,Camera.main.transform.rotation);
-                Require(Quaternion.Angle(owner.Widgets.CatalogRoot.rotation,dragFacing)<1f,
-                    "Catalog did not face eye during drag");
-                Camera.main.transform.position=savedCamPos;
+                Require(Quaternion.Angle(owner.Widgets.CatalogRoot.rotation,dragRot)<.01f,
+                    "Catalog resize plane rotated under the pointer");
                 owner.Layout.StepDrag(true,true,new Ray(scaleRay.origin+scaleHandle.transform.right*.12f,scaleRay.direction),null,.02f);
                 owner.Layout.StepDrag(true,false,scaleRay,null,.02f);
-                Require(Vector3.Distance(owner.Widgets.CatalogRoot.localScale,beforeScale)>.00001f,
-                    "Catalog scale drag did not change size");
+                Camera.main.transform.position=savedCamPos;
+                var resizeRoot=owner.Widgets.CatalogRoot;
+                Require(resizeRoot.localScale.x>beforeScale.x,"Catalog scale drag did not enlarge");
+                foreach (float limit in new[] {1.6f, .7f})
+                {
+                    for (int n=0;n<6;n++)
+                    {
+                        var start=scaleHandle.transform.position;
+                        var dir=scaleHandle.transform.forward;
+                        var grab=new Ray(start-dir*.15f,dir);
+                        owner.Layout.StartDrag("right",scaleHandle,grab,.15f);
+                        Require(owner.Layout.ResizingCatalog,"Repeat resize failed to capture");
+                        var shift=(start-resizeRoot.position)*(limit>1f?2f:-.6f);
+                        owner.Layout.StepDrag(true,true,new Ray(grab.origin+shift,dir),null,.02f);
+                        owner.Layout.StepDrag(true,false,grab,null,.02f);
+                    }
+                    Require(Mathf.Abs(resizeRoot.localScale.x/beforeScale.x-limit)<.001f,"Absolute catalog scale limit failed");
+                }
+                owner.Widgets.RecallPlacement();
+                Require(resizeRoot.localScale==beforeScale,"Recall did not reset catalog size");
                 var heartAction=owner.Widgets.Items[0];
                 heartAction.CloseButton.onClick.Invoke();
                 Require(!heartAction.Root.gameObject.activeSelf,"Inline widget close did not hide the component");
