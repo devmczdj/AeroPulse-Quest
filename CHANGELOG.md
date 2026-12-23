@@ -1,8 +1,9 @@
-## Unreleased（基于 v0.27.0-rc.9）
+## v0.27.0-rc.10 / versionCode 119 — 2026-12-23
 
 - 统一剩余头锁 UI 朝向眼球中心：移除 `AeroWindowLayout.FacingAt` 的 `View` 层特例（同步修复框选望远镜、召回/面前层小组件及 `CompactViewHUD`），`ApplyAttached` 按更新后的坐标计算朝向，目录拖出首帧改用 `FacingAt`。
 - 相机挂载浮层统一使用 `HudSoftFollow.ComputeFacing` 面向眼心：`AeroSpatialLab`（`LabControls` / `LabCollapsed`）、`AeroInteractionFeedback`、`AeroCompactHud`（`FallbackOpenHUD` / `CompactViewHUD`）、`AeroLayoutProfileView`（`QuickProfiles`）。
-- 同步更新 `AeroWidgets020Checks.Horizontal` 与 `AeroV0251Checks` 回归断言（未提升 `versionCode`、未重打 APK、未推送远端）。
+- 同步更新 `AeroWidgets020Checks.Horizontal` 与 `AeroV0251Checks` 回归断言。
+- **验证**：Play Mode 17/17 PASS；机检通过；APK 51,245,127 字节，SHA-256 `0dcbdb5262a88106c2b857d8441b8466dceba28962eb209e4b7931774d17aaff`。
 
 ## v0.27.0-rc.9 / versionCode 118 — 2026-12-23
 
