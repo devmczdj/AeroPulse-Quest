@@ -1,5 +1,7 @@
 # AeroPulse Quest
 
+**简体中文** · [English](README.en.md)
+
 AeroPulse Ultra 课程概念的 Meta Quest 2 交互原型：左手手背轻触呼出平视运动 HUD、查看独立天空示意路线与多组件布局，并在模拟户外场景中验证 XR 手势交互。
 
 **当前版本 `v0.27.0-rc.14`（Android `versionCode 123`）**：中英文界面切换、设置面板 Quest 式重构（行卡、整组开关、分段控件、淡入）、布局档案与本地化修复、自动化 UI 截图矩阵；本轮为 Quest 2 实机验收前的候选版本。路线、海拔、体征与望远镜画面均为模拟数据，不代表真实传感器或实时 Passthrough。
